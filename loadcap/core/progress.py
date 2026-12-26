@@ -147,7 +147,7 @@ class ProgressMixin(object):
                 if j["state"] != "running":
                     note = "'%s' is running" % j["label"]
         elif st == "finished":
-            er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped") else "done"
+            er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped", "refused") else "done"
             f.update({"end_reason": er, "exited": 1})
             gb = fnum(b.get("memory_limit_gb"))
             if er == "failed" and gb and not via_relay:         # `loadcap run --max-ram` has ended it

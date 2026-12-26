@@ -41,6 +41,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap awake --` now reports a missing command instead of silently starting a timed keep-awake session.
 - `tests/run_all.py` reports unknown suite names and exits with code 2 instead of silently skipping them.
 - The agent hook now waits up to 3 seconds for the coordinator instead of 1, so heavy commands still queue when the machine is overloaded and slow to answer.
+- A `loadcap run` whose lease is refused now ends as `refused` in the API, also when that happens while it waits. Before, it was stored as `cancelled`. Thanks to @flaviomartil (#21).
 - `loadcap agents install`, `uninstall` and `loadcap init` write through a linked `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` to your dotfiles. They used to replace the link with a separate file.
 
 ## [0.4.0] - 2026-12-26

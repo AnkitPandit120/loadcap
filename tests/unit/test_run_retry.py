@@ -221,6 +221,22 @@ def test_a_refusal_is_still_a_refusal(world, run):
     world.at = [(3, lower_the_cap)]
     rc, ran, err = run()
     assert (rc, ran) == (1, 0) and "lease refused: " in err, err
+    assert [(j["state"], j["end_reason"]) for j in world.mine()] == [("finished", "refused")]
+
+
+@pytest.mark.parametrize("sig, code", [(signal.SIGTERM, 143), (signal.SIGHUP, 129)])
+def test_a_signal_during_the_request_for_the_lease_leaves_nothing_behind(world, run, sig, code):
+    real = world.core.request_lease
+
+    def request(body):
+        r = real(body)
+        os.kill(os.getpid(), sig)       # the lease is in the queue, and its answer never arrives
+        return r
+    world.core.request_lease = request
+    rc, ran, _err = run()
+    assert (rc.code, ran) == (code, 0)
+    assert [(j["state"], j["end_reason"]) for j in world.mine()] == [("finished", "cancelled")]
+    assert not [l for l in world.mine("leases") if l["status"] in ("granted", "queued")]
 
 
 @pytest.mark.parametrize("how", ["cancel", "end_session"])
