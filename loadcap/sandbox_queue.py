@@ -234,6 +234,7 @@ class Client(object):
         self.outer = None           # the lease of the job this process runs in (run_nested.py), as the coordinator sees it
         self.placed = False         # it has said which place in the queue is its own
         self.over = False           # the command runs without the queue: nothing more to say
+        self.strict = False         # (or not at all: --strict)
 
     # One fd for the whole life of the process: closing any fd of a file drops all the process's locks on it.
     def open(self):
@@ -382,7 +383,7 @@ class Client(object):
         """Nothing that was asked for may still be done, or stay, now that the command runs without it."""
         try:
             if self.last.get("job_id"):
-                self.call("finished", 0, how="cancelled")
+                self.call("finished", 0, how="unknown" if self._can("unknown") and not self.strict else "cancelled")
             else:
                 self.close()
         except OSError:
@@ -475,7 +476,7 @@ def _list(most, ok):
 # what a client is told about its lease (as in GET /leases; see run_wait.py)
 LEASE = ("status", "reason", "position", "cpu_cores", "ram_gb", "waiting_since", "free", "held_by")
 # ...and which messages this coordinator takes that older ones did not
-CAN = ["place", "leave"]
+CAN = ["place", "leave", "unknown"]
 
 # everything a sandboxed process can say: exactly these messages, with exactly these fields
 WITH_REASON = ("not_started", "failed", "cancelled")        # ends that `loadcap run` says why of
@@ -489,7 +490,7 @@ FIELDS = {
               "agent": lambda v: isinstance(v, bool)},
     "leave": {},
     "started": {"pid": _int(1, 1 << 31)},
-    "finished": {"how": lambda v: v in ("done", "failed", "cancelled", "refused")},
+    "finished": {"how": lambda v: v in ("done", "failed", "cancelled", "refused", "unknown")},
     "ended": {"how": lambda v: v in WITH_REASON, "why": _text(200)},
 }
 
@@ -932,12 +933,15 @@ class Server(object):
     def _finish(self, c):
         """The job has ended, as the client says or because it is gone."""
         from .core.config import ENDED_AWAY
+        from .run_endings import DIRECT_UNKNOWN
         core, jid, first = self.core, c["job_id"], not c.get("over")
         c["over"] = True
         j = core.job(jid, must=False) or {}
         how, why = c.get("how"), c.get("why")
         if not how and c.get("away"):       # (one that waited may have run its command directly by now)
             how, why = "unknown", ENDED_AWAY
+        elif how == "unknown":
+            why = DIRECT_UNKNOWN
         how = how or ("stopped" if c.get("child") else "cancelled")
         # "wrapper": a job that was stopped stays as it is, though its command has ended. Not one that check_jobs only
         # took for crashed, because this word of its end came late.

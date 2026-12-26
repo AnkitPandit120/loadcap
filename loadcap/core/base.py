@@ -5,6 +5,7 @@ import threading
 import time
 
 from .. import sysmon, system
+from ..run_endings import DIRECT_ORPHAN, DIRECT_REASON
 from .config import (ALLOW_PEER, DEFAULT_SETTINGS, EXTERNAL_CAP_PATH, default_ram_headroom_gb, FAN_PRESETS, HEAT_LIMIT_OVER_MIN_RPM,
     INT_SETTINGS, ISOLATED, LOCAL_SETTINGS, LOG, REMOVED_SETTINGS, API_LOCKED_SETTINGS)
 from .procs import now
@@ -374,8 +375,14 @@ class CoreBase(object):
             raise ApiError(404, "unknown job %s" % jid)
         return j
 
+    @staticmethod
+    def runs_directly(j):
+        """Does the command of this job run outside the queue (run_retry.Tidy)? Only its `loadcap run` can end it."""
+        return j["state"] == "running" and j["reason"] in (DIRECT_REASON, DIRECT_ORPHAN)
+
     def active_jobs(self, cloud=None, backend=None):
-        rows = self.db.q("SELECT * FROM jobs WHERE state != 'finished' ORDER BY created_at")
+        """The jobs that are not over and that the coordinator can do something about."""
+        rows = [r for r in self.db.q("SELECT * FROM jobs WHERE state != 'finished' ORDER BY created_at") if not self.runs_directly(r)]
         if cloud is True:
             rows = [r for r in rows if r["backend"] in ("colab", "kaggle")]
         elif cloud is False:

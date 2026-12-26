@@ -144,12 +144,17 @@ See [architecture.md](architecture.md#the-job-state-machine) for the transitions
 - `POST /jobs/{id}/cancel` -> cancel. A job with no process that could confirm (no pid that ever
   reported, a process that is gone, or silent for 10 minutes) finishes at once.
 - `POST /pause-all`, `POST /resume-all` -> `{ok, jobs}`: pause (reason `user`) or resume every job that
-  can be.
+  can be. `direct` in the answer to `pause-all`: so many commands run without the queue and go on.
 - `POST /jobs/{id}/state {state, reason?, exited?, released?, end_reason?, pid?, self_pid?, cwd?,
-  process_alive?, run_s?, cpu_s?, memory_limit_gb?}` (or the bare string body `"running"`) -> the control object. Reports the job's actual
+  process_alive?, run_s?, cpu_s?, ended_s_ago?, memory_limit_gb?}` (or the bare string body `"running"`) -> the control object. Reports the job's actual
   state. A `finished` job is never reopened by a late report; one that ended `unknown` takes over `done` or `failed` from
   its `loadcap run`. `reason` with `finished` says [why it ended that way](agent-integration.md#how-a-run-can-end). `run_s` and
   `cpu_s` (seconds the command ran, and its CPU time) are used for learned sizes, and `run_s` is kept with the job.
+  `ended_s_ago`: the command ended this many seconds before the report.
+  `direct: true` with `running`: `loadcap run` got no answer and runs its command without the queue. The job stays `running`
+  with a `reason` until the command has ended, holds no lease, and answers 409 to pause, resume, stop and cancel. Without
+  `child` the command has not been started yet: a job that the user has cancelled, stopped or paused stays so, and `loadcap run`
+  reads that in the answer and doesn't start it. With `child: {pid, birth}` it runs, so such a job is `running` again.
   `memory_limit_gb`: `loadcap run` ended the command at this limit (`--max-ram`), so nothing is learned from the run.
 - `POST /jobs/{id}/progress {step, total_steps?, epoch?, last_checkpoint_at?, compute_s?, vram_pct?,
   pid?, self_pid?, self_pgid?, resumed_from_step?, metrics?: {name: value}, run?, private?, state?}` ->

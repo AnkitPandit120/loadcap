@@ -5,6 +5,7 @@ import re
 import select
 import subprocess
 import sys
+import termios
 import time
 
 import pytest
@@ -31,9 +32,13 @@ def tree(home):
     return {str(p.relative_to(home)): p.read_text() for p in home.rglob("*") if p.is_file()}
 
 
-def init(answer=None, args=(), before=b"", piped=()):
-    """-> (output, exit code). answer: typed when the question is there. piped: which of 0 and 1 are no terminal."""
+def init(answer=None, args=(), before=b"", piped=(), at_least=1):
+    """-> (output, exit code). answer: typed when the question is there. piped: which of 0 and 1 are no terminal.
+    at_least: as set by `stty min`."""
     master, slave = pty.openpty()
+    mode = termios.tcgetattr(slave)
+    mode[6][termios.VMIN] = at_least
+    termios.tcsetattr(slave, termios.TCSANOW, mode)
     try:
         if before:
             os.write(master, before)
@@ -113,7 +118,7 @@ def test_only_new_agents_are_asked_about(home):
 
 @pytest.mark.parametrize("how", [
     {"piped": (0,)}, {"piped": (1,)}, {"piped": (0, 1)}, {"before": b"echo next\n"}, {"args": ["--no-load"]},
-    {"env": "CI"}, {"env": "CLAUDECODE"}, {"env": "CODEX_THREAD_ID"}, {"folder": False}])
+    {"folder": False}] + [{"env": k} for k in init_asks.NOBODY])
 def test_nobody_is_asked(home, monkeypatch, how):
     if how.pop("folder", True):
         (home / ".codex").mkdir()
@@ -123,11 +128,110 @@ def test_nobody_is_asked(home, monkeypatch, how):
     assert QUESTION not in out and OLD_TEXT in out and rc == 0 and tree(home) == {}
 
 
+@pytest.mark.parametrize("early, at_least", [(b"y", 1), (b"yes", 1), (b"y\n", 1), (b"y\ny", 1), (b"y", 2), (b"yes", 4)])
+def test_what_was_typed_before_the_question_is_no_answer(home, early, at_least):
+    """Also without its Enter: a terminal keeps such a line to itself, and Enter alone would then have been a yes."""
+    (home / ".codex").mkdir()
+    out, rc = init(b"\n", before=early, at_least=at_least)
+    assert rc == 0 and QUESTION not in out and OLD_TEXT in out and tree(home) == {}
+
+
+def test_what_was_typed_stays_there_for_the_shell():
+    master, slave = pty.openpty()
+    try:
+        os.write(master, b"echo next\nls")
+        code = "from loadcap import init_asks; import sys; print(init_asks._typed(), init_asks._typed(), repr(sys.stdin.readline()))"
+        p = subprocess.run([sys.executable, "-c", code], stdin=slave, stdout=subprocess.PIPE, text=True, timeout=30)
+        assert p.stdout == "True True 'echo next\\n'\n"
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_in_the_background_of_a_shell_it_goes_on_without_asking(home):
+    """There, changing the terminal's settings would stop it (SIGTTOU), and so would reading the answer."""
+    (home / ".codex").mkdir()
+    shell = ("import fcntl, os, subprocess, sys, termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0)\n"
+             "p = subprocess.Popen(sys.argv[1:], preexec_fn=lambda: os.setpgid(0, 0))\n"
+             "_, status = os.waitpid(p.pid, os.WUNTRACED); p.kill(); sys.exit(9 if os.WIFSTOPPED(status) else status >> 8)")
+    master, slave = pty.openpty()
+    try:
+        p = subprocess.Popen([sys.executable, "-c", shell, sys.executable, "-c", INIT], stdin=slave, stdout=slave,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+        text, end = b"", time.monotonic() + 30
+        while p.poll() is None:         # (it can't end before its output has been read)
+            assert time.monotonic() < end, "it hangs: %r" % text
+            if select.select([master], [], [], 0.2)[0]:
+                text += os.read(master, 4096)
+        assert p.returncode == 0 and QUESTION not in text.decode() and tree(home) == {}
+    finally:
+        if p.poll() is None:
+            p.kill()
+        os.close(slave)
+        os.close(master)
+
+
+def test_a_skill_that_is_no_file_does_not_hold_it_up(home):
+    skill = home / ".claude" / "skills" / "loadcap"
+    skill.mkdir(parents=True)
+    os.mkfifo(str(skill / "SKILL.md"))
+    out, rc = init()
+    assert rc == 0 and "is a skill of your own, or was changed" in out and QUESTION not in out
+    agents.uninstall(["claude"], say=lambda *_: None)
+    assert os.listdir(skill) == ["SKILL.md"]
+
+
+def test_an_agent_that_cannot_be_set_up_completely_is_left_out(home):
+    skill = home / ".claude" / "skills" / "loadcap"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("mine")
+    (skill / "notes.txt").write_text("mine too")
+    (home / ".codex").mkdir()
+    (home / ".codex" / "hooks.json").write_text("{")
+    (home / ".gemini").mkdir()
+    old = tree(home)
+    out, rc = init(b"y\n")
+    assert rc == 0 and "Set up Gemini CLI too? [y/N]" in out
+    assert "Claude Code is left out, nothing of it was changed: %s is a skill of your own" % skill in out
+    assert "Codex is left out, nothing of it was changed: %s is not valid JSON" % (home / ".codex" / "hooks.json") in out
+    assert {k: v for k, v in tree(home).items() if ".gemini" not in k} == old
+
+
+def test_rules_in_another_encoding_stop_it_before_anything_is_written(home):
+    (home / ".codex").mkdir()
+    (home / ".claude").mkdir()
+    path = home / ".claude" / "CLAUDE.md"
+    path.write_bytes(b"caf\xe9\n")
+    for hooks in ([], ["--hooks"]):
+        out, rc = init(args=["--agents", "codex,claude"] + hooks)
+        assert rc == 1 and "none of their files was changed: %s is not UTF-8 text" % path in out
+        assert "then run: loadcap agents install --codex --claude%s\n" % "".join(" " + h for h in hooks) in out
+        assert [p for p in home.rglob("*") if p.is_file()] == [path]
+    out, rc = init(b"y\n")
+    assert rc == 0 and "Claude Code is left out, nothing of it was changed: %s is not" % path in out and "Set up Codex too?" in out
+    assert (home / ".codex" / "hooks.json").exists() and path.read_bytes() == b"caf\xe9\n"
+
+
+@pytest.mark.parametrize("text", ["{", "", '{"hooks": []}', "[]"])
+def test_named_agents_are_set_up_completely_or_not_at_all(home, text):
+    (home / ".claude").mkdir()
+    (home / ".codex").mkdir()
+    (home / ".claude" / "settings.json").write_text(text)
+    old = tree(home)
+    out, rc = init(args=["--agents", "codex,claude", "--hooks"])
+    p = subprocess.run([sys.executable, "-m", "loadcap.cli", "agents", "install", "--codex", "--claude", "--hooks"],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+    assert rc == p.returncode == 1 and tree(home) == old
+    for text in (out, p.stdout):
+        assert "none of their files was changed: %s" % (home / ".claude" / "settings.json") in text
+        assert "then run: loadcap agents install --codex --claude --hooks" in text
+
+
 def test_a_file_that_is_not_utf8_does_not_stop_init(home):
     (home / ".codex").mkdir()
     (home / ".codex" / "AGENTS.md").write_bytes(b"caf\xe9\n")
-    out, rc = init(b"\n")
-    assert QUESTION in out and rc == 0 and (home / ".codex" / "AGENTS.md").read_bytes() == b"caf\xe9\n"
+    out, rc = init()
+    assert "is not UTF-8 text" in out and rc == 0 and (home / ".codex" / "AGENTS.md").read_bytes() == b"caf\xe9\n"
 
 
 def test_agents_named_on_the_command_line_need_no_question(home):

@@ -406,7 +406,9 @@ def test_a_late_look_does_not_bring_the_request_back(world, monkeypatch):
     world.until(lambda: select_line(p), "it runs directly")
     monkeypatch.setattr(sq.Server, "_read", real)
     world.until(lambda: world.jobs()[0]["state"] == "finished", "the job is taken back")
-    assert world.jobs()[0]["end_reason"] == "cancelled" and world.held() == [] and p.poll() is None
+    # (not "cancelled": it runs, and nobody out here will hear how it ends)
+    assert world.jobs()[0]["end_reason"] == "unknown" and "ran directly" in world.jobs()[0]["reason"]
+    assert world.held() == [] and p.poll() is None
 
 
 def test_a_coordinator_that_stops_while_it_waits(world):

@@ -241,19 +241,20 @@ def shell_rc(rc):
     return system.exit_code(rc)
 
 
-def _run_directly(cmd, why, limit, memory):
+def _run_directly(cmd, why, limit, memory, started=None):
     """Without the coordinator, but never not at all (unless --strict says so)."""
     why = " (%s)" % why.split("\n")[0] if why else ""
     if limit.strict:
         return limit.refuse(why)
     print("loadcap run: coordinator unavailable%s, running the command directly" % why, file=sys.stderr, flush=True)
-    return _call(cmd, memory)
+    return _call(cmd, memory, started)
 
 
-def _call(cmd, memory):
+def _call(cmd, memory, started=None):
     try:
-        return memory.ended(run_retry.call(cmd, memory.popen))
+        return memory.ended(run_retry.call(cmd, memory.popen, started))
     except (OSError, run_memory.CannotLimit) as e:
+        memory.not_started = _why_not_started(cmd, e)
         return _not_started(cmd, e)
 
 
@@ -290,6 +291,8 @@ def cmd_run(args):
     limit = run_max_wait.Limit(args, cmd)
     up = ensure_up()
     _box = None if up else sandbox_queue.connect()
+    if _box is not None:
+        _box.strict = limit.strict
     if not up and _box is None:
         return _run_directly(cmd, service.problem, limit, memory)
 
@@ -468,35 +471,43 @@ def cmd_run(args):
             on_signal(s, None)
         _keep_awake_while(os.getpid())
         # the child is its own process group: the coordinator may throttle / freeze / stop exactly that group
-        try:
-            api("POST", "/jobs/%s/progress" % jid, {
-                "pid": proc.pid,
-                "self_pid": True,
-                "self_pgid": system.in_own_group(proc),
-                "step": 0,
-            })
-        except Exception:
-            pass
+        its = {"pid": proc.pid, "self_pid": True, "self_pgid": system.in_own_group(proc), "step": 0}
+
+        def say_it_runs():
+            try:
+                api("POST", "/jobs/%s/progress" % jid, its)
+            except Exception:
+                pass
+        said = threading.Thread(target=say_it_runs, daemon=True)        # (a slow answer is no time the command took)
+        said.start()
+        if _box is not None:
+            said.join()         # (no waiting there, and only the heartbeat may come from another thread)
 
         rc = proc.wait()
-        system.ended(proc)
+        system.ended(proc)      # (Windows counts the CPU time there)
+        used, ended = usage.fields(), time.monotonic()
+        said.join()
         code = memory.ended(rc)     # a command killed by a signal exits as in a shell: 128 + the signal
         run_endings.tell(api, jid, {        # (kept in a file if the coordinator is away)
             "state": "finished",
             "exited": True,
             "wrapper": True,
             "end_reason": "done" if rc == 0 else "failed",
+            "ended_s_ago": round(time.monotonic() - ended, 2),
             **memory.report(),
-            **usage.fields(),
+            **used,
         }, proc.pid, sid if own_session else None)
         return code
     except run_retry.Gone as e:     # (only requests before the start of the command raise it)
-        stop_hb.set()
-        tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None, runs=not limit.strict,
-                              reason=run_max_wait.NOT_WITHOUT if limit.strict else None)
-        tidy.in_background()
-        rc = _run_directly(cmd, str(e), limit, memory)
-        return rc if limit.strict else tidy.ran(rc, memory.report())    # (--strict: it did not run, so it did not fail)
+        if limit.strict:            # (it does not run, so it did not fail)
+            tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None, reason=run_max_wait.NOT_WITHOUT)
+            return _run_directly(cmd, str(e), limit, memory)
+        direct = run_retry.Tidy(api, jid, lid, sid if own_session else None, runs=True)
+        if direct.ended_meanwhile():
+            print("loadcap run: the job was ended while it waited; the command was not run", file=sys.stderr)
+            return 1
+        tidy = direct
+        return tidy.ran(_run_directly(cmd, str(e), limit, memory, tidy.started), memory.report())
     finally:
         stop_hb.set()
         if ask.failing:     # interrupted while it did not answer, or run without it: one short try
@@ -757,6 +768,8 @@ def cmd_agents(args):
         print("detected on this machine: %s" % (", ".join(agents.detected()) or "none"), file=sys.stderr)
         return 2
     if args.action == "install":
+        if _impossible(names, args.hooks):
+            return 1
         agents.install(names, skill=not args.no_skill, cursor_dir=args.cursor)
         return _agent_hooks(names, "install") if args.hooks else 0
     if not args.hooks:          # with --hooks: only the hooks go, the rules stay
@@ -793,6 +806,21 @@ def _agent_hooks(names, action, quiet=False):
     return rc
 
 
+def _impossible(names, hooks):
+    """Says so when the rules or the hook can't be added to one of the files. Asked before anything is written: half a
+    setup would be hard to repair."""
+    from . import agent_hooks, agents
+    stuck = [agents.obstacle(n) for n in names]
+    if hooks and not system.refuse("hooks"):        # (_agent_hooks says that)
+        stuck += [agent_hooks.obstacle(n) for n in names if n in agent_hooks.AGENTS]
+    stuck = [why for why in stuck if why]
+    if stuck:
+        print("The agents were not set up, and none of their files was changed: %s.\nRepair that, then run: "
+              "loadcap agents install %s%s" % ("; ".join(stuck), " ".join("--" + n for n in names), " --hooks" if hooks else ""),
+              file=sys.stderr)
+    return bool(stuck)
+
+
 def cmd_init(args):
     from . import agents, install
     if args.hooks and not args.agents:
@@ -811,6 +839,8 @@ def cmd_init(args):
             print("unknown agent(s): %s (choose from %s)" % (", ".join(bad), ", ".join(agents.TARGETS)),
                   file=sys.stderr)
             return 2
+        if _impossible(names, hooks):
+            return 1
     elif ok and not args.no_load:
         from . import init_asks
         asked = time.time()
@@ -819,7 +849,8 @@ def cmd_init(args):
     if names:
         agents.install(names)
         if hooks and _agent_hooks(names, "install"):
-            ok = False
+            print("\nThe agents' hook is not set up: see above. loadcap itself is.", file=sys.stderr)
+            return 1
     elif ok:
         print("Agents use loadcap when their instructions say so. To add a short block of rules (`loadcap agents show`")
         print("prints it; a backup of each file is written first):")

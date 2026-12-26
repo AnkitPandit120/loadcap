@@ -18,6 +18,7 @@ import atexit
 import http.server
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -2907,7 +2908,8 @@ def test_33_public_series_never_come_from_another_pair_with_the_same_joined_key(
         got = list(snap["metrics"].values())
         assert len(got) == 1 and (got[0]["run"], got[0]["name"]) == ("a", "b|c"), got
         assert got[0]["points"] == [[float(i), float(i)] for i in range(5)] and got[0]["best"] == 4 and got[0]["last"] == 4, got[0]
-        assert "1110" not in json.dumps(snap), "a private series was published through the other pair's cache entry"
+        # (whole values: a clock time in the snapshot can have the digits 1110)
+        assert not re.search(r"(?<![\d.])11100[0-4](?!\d)", json.dumps(snap)), "a private series was published through the other pair's cache entry"
 
 
 def test_33_public_series_are_built_in_one_read_transaction_from_eligible_rows():

@@ -1,9 +1,12 @@
 """How a `loadcap run` job ended, said honestly: also when the coordinator was away, and when the command never ran."""
 import json
 import os
+import re
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -331,6 +334,237 @@ def test_a_database_of_an_older_version(tmp_path, monkeypatch):
     assert (round(c["run_s"]), round(c["wait_s"])) == (10, 40) and (d["run_s"], d["wait_s"]) == (None, None)
 
 
+# ------------------------------------------------------------------- one run with one thing that goes wrong
+FAULTS = """
+import os, sys, time, urllib.error
+from loadcap import cli, run_retry, system
+real, seen, fault = cli.api, [], sys.argv[1]
+if fault == "counts":           # (as on Windows, where the CPU time is known once the job object is closed)
+    cpu = [0.0]
+    system.ended, system.children_cpu = lambda proc: cpu.insert(0, 1.5), lambda: cpu[0]
+if fault in ("polls", "away"):
+    run_retry.GIVE_UP_S, run_retry.PAUSE_S = (3.0 if fault == "polls" else 0.3), 0.1
+
+
+def api(method, path, body=None, timeout=10):
+    at = (method, path.rsplit("/", 1)[-1])
+    if fault == "polls" and at == ("GET", "leases") or fault == "away" and ("POST", "leases") in seen and not os.path.exists(os.environ["BACK"]):
+        raise TimeoutError()
+    first = at not in seen
+    seen.append(at)
+    if fault == "lease" and at == ("POST", "leases"):
+        raise urllib.error.HTTPError(path, 503, "", {}, None)
+    if fault == "counts" and at == ("POST", "state"):
+        print(body["cpu_s"])
+    if fault == "slow" and at == ("POST", "progress"):
+        time.sleep(1.5)
+    r = real(method, path, body, timeout)
+    if fault == "lost" and at == ("POST", "jobs") and first:
+        raise TimeoutError()
+    return r
+
+
+cli.api = api
+cli.main(sys.argv[2:])
+"""
+
+
+def with_fault(real, fault, label, *cmd, **env):
+    p = subprocess.Popen([sys.executable, "-c", FAULTS, fault, "run", "-q", "--cpu", "0.5", "--ram", "0", "--label", label, "--"] + list(cmd),
+                         env=dict(real.inst.env(), **env), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    real.procs.append(p)
+    return p
+
+
+def test_a_queued_job_that_is_stopped_stays_paused_and_one_that_is_cancelled_ends(real):
+    real.ask("PUT", "/settings", {"max_cpu_cores": 2})
+    real.run("holder", "sleep", "60", cpu="2")
+    real.until(lambda: (real.job("holder") or {}).get("pid"))
+    for label, what, state in (("stopped", "stop", ("paused", None, "user")), ("dropped", "cancel", ("finished", "cancelled", None))):
+        p = real.run(label, "true", cpu="1")
+        jid = real.until(lambda: next((l["job_id"] for l in real.ask("GET", "/leases") if l["status"] == "queued"), None))
+        real.ask("POST", "/jobs/%s/%s" % (jid, what), {})
+        assert p.wait(30) == 1
+        j = real.job(label)
+        assert (j["state"], j["end_reason"], j["reason"]) == state and j["pid"] is None
+    # interrupted by its own terminal: over
+    p = real.run("interrupted", "true", cpu="1")
+    real.until(lambda: any(l["status"] == "queued" for l in real.ask("GET", "/leases")))
+    p.send_signal(signal.SIGTERM)
+    assert p.wait(30) == 143 and real.job("interrupted")["end_reason"] == "cancelled"
+
+
+def test_a_lost_answer_to_the_new_job_makes_no_second_one(real):
+    p = with_fault(real, "lost", "only once", "echo", "ok")
+    assert p.communicate(timeout=30)[0] == "ok\n"
+    assert [j["end_reason"] for j in real.ask("GET", "/state")["jobs"] if j["label"] == "only once"] == ["done"]
+
+
+def test_a_slow_coordinator_is_no_time_the_command_took(real):
+    assert with_fault(real, "slow", "quick", "true").wait(30) == 0
+    j = real.job("quick")
+    assert j["end_reason"] == "done" and j["run_s"] < 1.0 and j["wait_s"] < 1.0
+
+
+def test_the_cpu_time_is_read_once_it_is_known(real):
+    assert with_fault(real, "counts", "counted", "true").communicate(timeout=30)[0] == "1.5\n"
+
+
+def test_a_run_without_its_lease_ends_when_it_ends(real):
+    p = with_fault(real, "lease", "direct", "sleep", "2")
+    real.until(lambda: "outside the queue" in ((real.job("direct") or {}).get("reason") or ""))
+    j = real.job("direct")
+    assert p.poll() is None and (j["state"], j["exited"], j["end_reason"], j["ended_at"], j["run_s"]) == ("running", False, None, None, None)
+    assert real.ask("GET", "/leases") == []
+    for what in ("pause", "stop", "cancel"):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            real.ask("POST", "/jobs/%s/%s" % (j["id"], what), {})
+        assert e.value.code == 409 and "outside the queue: loadcap can't stop it" in e.value.read().decode()
+    assert p.wait(30) == 0
+    j = real.job("direct")
+    assert j["end_reason"] == "done" and j["reason"] is None and j["ended_at"] - j["created_at"] > 1.9
+    assert with_fault(real, "lease", "gone", "/no/such/program").wait(30) == 127
+    j = real.job("gone")
+    assert (j["end_reason"], j["reason"], j["run_s"]) == ("not_started", "command not found: /no/such/program", None)
+    # killed, so nobody says how it ended
+    p = with_fault(real, "lease", "killed", "sleep", "3")
+    real.until(lambda: "outside the queue" in ((real.job("killed") or {}).get("reason") or ""))
+    p.kill()
+    p.wait(10)
+    real.until(lambda: real.job("killed")["state"] == "finished")
+    j = real.job("killed")
+    assert (j["end_reason"], j["reason"]) == ("unknown", run_endings.DIRECT_UNKNOWN)
+
+
+def test_nobody_hears_of_an_end_before_a_direct_run_has_ended(real):
+    """An agent that waits for the job would start its next step too early."""
+    sid = real.ask("POST", "/sessions", {"name": "agent"})["session_id"]
+    ended = lambda: [e["msg"] for e in real.ask("GET", "/state")["events"]  # noqa: E731
+                     if "'direct'" in e["msg"] and re.search("finished|ended", e["msg"])]
+    beat = lambda: [c["state"] for c in real.ask("POST", "/sessions/%s/heartbeat" % sid, {})["job_changes"]]  # noqa: E731
+    p = with_fault(real, "lease", "direct", "sleep", "3", LOADCAP_SESSION_ID=sid)
+    real.until(lambda: "outside the queue" in ((real.job("direct") or {}).get("reason") or ""))
+    jid = real.job("direct")["id"]
+    assert [[j["id"] for j in real.ask("GET", "/jobs?state=" + s)] for s in ("running", "finished")] == [[jid], []]
+    assert real.ask("GET", "/jobs/%s/control" % jid)["state"] == "running"
+    assert real.ask("POST", "/pause-all", {}) == {"ok": True, "jobs": 0, "direct": 1}
+    assert real.ask("POST", "/sessions/%s/pause" % sid, {})["ok"] and real.job("direct")["state"] == "running"
+    assert beat() == [] and ended() == [] and p.poll() is None
+    assert p.wait(30) == 0
+    assert beat() == ["finished"] and ended() == ["'direct' finished (done)"]
+
+
+def test_a_direct_run_keeps_its_own_session_until_it_ends(real):
+    p = with_fault(real, "lease", "alone", "sleep", "2")
+    real.until(lambda: "outside the queue" in ((real.job("alone") or {}).get("reason") or ""))
+    own = lambda: next(s for s in real.ask("GET", "/state")["sessions"] if s["id"] == real.job("alone")["session_id"])  # noqa: E731
+    assert own()["status"] == "active" and p.poll() is None
+    assert p.wait(30) == 0 and own()["status"] == "ended"
+
+
+def queued(real, fault, label, *cmd, **env):
+    """A run of an agent that waits because all cores are taken. -> its process, the job, the states the agent hears of"""
+    real.ask("PUT", "/settings", {"max_cpu_cores": 1})
+    real.run("holder", "sleep", "60", cpu="1")
+    real.until(lambda: (real.job("holder") or {}).get("pid"))
+    sid = real.ask("POST", "/sessions", {"name": "agent"})["session_id"]
+    p = with_fault(real, fault, label, *cmd, LOADCAP_SESSION_ID=sid, **env)
+    jid = real.until(lambda: next((l["job_id"] for l in real.ask("GET", "/leases") if l["status"] == "queued"), None))
+    return p, jid, lambda: [c["state"] for c in real.ask("POST", "/sessions/%s/heartbeat" % sid, {})["job_changes"]]
+
+
+@pytest.mark.parametrize("what, state", [("cancel", ("finished", "cancelled")), ("stop", ("paused", None))])
+def test_a_job_that_was_ended_while_its_polls_failed_never_starts(real, tmp_path, what, state):
+    p, jid, beat = queued(real, "polls", "ended", "touch", str(tmp_path / "ran"))
+    real.ask("POST", "/jobs/%s/%s" % (jid, what), {})
+    assert beat() == [state[0]] and p.wait(30) == 1
+    j = real.job("ended")
+    assert not (tmp_path / "ran").exists() and (j["state"], j["end_reason"]) == state and beat() == []
+
+
+@pytest.mark.parametrize("what", ["cancel", "stop"])
+def test_an_end_that_came_after_the_start_is_taken_back(real, tmp_path, what):
+    ran, back, go = (str(tmp_path / n) for n in ("ran", "back", "go"))
+    p, jid, beat = queued(real, "away", "late", "sh", "-c", 'touch "$0"; while [ ! -e "$1" ]; do sleep 0.1; done', ran, go, BACK=back)
+    real.until(lambda: os.path.exists(ran))
+    real.ask("POST", "/jobs/%s/%s" % (jid, what), {})           # it is only a waiting job for the coordinator
+    assert beat() == [{"cancel": "finished", "stop": "paused"}[what]]
+    open(back, "w").close()
+    real.until(lambda: real.job("late")["state"] == "running", 9)
+    assert beat() == ["running"] and p.poll() is None and real.refuses("/jobs/%s/cancel" % jid) == 409
+    assert any("too late: the command had been started" in e["msg"] for e in real.ask("GET", "/state")["events"])
+    open(go, "w").close()
+    assert p.wait(30) == 0 and real.job("late")["end_reason"] == "done" and beat() == ["finished"]
+
+
+def test_a_command_that_ended_before_it_could_be_said_that_it_ran(world):
+    jid, _ = world.job(started=False)
+    world.core.cancel(jid)
+    child = process_id.myself()
+    world.core.report_state(jid, {"state": "finished", "exited": True, "wrapper": True, "direct": True, "end_reason": "not_started"})
+    assert world.ends(jid) == ("finished", "cancelled")         # (it never ran)
+    world.core.report_state(jid, {"state": "finished", "exited": True, "wrapper": True, "direct": True, "end_reason": "done", "child": child})
+    assert world.ends(jid) == ("finished", "done")
+    world.core.report_state(jid, {"state": "running", "direct": True, "child": child})      # (late)
+    assert world.ends(jid) == ("finished", "done")
+
+
+def test_a_direct_command_outlives_its_loadcap_run(real, tmp_path):
+    go, sid = tmp_path / "go", real.ask("POST", "/sessions", {"name": "agent"})["session_id"]
+    beat = lambda: [c["state"] for c in real.ask("POST", "/sessions/%s/heartbeat" % sid, {})["job_changes"]]  # noqa: E731
+    p = with_fault(real, "lease", "orphan", "sh", "-c", 'while [ ! -e "$0" ]; do sleep 0.1; done', str(go), LOADCAP_SESSION_ID=sid)
+    pid = real.until(lambda: (real.job("orphan") or {}).get("pid"))
+    p.kill()
+    p.wait(10)
+    try:
+        real.until(lambda: "loadcap run is gone" in (real.job("orphan")["reason"] or ""))
+        j = real.job("orphan")
+        assert (j["state"], j["exited"], j["pid"]) == ("running", False, pid) and beat() == [] and real.refuses("/jobs/%s/stop" % j["id"]) == 409
+    finally:
+        go.touch()
+    real.until(lambda: real.job("orphan")["state"] == "finished")
+    j = real.job("orphan")
+    assert (j["end_reason"], j["reason"]) == ("unknown", run_endings.DIRECT_UNKNOWN) and beat() == ["finished"]
+
+
+def test_a_slow_answer_is_no_time_a_direct_run_took(world):
+    jid, _ = world.job(started=False)
+    asked = threading.Event()
+
+    def api(method, path, body=None, timeout=10):
+        asked.set()
+        if body.get("direct"):
+            time.sleep(1.0)
+        world.core.report_state(jid, body)
+    t = run_retry.Tidy(api, jid, None, None, runs=True)
+    t.in_background()
+    assert asked.wait(5)
+    t.ran(0, {})
+    t.finish()
+    j = world.core.job(jid)
+    assert j["end_reason"] == "done" and j["run_s"] < 0.5
+    world.core.report_state(jid, {"state": "running", "direct": True})      # (one that was still on its way)
+    assert world.ends(jid) == ("finished", "done")
+
+
+def test_every_ending_gets_its_turn(world):
+    """200 and more for the jobs of another database are kept, and must not hide the one that is ours."""
+    folder = core_mod.ENDINGS_DIR
+    os.makedirs(folder, exist_ok=True)
+    jid, p = world.job()
+    note = json.dumps({"end_reason": "done", "ended_at": time.time()})
+    for i in range(run_endings.AT_ONCE):
+        with open(os.path.join(folder, "j_%012x.json" % i), "w") as f:
+            f.write(note)
+    world.kill(p)
+    world.core.db.update("jobs", "id", jid, {"state": "finished", "end_reason": "unknown"})
+    world.note(jid, pid=p.pid)
+    ours = [jid in run_endings.waiting(folder)]
+    world.core.take_endings()
+    world.core.take_endings()
+    assert world.ends(jid) == ("finished", "done") and not all(ours)
+
+
 # --------------------------------------------------------------------------- the side of `loadcap run`
 def test_an_end_is_left_only_when_nobody_answers(tmp_path, monkeypatch):
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path))
@@ -349,6 +583,13 @@ def test_an_end_is_left_only_when_nobody_answers(tmp_path, monkeypatch):
     assert run_endings.waiting(folder) == ["j_0", "j_1", "j_2"] and os.stat(folder).st_mode & 0o77 == 0
     note = run_endings.read(folder, "j_1")
     assert (note["end_reason"], note["pid"], note["session"], note["run_s"]) == ("failed", 77, "s_1", 1.0)
+    # the time of the end is that of the command, however long it took until nobody had answered
+    def slow(*a, **k):
+        time.sleep(0.5)
+        raise TimeoutError()
+    ended = time.time() - 1.5
+    run_endings.tell(slow, "j_1", dict(body, ended_s_ago=1.5))
+    assert abs(run_endings.read(folder, "j_1")["ended_at"] - ended) < 0.3
     monkeypatch.setenv("LOADCAP_URL", "http://127.0.0.1:1")                 # somebody else's coordinator
     assert not run_endings.leave("j_9", body)
 
@@ -368,7 +609,7 @@ def test_a_command_that_ran_directly_tells_how_it_ended(world, monkeypatch, back
             world.core.report_state(jid, body)
     t = run_retry.Tidy(api, jid, None, None, runs=True)
     assert t.once() == back
-    assert world.ends(jid) == (("finished", "unknown") if back else ("running", None))
+    assert world.ends(jid) == ("running", None) and world.core.runs_directly(world.core.job(jid)) == back
     m = run_memory.Limit(8, None, ["x"])
     m.over = over
     assert t.ran(3, m.report()) == 3
@@ -376,6 +617,15 @@ def test_a_command_that_ran_directly_tells_how_it_ended(world, monkeypatch, back
     world.core.take_endings()
     assert world.ends(jid) == ("finished", "failed")
     assert world.core.job(jid)["reason"] == ("ended at its memory limit of 8 GB (--max-ram)" if over else None)
+
+
+def test_the_reason_counts_also_when_the_job_was_unknown_by_then(world):
+    jid, _ = world.job(started=False)
+    world.core.report_state(jid, {"state": "finished", "exited": True, "end_reason": "unknown"})
+    m = run_memory.Limit(8, None, ["x"])
+    m.over = True
+    world.core.report_state(jid, dict({"state": "finished", "exited": True, "wrapper": True, "end_reason": "failed"}, **m.report()))
+    assert world.core.job(jid)["reason"] == "ended at its memory limit of 8 GB (--max-ram)"
 
 
 def test_run_reports_why_the_command_never_ran():

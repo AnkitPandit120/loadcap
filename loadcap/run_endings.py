@@ -16,6 +16,11 @@ from . import service
 NAME_RE = re.compile(r"(j_[0-9a-f]{1,32})\.json$")
 ENDS = ("done", "failed", "cancelled", "refused", "not_started")
 MAX_BYTES = 4096
+# The reason of a running job whose command runs outside the queue (Core.runs_directly): it holds no lease, and nothing
+# pauses, stops or slows it. It ends when its `loadcap run` says so, or has gone.
+DIRECT_REASON = "runs directly, outside the queue, because loadcap did not answer"
+DIRECT_ORPHAN = "runs directly, outside the queue; its loadcap run is gone, so how it ends will not be known"
+DIRECT_UNKNOWN = "ran directly, outside the queue; how it ended is not known"
 AT_ONCE = 200                   # files read in one look
 KEEP_S = 30 * 86400.0           # a file for a job this database does not know (another LOADCAP_DB) is kept this long
 
@@ -28,23 +33,24 @@ def folder(run_dir, port):
 def tell(api, jid, body, pid=None, session=None):
     """Report the end of a job; leave it in a file if nobody could be told. pid: the command's process, if it was
     started for this job. session: the session that ends with it."""
+    ended = time.time() - body.get("ended_s_ago", 0)        # (before the request: it can take long to fail)
     try:
         api("POST", "/jobs/%s/state" % jid, body)
     except urllib.error.HTTPError as e:
         if e.code >= 500:
-            leave(jid, body, pid, session)          # (below that it has answered: it does not know the job)
+            leave(jid, body, pid, session, ended)   # (below that it has answered: it does not know the job)
     except Exception:
-        leave(jid, body, pid, session)
+        leave(jid, body, pid, session, ended)
 
 
-def leave(jid, body, pid=None, session=None):
+def leave(jid, body, pid=None, session=None, ended=None):
     """-> written. Only for the coordinator of this loadcap home: another one would never look here."""
     given = os.environ.get("LOADCAP_URL", "").rstrip("/")
     if given not in ("", "http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port()) or \
             not os.path.isdir(service.home()):
         return False
     note = {k: body[k] for k in ("end_reason", "reason", "run_s", "cpu_s", "memory_limit_gb") if body.get(k) is not None}
-    note.update(pid=pid, session=session, ended_at=time.time())
+    note.update(pid=pid, session=session, ended_at=ended or time.time())
     path = folder(os.path.join(service.home(), "run"), service.port())
     tmp = os.path.join(path, ".%s-%d" % (jid, os.getpid()))
     try:
@@ -85,13 +91,14 @@ def read(path, jid):
     return out
 
 
-def waiting(path):
-    """The ids of the jobs an ending was left for."""
+def waiting(path, after=""):
+    """The ids of the jobs an ending was left for, at most AT_ONCE: those behind `after` first, then from the beginning."""
     try:
         names = sorted(os.listdir(path))
     except OSError:
         return []
-    return [m.group(1) for m in map(NAME_RE.match, names) if m][:AT_ONCE]
+    ids = [m.group(1) for m in map(NAME_RE.match, names) if m]
+    return ([i for i in ids if i > after] + [i for i in ids if i <= after])[:AT_ONCE]
 
 
 def remove(path, jid, older_than=0.0):

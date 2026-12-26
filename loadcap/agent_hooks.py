@@ -213,6 +213,22 @@ def installed(name):
     return {"path": path, "group": gi, "index": hi, "depth": depth, "matcher": g.get("matcher"), "handler": g["hooks"][hi]}
 
 
+def obstacle(name):
+    """Why install() could not add the hook, with the file, or None: it is empty, not valid JSON, or holds something else."""
+    path = hook_path(name)
+    try:
+        old = _read(path)
+        if old is not None and not old.strip():
+            return "%s is empty; delete it or make it {}" % path
+        if old is not None and not _find(old, path):
+            json.loads(_add_hook(old, name, path))
+    except HookFileError as e:
+        return str(e)
+    except ValueError as e:
+        return "%s cannot be changed (%s)" % (path, e)
+    return None
+
+
 def install(name, say=print):
     """-> 'added' | 'updated' | 'unchanged'."""
     from .agents import _backup

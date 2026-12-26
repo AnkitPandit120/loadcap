@@ -118,8 +118,10 @@ Set up Codex and Claude Code too? [y/N]
 ```
 
 Enter means no, and nothing is changed. It asks only about agents whose folder exists and that have nothing of loadcap yet
-(no rules, hook or plugin). It does not ask when input or output is not a terminal, when `CI` is set, when a coding agent
-runs the command, when more pasted commands are waiting, or with `--no-load`. In a script that people start from a
+(no rules, hook or plugin). An agent that can't be set up completely is left out, with the reason: its settings file is broken, for
+example, or you have a skill of your own named `loadcap`. It does not ask when input or output is not a terminal, in the background of a
+shell, when `CI` is set, when a coding agent runs the command, when something has been typed or pasted before the question, or with
+`--no-load`. In a script that people start from a
 terminal, use `loadcap init </dev/null`.
 
 ## The hook: wrapping heavy commands automatically
@@ -129,14 +131,14 @@ the command. The loadcap hook puts `loadcap run` in front of heavy commands:
 
 ```
 cd web && next build 2>&1 | tail -20
-cd web && /Users/you/.local/bin/loadcap run -q --approx-cpu 4 --approx-ram 4 --label 'next build' -- next build 2>&1 | tail -20
+cd web && /Users/you/.local/bin/loadcap run -q --approx-cpu 4 --approx-ram 6 --label 'next build' -- next build 2>&1 | tail -20
 ```
 
 Only that prefix is inserted; the rest of the text is not re-quoted or moved. (`-q` hides the "queued" line
 where the output is redirected or piped.) The numbers are estimates: once the command has run, the size
 [learned from its earlier runs](#sizes-learned-from-earlier-runs) is used instead. An older `loadcap` does not know the
 `--approx` options, so the hook writes them only for the `loadcap` command that belongs to the running coordinator's own
-installation, and plain `--cpu 4 --ram 4` for any other (also when `PYTHONPATH` is set, or the coordinator was started from
+installation, and plain `--cpu` and `--ram`, with less memory on a small machine, for any other (also when `PYTHONPATH` is set, or the coordinator was started from
 a clone with `python -m`). Those are taken as given, like your own. After an upgrade, restart the coordinator to get them.
 
 ### Install it
@@ -235,8 +237,8 @@ loadcap run --cpu 4 --ram 4 -- npm --prefix frontend run build
 
 It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `cross-env`, `nice`, `nohup`, `caffeinate` and `timeout`,
 and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
-`--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. The cores and RAM it asks for are rough
-estimates, used until loadcap has measured the command itself, and kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
+`--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. It asks for the [usual size](#usual-sizes) of the command,
+used until loadcap has measured the command itself. For a better estimate, let the agent write `loadcap run --cpu N
 --ram G` itself: the hook leaves such commands alone.
 
 ### What it leaves alone
@@ -487,17 +489,24 @@ larger of the two is used.
 
 ### Usual sizes
 
-Until a command has been measured, `loadcap run` starts from this table (`COMMAND_DEFAULTS` in `loadcap/usual_sizes.py`):
+Until a command has been measured, `loadcap run` and the [hook](#the-hook-wrapping-heavy-commands-automatically) start from the same
+table (`loadcap/agents/sizes.json`):
 
 | Command | Cores | GB |
 |---|---|---|
-| `cargo build`, `xcodebuild` | 6 | 8 |
-| `next build`, `gradle`, `gradlew` | 4 | 6 |
-| `cargo test`, `cargo check`, `vite build`, `npm run build`, `yarn build`, `pnpm build`, `make`, `gmake`, `ninja`, `cmake`, `pytest`, `playwright test`, `go build`, `go test`, `ffmpeg` | 4 | 4 |
+| `cargo build`, `xcodebuild` | half of the machine's | 8 |
+| `gradle`, `gradlew` | half | 6 |
+| `next build` | 4 | 6 |
+| `cargo test`, `check`, `clippy`, `bench`, `doc`, `install`, `nextest`; `go build`, `go test`; `swift build`, `swift test`; `ninja`, `cmake`, `bazel build`, `bazel test`; `turbo` and `nx` with `build` or `test`; `blender` | half | 4 |
+| `vite build` and other web bundlers, `npm run build`, `yarn build`, `pnpm build`, `playwright test`, `cypress run`, `pytest`, `make`, `mvn`, `dotnet`, `flutter`, `docker build`, `ffmpeg` | 4 | 4 |
 
-A number of workers in the command itself sets the cores instead: `pytest -n 6`, `make -j8`, `cargo build -j 2` (also `ninja`, `gmake` and
-`cmake`). Launchers such as `npx`, `uv run` and `python -m` are looked through. These sizes are guesses like the hook's, so they are
-cut to the machine and your caps in the same way and never the reason that a command is refused. Only `--cpu` and `--ram` are taken as given.
+"Half" is for tools that start work on every core. It is at least 4 cores, as for a [learned size](#sizes-learned-from-earlier-runs).
+`pytest -n auto` and a bare `make -j` count as such too. A number of workers in the command itself sets the cores: `pytest -n 6`, `make -j8`,
+`cargo build -j 2`, with at least half a GB for each. Launchers such as `npx`, `uv run` and `python -m` are looked through. The hook also looks
+into `package.json`, so `npm run build` gets the size of what it starts.
+
+These sizes are guesses, so they are cut to the machine and your caps and never the reason that a command is refused. Only `--cpu` and
+`--ram` are taken as given.
 
 ### A hard memory limit
 
@@ -701,12 +710,13 @@ last column is what the dashboard's history shows, and the `end_reason` and `rea
 | It could not be started | 127 (not found) or 126 | Failed to start, with the reason |
 | It went over its [memory limit](#a-hard-memory-limit) | **122** | Failed, “ended at its memory limit” |
 | You cancelled it | 143, or **1** when it was still waiting | Cancelled |
-| You stopped it (`loadcap stop`), or [the guard](architecture.md#the-swapram-guard) did | 143 | not over: Paused, until you resume or cancel it |
+| You stopped it (`loadcap stop`), or [the guard](architecture.md#the-swapram-guard) did | 143, or **1** when it was still waiting | not over: Paused, until you resume or cancel it |
 | It [gave up waiting](#giving-up-after-a-while---max-wait) and never ran | **75** | Cancelled, “gave up waiting” |
 | You left the queue with Ctrl-C, so it never ran | 130 | Cancelled |
 | The request can never fit, so it never ran | **1** | Refused, with the reason |
 | `--max-ram` can't be held here, so it never ran | **1** | Failed to start, with the reason |
 | No coordinator, and [`--strict`](#never-without-the-queue---strict), so it never ran | **69** | nothing, or Cancelled if it was already in the queue |
+| It runs without the queue, because the coordinator does not answer | | Running, “outside the queue”: loadcap can't pause or stop it. “Result unknown” at its end if its `loadcap run` was killed |
 | The coordinator was away when it ended | its own | the same, once the coordinator is back; “Result unknown” from [a sandbox](#codex-and-its-sandbox) |
 
 A command can return 1, 69, 75 or 122 by itself. The message on stderr makes the difference.

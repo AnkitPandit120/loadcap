@@ -71,6 +71,7 @@ class Limit(object):
         else:
             self.gb = flag or None
         self.over = False
+        self.not_started = None         # why the command could not even be started
 
     def nested(self):
         """Inside another `loadcap run`, which has the default limit already."""
@@ -125,7 +126,9 @@ class Limit(object):
         return EXIT
 
     def report(self):
-        """For the coordinator, with the end of the job: why it was ended, if it was."""
+        """For the coordinator, with the end of the job: why it was ended or could not even be started, if so."""
+        if self.not_started:
+            return {"end_reason": "not_started", "reason": self.not_started}
         return {"memory_limit_gb": self.gb, "reason": "ended at its memory limit of %g GB (%s)" % (
             self.gb, "--max-ram" if self.asked else KEY)} if self.over else {}
 

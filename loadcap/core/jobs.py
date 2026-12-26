@@ -23,6 +23,14 @@ class JobsMixin(object):
         backend = b.get("backend") or "mac"
         if backend not in ("mac", "colab", "kaggle"):
             raise ApiError(400, "backend must be mac, colab or kaggle")
+        waiter = waiter_known(b.get("waiter")) if backend == "mac" else (None, None)
+        if waiter[0] and not b.get("pid"):
+            # `loadcap run` got no answer and asks again: one command is one job
+            j = self.db.one("SELECT * FROM jobs WHERE session_id IS ? AND waiter_pid=? AND waiter_birth=? AND pid IS NULL AND "
+                            "state='running' AND label=?", (sid, waiter[0], waiter[1], text(b.get("label") or "", 200)))
+            if j:
+                learned = self.learn_start(j["id"], b)
+                return dict({"job_id": j["id"], "state": "running"}, **({"learned": learned} if learned else {}))
         jid = new_id("j")
         pid = int(b["pid"]) if fnum(b.get("pid")) else None
         started = proc_started(pid) if pid else None
@@ -39,7 +47,6 @@ class JobsMixin(object):
         if backend != "mac":
             token = secrets.token_urlsafe(24)
             th = hashlib.sha256(token.encode()).hexdigest()
-        waiter = waiter_known(b.get("waiter")) if backend == "mac" else (None, None)
         self.db.insert("jobs", {
             "id": jid, "session_id": sid, "tab_id": b.get("tab_id"), "backend": backend,
             "label": text(b.get("label") or jid, 200), "state": "running", "desired": "running",
@@ -92,7 +99,7 @@ class JobsMixin(object):
         fields["updated_at"] = now()
         # (for the dashboard: when it finished, and since when its relaunch has been waiting for admission)
         if fields.get("state") == "finished" and j["state"] != "finished":
-            fields["ended_at"] = now()
+            fields.setdefault("ended_at", now())
             self.learn_end(j["id"], fields.get("end_reason"))
             if fields.get("end_reason") == "cancelled" and j.get("reason") in PAUSE_REASONS:
                 fields.setdefault("reason", None)       # (that was why it was paused, not how it ended)
@@ -313,7 +320,7 @@ class JobsMixin(object):
         if self._target == other:
             self._target = None         # the guard asks again, this time the job the process belongs to
         j, by = self.job(other, must=False), self.job(jid, must=False)
-        if j is None or j["state"] == "finished":
+        if j is None or j["state"] == "finished" or self.runs_directly(j):
             return
         f = {"pid": None, "pid_started": None, "pid_self": 0, "exited": 1, "relaunch_wait": 0, "relaunch_lease": None, "linger_since": None,
              "resume_owed": 0, "exit_after_save": 0}
@@ -374,6 +381,13 @@ class JobsMixin(object):
         owning session is told via its heartbeat (job_changes)."""
         return not j["pid"] and not j.get("reported")
 
+    def _refuse_over(self, j):
+        """A finished job takes no more requests, and one that runs outside the queue is not ours to pause or end."""
+        if self.runs_directly(j):
+            raise ApiError(409, "'%s' runs directly, outside the queue: loadcap can't stop it. End it where it was started" % j["label"])
+        if j["state"] == "finished":
+            raise ApiError(409, "job already finished")
+
     def refuse_pause(self, jobs):
         """Windows: a command that was started as administrator is out of the coordinator's reach. Asking to pause one is
         an error, before anything is changed, for all of `jobs` or none."""
@@ -388,8 +402,7 @@ class JobsMixin(object):
         if reason == "user" and not exit_after_save:
             self.refuse_pause([j])
         src_ = "user" if reason == "user" else "agent"
-        if j["state"] == "finished":
-            raise ApiError(409, "job already finished")
+        self._refuse_over(j)
         self.pending_kaggle.discard(jid)       # a queued Kaggle re-push must not start it again
         if j.get("resume_owed") and (reason == "user" or j["desired"] != "paused"):
             # the user wants it stopped after all; or a relaunch owed after a SIGTERM (desired was
@@ -461,8 +474,7 @@ class JobsMixin(object):
         """Stop a Mac job cleanly and release its RAM (SIGTERM, then SIGCONT if frozen; SIGKILL after
         STOP_TERM_GRACE_S if it doesn't exit). Distinct from Pause, which freezes non-client.py jobs in place."""
         j = self.job(jid)
-        if j["state"] == "finished":
-            raise ApiError(409, "job already finished")
+        self._refuse_over(j)
         if j["backend"] != "mac":
             return self.request_pause(jid, reason=reason, exit_after_save=True)
         if (j["exited"] and not self._lingering(j)) or j["state"] == "needs_relaunch":
@@ -488,8 +500,7 @@ class JobsMixin(object):
     def request_resume(self, jid, actor="user"):
         j = self.job(jid)
         src_ = "user" if actor == "user" else "agent"
-        if j["state"] == "finished":
-            raise ApiError(409, "job already finished")
+        self._refuse_over(j)
         why = "" if actor == "user" else " (%s)" % actor
         r = self._stops.get(jid)
         if r is not None and self.guard["status"] == "tripped" and not j["exited"] and j["exit_after_save"] and \
@@ -622,6 +633,7 @@ class JobsMixin(object):
         j = self.job(jid)
         if j["state"] == "finished":
             return self.control(j)
+        self._refuse_over(j)
         self.pending_kaggle.discard(jid)
         quiet = self._silent_for(j, auto=False)
         if j["exited"] or j["released"] or j["state"] == "needs_relaunch" or self._proc_stopped(j) or self.reporterless(j) \
@@ -654,11 +666,12 @@ class JobsMixin(object):
 
     def pause_all(self):
         n = 0
-        self.refuse_pause(self.active_jobs(cloud=False))
-        for j in self.db.q("SELECT id FROM jobs WHERE state IN ('running','resuming','pausing','paused','needs_relaunch')"):
+        if system.NO_ACCESS:
+            self.refuse_pause(self.active_jobs(cloud=False))
+        for j in self.active_jobs():
             self.request_pause(j["id"], "user")
             n += 1
-        return {"ok": True, "jobs": n}
+        return {"ok": True, "jobs": n, "direct": sum(map(self.runs_directly, self.db.q("SELECT * FROM jobs WHERE state='running'")))}
 
     def resume_all(self):
         n = 0
@@ -681,15 +694,23 @@ class JobsMixin(object):
     def _reap_waiters(self):
         """A `loadcap run` that was killed (kill -9) before it had started its command: nobody will start it, so its job
         ends and its lease goes to the next one. Only when that process has verifiably ended, and at two looks in a row:
-        what it said last ("started, pid 123") may still be on its way."""
-        gone = {j["id"] for j in self.db.q(
-            "SELECT id, waiter_pid, waiter_birth FROM jobs WHERE waiter_pid IS NOT NULL AND pid IS NULL AND state != 'finished' "
-            "AND COALESCE(exited,0)=0 AND COALESCE(relaunch_wait,0)=0") if waiter_gone(j["waiter_pid"], j["waiter_birth"])}
+        what it said last ("started, pid 123") may still be on its way. A command that runs outside the queue goes on
+        without its `loadcap run`: that job ends with the command."""
+        gone = set()
+        for j in self.db.q("SELECT * FROM jobs WHERE waiter_pid IS NOT NULL AND state != 'finished' "
+                           "AND COALESCE(exited,0)=0 AND COALESCE(relaunch_wait,0)=0"):
+            direct = self.runs_directly(j)
+            if (j["pid"] and not direct) or not waiter_gone(j["waiter_pid"], j["waiter_birth"]):
+                continue
+            if not direct or self._liveness(j) not in ("alive", "unknown"):
+                gone.add(j["id"])
+            elif j["reason"] != run_endings.DIRECT_ORPHAN:
+                self._job_update(j, {"reason": run_endings.DIRECT_ORPHAN}, "'%s' %s" % (j["label"], run_endings.DIRECT_ORPHAN), level="warn")
         for jid in gone & self._waiters_gone:
             j = self.job(jid)
             if self._take_ending(jid):
                 continue
-            if jid in self._ended_away:         # (it may have started its command while nobody was there to be told)
+            if jid in self._ended_away or self.runs_directly(j):        # (it may have started its command while nobody was there to be told)
                 self._end_unknown(j)
                 continue
             self._job_update(j, {"state": "finished", "end_reason": "cancelled", "exited": 1, "exit_after_save": 0,
@@ -720,9 +741,13 @@ class JobsMixin(object):
             start = l and l["at"]
         return None if start is None else max(0.0, now() - start)
 
+    _endings_after = ""
+
     def take_endings(self):
         """Read what `loadcap run` left for us while we were away (run_endings.py)."""
-        for jid in run_endings.waiting(ENDINGS_DIR):
+        ids = run_endings.waiting(ENDINGS_DIR, self._endings_after)
+        self._endings_after = ids[-1] if ids else ""        # (many are left there for other databases: each gets its turn)
+        for jid in ids:
             if run_endings.read(ENDINGS_DIR, jid) is None:
                 run_endings.remove(ENDINGS_DIR, jid)        # nothing that makes sense
             else:
@@ -765,11 +790,11 @@ class JobsMixin(object):
     def _end_unknown(self, j):
         """The command of a `loadcap run` has ended and nobody can say how. It may have done all its work: the job is over,
         and neither Resume nor a relaunch runs it a second time. If its end is told after all, it counts (report_state)."""
-        away = j["id"] in self._ended_away
-        self._job_update(j, {"state": "finished", "end_reason": "unknown", "reason": ENDED_AWAY if away else ENDED_UNSEEN,
+        why = run_endings.DIRECT_UNKNOWN if self.runs_directly(j) else ENDED_AWAY if j["id"] in self._ended_away else ENDED_UNSEEN
+        self._job_update(j, {"state": "finished", "end_reason": "unknown", "reason": why,
                              "exited": 1, "exit_after_save": 0, "stop_after_epoch": 0, "relaunch_wait": 0,
                              "relaunch_lease": None, "resume_owed": 0},
-                         "'%s' %s" % (j["label"], ENDED_AWAY if away else ENDED_UNSEEN), level="warn")
+                         "'%s' %s" % (j["label"], why), level="warn")
         self._stops.pop(j["id"], None)
         self._missed.pop(j["id"], None)
         self.release_job_leases(j["id"], "job finished")

@@ -4,40 +4,28 @@ One source for run_sizes.choose(), after what was learned and what the agents' h
 so the coordinator cuts them to the machine and to the user's caps (core/learned.py, fit_guess): they are never the
 reason that a command is refused.
 """
+import json
+import os
+
 from . import run_sizes
 
-# Sizes `loadcap run` asks for when --cpu and/or --ram are not given and nothing better is known, by command.
-# A key is the command words to match: the basename of the program name plus
-# its first non-flag word(s) (the subcommand, where a command has one); a
-# one-word key matches that program whatever subcommand it was given. Values
-# are (CPU cores, RAM GB). A parallelism flag inside the command itself
-# (`pytest -n 4`, `make -j4`) wins over the table for CPU only. Anything not
-# listed here leases the plain defaults. Keep this table small and honest: it
-# exists so the everyday heavy commands are not squeezed into 2 cores and 2 GB.
-COMMAND_DEFAULTS = {
-    ("cargo", "build"): (6.0, 8.0),
-    ("cargo", "test"): (4.0, 4.0),
-    ("cargo", "check"): (4.0, 4.0),
-    ("xcodebuild",): (6.0, 8.0),
-    ("next", "build"): (4.0, 6.0),
-    ("vite", "build"): (4.0, 4.0),
-    ("npm", "run", "build"): (4.0, 4.0),
-    ("yarn", "build"): (4.0, 4.0),
-    ("yarn", "run", "build"): (4.0, 4.0),
-    ("pnpm", "build"): (4.0, 4.0),
-    ("pnpm", "run", "build"): (4.0, 4.0),
-    ("make",): (4.0, 4.0),
-    ("gmake",): (4.0, 4.0),
-    ("ninja",): (4.0, 4.0),
-    ("cmake",): (4.0, 4.0),
-    ("pytest",): (4.0, 4.0),
-    ("playwright", "test"): (4.0, 4.0),
-    ("go", "build"): (4.0, 4.0),
-    ("go", "test"): (4.0, 4.0),
-    ("gradle",): (4.0, 6.0),
-    ("gradlew",): (4.0, 6.0),
-    ("ffmpeg",): (4.0, 4.0),
-}
+# The table is a data file because the agents' hook, which can't import loadcap, reads it as well: so both ask for the same.
+# A key is the command words to match: the basename of the program name plus its first non-flag word(s) (the subcommand,
+# where a command has one); a one-word key matches that program whatever subcommand it was given. Values are (CPU cores,
+# RAM GB). A parallelism flag inside the command itself (`pytest -n 4`, `make -j4`) wins over the table's cores. Anything
+# not listed leases the plain defaults. Keep it small and honest: it exists so the everyday heavy commands are not
+# squeezed into 2 cores and 2 GB.
+SIZES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agents", "sizes.json")
+with open(SIZES, encoding="utf-8") as f:
+    COMMAND_DEFAULTS = {tuple(k.split()): tuple(v) for k, v in json.load(f)["sizes"].items()}
+ALL = "all"             # the tool keeps every core busy
+GB_PER_WORKER = 0.5     # many workers need more than the table says
+
+
+def all_cores():
+    """What a command that uses every core asks for: half of them, at least 4, as when it was measured (core/learned.py)."""
+    n = os.cpu_count() or 1
+    return float(min(n, max(4, n // 2)))
 
 
 def table_key(words):
@@ -54,7 +42,7 @@ def table_key(words):
     for w in words[1:]:
         if w == "--":
             continue
-        if not w.startswith("-"):
+        if w[:1] not in ("-", "+"):         # (`cargo +nightly build`)
             subs.append(w)
         if len(subs) == 2:
             break
@@ -85,13 +73,20 @@ _JOBS_PROG_FLAGS = {"make": ("-j", "--jobs"), "gmake": ("-j", "--jobs"), "ninja"
                     "pytest": ("-n", "--numprocesses")}
 
 
+def _every_core(prog, value):
+    """Do these workers without a number mean one for every core? (`pytest -n auto`, a bare `make -j`)"""
+    if prog == "pytest":
+        return value in ("auto", "logical")
+    return prog in ("make", "gmake") and not (value or "").isdigit()
+
+
 def _parallel_jobs(words):
-    """The CPU count a command asks for itself (`pytest -n 4`, `make -j4`, `cargo build -j 2`), or None.
+    """The CPU count a command asks for itself (`pytest -n 4`, `make -j4`, `cargo build -j 2`), ALL or None.
 
     Accepts the separate (`-j 4`), attached (`-j4`, also inside a short-flag
-    cluster like `-kj4`) and `--flag=value` spellings. A bare `-j` means
-    "unlimited" to make, and `-n auto` to pytest-xdist: both give no number,
-    so they fall back to the table. The last spelling on the command line wins.
+    cluster like `-kj4`) and `--flag=value` spellings. The last one with a
+    number wins. Without a number, a bare `-j` (make) and `-n auto` (pytest-xdist)
+    mean every core: ALL.
     """
     if not words:
         return None
@@ -111,12 +106,16 @@ def _parallel_jobs(words):
             n = _jobs_from(nxt)
             if n is not None:
                 jobs = n
+            elif jobs is None and _every_core(prog, nxt):
+                jobs = ALL
             i += 2 if nxt is not None else 1
             continue
         if w.startswith(long_ + "="):
             n = _jobs_from(w[len(long_) + 1:])
             if n is not None:
                 jobs = n
+            elif jobs is None and _every_core(prog, w[len(long_) + 1:] or "0"):
+                jobs = ALL
         elif w.startswith("-") and not w.startswith("--") and short[1] in w[1:]:
             suffix = w[w.index(short[1]) + 1:]
             if suffix.isdigit():
@@ -125,7 +124,11 @@ def _parallel_jobs(words):
                 n = _jobs_from(nxt)
                 if n is not None:
                     jobs = n
+                elif jobs is None and prog == "pytest" and _every_core(prog, nxt):
+                    jobs = ALL
                 i += 1          # the next word was this flag's value (or its target): do not rescan it
+            elif jobs is None and prog == "pytest" and _every_core(prog, suffix):       # (-nauto)
+                jobs = ALL
         i += 1
     return jobs
 
@@ -137,8 +140,13 @@ def usual(cmd):
         return []
     words = [run_sizes.program(argv[0])] + argv[1:]
     jobs, key, out = _parallel_jobs(words), table_key(words), []
-    if jobs is not None:
+    if jobs == ALL:
+        out.append(({"cpu_cores": all_cores()}, "a worker for every core in the command"))
+    elif jobs is not None:
         out.append(({"cpu_cores": jobs}, "%g worker%s in the command" % (jobs, "" if jobs == 1 else "s")))
     if key is not None:
-        out.append((dict(zip(("cpu_cores", "ram_gb"), COMMAND_DEFAULTS[key])), "usual for %s" % " ".join(key)))
+        cpu, ram = COMMAND_DEFAULTS[key]
+        if jobs not in (None, ALL):
+            ram = max(ram, min(jobs, os.cpu_count() or 1) * GB_PER_WORKER)
+        out.append(({"cpu_cores": all_cores() if cpu == ALL else float(cpu), "ram_gb": float(ram)}, "usual for %s" % " ".join(key)))
     return out

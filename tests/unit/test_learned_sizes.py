@@ -435,7 +435,8 @@ def tool(tmp_path):
     return make
 
 
-def test_the_usual_size_is_cut_to_a_small_machine(core, loadcap_run, tool):
+def test_the_usual_size_is_cut_to_a_small_machine(core, loadcap_run, tool, monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 12)            # (a tool that uses every core asks for half of them)
     core.mac.update(cores=2, ram_total_gb=4.0, ram_available_gb=3.5)
     core.update_settings({"ram_headroom_gb": 1})
     rc, asked, err = loadcap_run("--", tool("cargo"), "build")
@@ -447,12 +448,13 @@ def test_the_usual_size_is_cut_to_a_small_machine(core, loadcap_run, tool):
         assert rc == 1 and "lease refused" in err
 
 
-def test_the_usual_size_is_cut_to_the_caps(core, loadcap_run, tool):
+def test_the_usual_size_is_cut_to_the_caps(core, loadcap_run, tool, monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 12)
     core.update_settings({"max_cpu_cores": 4, "max_ram_gb": 5})
     rc, _asked, err = loadcap_run("--", tool("cargo"), "build")
     assert rc == 0 and "leasing 4 cores and 5 GB (usual for cargo build; cut to" in err
     rc, _asked, err = loadcap_run("--", tool("make"), "-j19")
-    assert rc == 0 and "leasing 4 cores and 4 GB (19 workers in the command; usual for make; cut to" in err
+    assert rc == 0 and "leasing 4 cores and 5 GB (19 workers in the command; usual for make; cut to" in err
     for size in (("--cpu", "6"), ("--ram", "8")):
         rc, _asked, err = loadcap_run(*size + ("--", tool("cargo"), "build"))
         assert rc == 1 and "your cap of" in err
