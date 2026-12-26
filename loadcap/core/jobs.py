@@ -94,6 +94,8 @@ class JobsMixin(object):
         if fields.get("state") == "finished" and j["state"] != "finished":
             fields["ended_at"] = now()
             self.learn_end(j["id"], fields.get("end_reason"))
+            if fields.get("end_reason") == "cancelled" and j.get("reason") in PAUSE_REASONS:
+                fields.setdefault("reason", None)       # (that was why it was paused, not how it ended)
             if j["backend"] != "mac":
                 # what the relay still holds for it (reports it accepted before the end) is collected and applied
                 # until a drain finds its lists empty (app.cloud_jobs_live, final_drained)

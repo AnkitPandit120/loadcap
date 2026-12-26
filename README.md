@@ -1,134 +1,131 @@
 # loadcap
 
-**A local compute governor that keeps parallel AI coding agents and heavy dev builds from melting your laptop.**
+**A local queue for builds and tests across coding agents and terminals.**
+
+When several agents start builds at once, your laptop can run out of memory even if each build fits on its own.
 
 [![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Website and guides:** https://ibrahem-al.github.io/loadcap/, with short answers on
-[slow Macs with parallel agents](https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/),
-[limiting the CPU of a build](https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/) and
-[limiting the memory of a process](https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/) on macOS.
+Put `loadcap run` in front of a command. Jobs that fit can run together. If the next one needs
+more CPU or RAM than is available, it waits and tells you why. [Set up your agents](#how-agents-use-it).
 
-Five agents each decide to run `next build`, `cargo test` or a Playwright loop at the same moment. Each one
-is reasonable on its own; together they push the machine into swap, the fans hit full speed, and every
-build takes longer than if they had waited their turn. Nothing on a laptop decides whose turn it is.
+`--cpu` and `--ram` tell the queue what to expect. A command can use more. Under memory pressure
+loadcap can stop a job, and the machine can still swap. [What we measured](docs/benchmark.md).
+To end a command that takes too much, add [`--max-ram`](#quickstart).
 
-loadcap is that referee. It is a small coordinator on `127.0.0.1` plus a CLI. Wrap a heavy command in
-`loadcap run` and it leases CPU and RAM first, waits in a queue while the machine is full, and runs the
-command in its own process group, where loadcap can slow it down, freeze it or stop it without touching
-anything else. A guard watches swap and memory pressure and stops the lowest-priority job before the
-machine starts swapping. A one-time setup adds a short rules block to your agents' instruction files so
-Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Codex and Claude Code, an
-optional hook does it even when the agent forgets.
+> **Early release (v0.4.0).** macOS and Linux. Background priority works only on macOS.
+> Windows is [experimental](docs/faq.md#does-it-run-on-windows). [FAQ](docs/faq.md) · [Roadmap](docs/ROADMAP.md)
 
-> **Status: early (v0.4.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
-> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Background-priority
-> throttling has no effect on Linux. Windows support is experimental:
-> [what works there and what does not](docs/faq.md#does-it-run-on-windows).
-> See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
+[Website and guides](https://ibrahem-al.github.io/loadcap/) ·
+[Diagnose a slow Mac](https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/) ·
+[Limit CPU](https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/) ·
+[Limit memory](https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/)
 
 ![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
-<sub>Recorded with `scripts/terminal_demo.sh` against a throwaway instance; nothing in it is staged.</sub>
+<sub>Recorded with `scripts/terminal_demo.sh` on a temporary instance.</sub>
 
 ## Install
 
-No root needed. With Homebrew:
+Install with Homebrew without root access.
 
 ```bash
 brew install ibrahem-al/tap/loadcap
-loadcap init
 ```
 
-Or with pipx or uv (Python 3.9 or newer):
+Or use pipx or uv with Python 3.9 or newer. loadcap is not on PyPI yet.
 
 ```bash
-pipx install git+https://github.com/Ibrahem-al/loadcap     # or: uv tool install git+https://github.com/Ibrahem-al/loadcap
-loadcap init
+pipx install git+https://github.com/Ibrahem-al/loadcap
+# or: uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```
 
-Neither pipx nor uv? [Installing uv](https://docs.astral.sh/uv/getting-started/installation/) is one command;
-`sudo apt install pipx` works on Debian and Ubuntu. If the shell then says `loadcap: command not found`, run `pipx ensurepath` (or `uv tool update-shell`) and open a new terminal. With a Python
-older than 3.9, use uv: it fetches a newer one itself. loadcap is not on PyPI yet.
+On Windows, use pipx or uv. If the shell can't find `loadcap`, run `pipx ensurepath` or `uv tool update-shell` and open a new terminal.
+[uv](https://docs.astral.sh/uv/getting-started/installation/) can also fetch a newer Python.
 
-`loadcap init` creates `~/.loadcap`, compiles the two small macOS helpers if the Xcode Command Line Tools are there
-(skipped otherwise), installs a launchd user agent (macOS) or a systemd user unit (Linux) that keeps the coordinator
-running. In a terminal it then asks whether to set up the agents it finds too (Enter means no). It takes a few seconds. Without a systemd user session (a container, WSL
-without systemd) there is no service: `loadcap run` starts the coordinator when it is needed.
-
-To set up Codex and Claude Code in the same step without a question (rules and the [hook](#a-hook-that-wraps-commands-for-the-agent)), and see
-that it works:
-
-```bash
-loadcap init --agents codex,claude --hooks
-loadcap doctor                             # look again at any time
-```
-
-It ends with two tiny jobs that take turns, and tries each agent's hook. Codex runs the hook only after you have trusted
-it once, when it next starts; until then `loadcap doctor` says so.
-
-**Windows (experimental):** install it with pipx or uv as above, then `loadcap init`. It adds an entry under "Startup apps"
-that starts the coordinator when you log in; no administrator rights are needed. Read
-[what works on Windows](docs/faq.md#does-it-run-on-windows) first.
-
-If something is in the way (the port is taken, a sandbox, no service), the message says what to do; more in the
-[FAQ](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable).
-
-**Upgrade:** `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`, then `loadcap init` again: it
-restarts the coordinator on the new version.
-
-**Uninstall:** `loadcap agents uninstall --all` (rules and hooks), `loadcap uninstall --purge` (the service and
-`~/.loadcap`), then `brew uninstall loadcap`, `pipx uninstall loadcap` or `uv tool uninstall loadcap`.
-
-From a clone:
+<details>
+<summary>Install from a clone</summary>
 
 ```bash
 git clone https://github.com/Ibrahem-al/loadcap && cd loadcap
-python3 -m venv .venv && .venv/bin/pip install --upgrade pip   # macOS system Python ships an old pip
+python3 -m venv .venv && .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -e .
-.venv/bin/loadcap init
+source .venv/bin/activate
 ```
 
-The built dashboard is committed in `loadcap/dashboard`; Node.js is only needed to change it
-(`cd web && npm ci && npm run build`).
+The built dashboard is committed in `loadcap/dashboard`. To change it, run `cd web && npm ci && npm run build`.
+
+</details>
 
 ## Quickstart
 
-See it work: start a job, and look at the dashboard while it runs.
+Try the queue in one terminal before installing a login service or changing any agent files.
+On a fresh install, the first job requests all cores but just sleeps. The second prints
+`queued` on stderr, then `second job started` on stdout when the first finishes.
 
 ```bash
-loadcap run --cpu 1 --ram 0.1 --label "my first job" -- sleep 30 &
-open http://127.0.0.1:7777                 # the dashboard (Linux: xdg-open)
+loadcap start
+loadcap run --cpu "$(getconf _NPROCESSORS_ONLN)" --ram 0.1 --label first -- sleep 6 &
+sleep 1
+loadcap run --cpu 1 --ram 0.1 -- echo "second job started"
 ```
 
-Then put `loadcap run` in front of the real thing:
+`loadcap start` prints the dashboard URL (normally http://127.0.0.1:7777).
+Use `loadcap shutdown` to stop the trial coordinator. If the port is taken,
+[change both the port and data folder](docs/configuration.md#another-port).
+
+For a real build, estimate the cores and peak RAM in GB for one run. Adjust these numbers for your project.
 
 ```bash
 loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
-loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else the usual size
-loadcap status                             # the machine, the caps, every job
-loadcap doctor                             # does everything work, and what is left to do
-loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
-loadcap fan quiet                          # slow jobs down when the fans pass ~2000 RPM
-loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
-loadcap cancel <job_id>                    # end a job and drop it from the list
-loadcap leftovers                          # dev servers, browsers, tests that ended agents left running
 ```
 
-If it says `queued`, there is not enough free RAM or CPU for what it asks: it starts by itself when there is, or now if you
-ask for less (`--ram`). `loadcap run` keeps the command's exit code (128 + the signal if it was killed, as in a shell),
-forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it says why and runs
-the command directly, so wrapping is safe in scripts and Makefiles. If it restarts, waiting commands keep their place; if
-it stays away, they run without it after about a minute (`--strict`: not at all). `--max-wait 90` gives up after 90 seconds
-and keeps the command's place in the queue for 10 minutes ([details](docs/agent-integration.md#giving-up-after-a-while---max-wait)).
+Without estimates, `loadcap run -- pytest` uses earlier measurements, then the
+[usual size](docs/agent-integration.md#usual-sizes) of a well-known command, then 2 cores and 2 GB.
+Give `--ram` for big jobs. With `--cpu N`, loadcap also asks [some tools](docs/agent-integration.md#workers-inside-a-command)
+to use N workers.
 
-With `--cpu N`, loadcap also tells Cargo, Go, CMake (Ninja, Xcode) and `pytest -n auto` to start about N workers instead of
-one per core. Variables you set yourself stay as they are; `--no-worker-limits` switches it off
-([details](docs/agent-integration.md#workers-inside-a-command)).
+- **Queued** means the command is waiting. Check `loadcap status` or press Ctrl-C to leave the queue.
+- **Lease refused** means the request cannot fit. The command never starts and loadcap exits with status 1.
+- **Coordinator unavailable** means the command runs outside the queue. If the coordinator disappears
+  while you wait, loadcap retries for about a minute before running directly.
 
-`--ram` reserves memory; it doesn't stop a command that takes more. `--max-ram` does: `loadcap run --max-ram 8 -- npm test` ends the
-command and everything it started when they use more than 8 GB, with exit code 122
-([details](docs/agent-integration.md#a-hard-memory-limit)).
+Three options set limits:
+
+| Option | What it does |
+|---|---|
+| `--max-wait 90` | Gives up if the command has not started after 90 seconds, and [keeps its place](docs/agent-integration.md#giving-up-after-a-while---max-wait) for 10 minutes. |
+| `--strict` | Never runs the command [outside the queue](docs/agent-integration.md#never-without-the-queue---strict). |
+| `--max-ram 8` | Ends the command and everything it started when they use [more than 8 GB](docs/agent-integration.md#a-hard-memory-limit). Not on Windows yet. |
+
+Once the command starts, loadcap forwards Ctrl-C and returns its exit code. When loadcap itself refuses or ends
+a command, the code and the message [say why](docs/agent-integration.md#how-a-run-can-end).
+
+### Keep it running
+
+`loadcap init` installs a login service (launchd on macOS, systemd on Linux, a startup entry on Windows).
+In a terminal it then asks whether to [set up the agents](docs/agent-integration.md#what-loadcap-agents-changes) it finds. Enter means no. On macOS it also builds the sleep and fan helpers if the Xcode Command Line
+Tools are available. Without a service, `loadcap run` can start the coordinator from a regular terminal.
+Start it before using a sandbox or hook.
+
+`loadcap doctor` tries the queue with two tiny jobs, tests each agent's hook and
+[says what is missing](docs/agent-integration.md#check-that-it-works). If loadcap does not start, see
+[Troubleshooting](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable).
+
+Use `loadcap status` to find a job ID, then `loadcap pause <job_id>`, `loadcap resume <job_id>`,
+`loadcap stop <job_id>` or `loadcap cancel <job_id>`. To slow jobs down, try `loadcap cap 50`
+(50% of the machine) or `loadcap fan quiet`. Undo with `loadcap cap off` or `loadcap fan full`.
+
+**Upgrade** with `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.
+Run `loadcap init` again if you installed the service. Otherwise restart with `loadcap shutdown` and `loadcap start`.
+
+### Uninstall
+
+1. Remove Codex, Claude Code and Gemini rules and hooks with `loadcap agents uninstall --all`.
+   For Cursor, run `loadcap agents uninstall --cursor .` in each project where you added the rule.
+2. Run `loadcap uninstall` to remove the service. Add `--purge` to delete local data too.
+3. Use `brew uninstall loadcap`, `pipx uninstall loadcap` or `uv tool uninstall loadcap`.
+   For a clone, run `pip uninstall loadcap` in the venv.
 
 ![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
 <sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
@@ -136,20 +133,20 @@ and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instanc
 
 ## How agents use it
 
+Say yes when `loadcap init` asks, or choose the line for your agent. Then open a new session.
+
 ```bash
 loadcap agents install --codex          # ~/.codex/AGENTS.md
 loadcap agents install --claude         # ~/.claude/CLAUDE.md and the skill in ~/.claude/skills/loadcap
 loadcap agents install --gemini         # ~/.gemini/GEMINI.md
 loadcap agents install --cursor .       # .cursor/rules/loadcap.mdc in this project
-loadcap agents uninstall --all          # remove the blocks again
 ```
 
-With `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set, the files go to that folder instead. Agents read them when a session
-starts, so open a new one. Each install writes a timestamped backup first, puts the rules between `<!-- loadcap:begin -->` and
-`<!-- loadcap:end -->` markers (so they can be updated or removed without touching anything else), and
-prints what it changed. The rules are short: wrap anything over 2 cores, 2 GB or a minute in
-`loadcap run`, use `loadcap cap` / `loadcap fan` when asked to slow down, pass the rule to subagents.
-Read them in [`loadcap/agents/rules.md`](loadcap/agents/rules.md). Plain shell works too:
+The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`, backs up existing files and prints
+what changed. The [rules](loadcap/agents/rules.md) cover jobs that use more than 2 cores or 2 GB,
+need a GPU or take over a minute. Agents are asked to pass them on to subagents. [Remove the rules](#uninstall).
+
+You can also wrap a Make target.
 
 ```make
 build:
@@ -158,18 +155,17 @@ build:
 
 ### A hook that wraps commands for the agent
 
-Rules are easy to forget in a long session. For Codex CLI and Claude Code, `--hooks` also adds a hook that puts
-`loadcap run` in front of heavy commands (`next build`, `cargo test`, `pytest -n 8`, ...) before they run:
+For Codex CLI and Claude Code, `--hooks` also wraps commands it recognizes, such as `next build`,
+`cargo test` and `pytest -n 8`. Use `loadcap run` explicitly for commands the hook skips.
 
 ```bash
 loadcap agents install --codex --claude --hooks
 ```
 
-If loadcap isn't running, commands run as they were. Three things to know:
-
-- **Codex's default sandbox works without any setting.** `loadcap run` queues there too, if the coordinator is already
-  running; the other `loadcap` commands need a terminal ([details](docs/agent-integration.md#codex-and-its-sandbox)).
-- Codex asks you to trust the hook once, when you next start it, and skips it until then. `loadcap doctor` tells you.
+- If the coordinator is down, the hook leaves commands unchanged.
+- In [Codex’s default sandbox](docs/agent-integration.md#codex-and-its-sandbox), `loadcap run` can queue
+  if the coordinator is already running. Use a regular terminal for `loadcap status` and other controls.
+- Review and trust the hook when Codex next starts.
 - Time spent in the queue counts toward the agent's own command timeout.
 
 The hook and the loadcap skill also come as a plugin (use one way or the other, and install loadcap first):
@@ -213,8 +209,7 @@ that are certainly left over; a "maybe" is ended only by its id. It needs no coo
   on Linux). On new swap growth, critical pressure, or free RAM below the headroom, it refuses new leases
   and asks the newest low-priority job to save and stop, escalating to SIGTERM and then SIGKILL only for
   a process it can prove it owns.
-- **A hard memory limit per job.** `--max-ram 8` ends a runaway job before it takes the machine down, on macOS and Linux, also
-  when the coordinator isn't running.
+- **A memory limit per job.** `--max-ram` ends a runaway job, on macOS and Linux, also when the coordinator isn't running.
 - **Live CPU cap and fan limit.** `loadcap cap 40` keeps loadcap jobs near 40 % of the machine by running
   them in shorter slices; `loadcap fan quiet|balanced|<rpm>` slows jobs, then pauses the
   lowest-priority one, while the fans are over your limit, and resumes when it is quiet.
@@ -270,25 +265,24 @@ checks that run against isolated instances in CI; the classes of issue they cove
 
 ## Compared with
 
-| | Doing nothing | `nice` / `renice` | `taskpolicy -b` (macOS) | loadcap |
-|---|---|---|---|---|
-| Stops five builds starting at once | no | no, they all start | no, they all start | yes, they queue for leases |
-| Protects against swap | no | no | no | yes, RAM admission plus a guard that stops jobs |
-| Caps total CPU use | no | no (only relative priority) | partly (background QoS) | yes, live CPU cap |
-| Pause / resume a running build | by hand (`kill -STOP`) | no | no | yes, per job, dashboard or CLI |
-| Agents do it on their own | no | only if told | only if told | yes, with the rules block or the hook |
-| Needs | nothing | nothing | macOS | Python 3.9+, a background service |
+Use a loop for a known list of jobs, or a shared lock file to run one at a time. loadcap helps when
+jobs arrive independently and you want to check both CPU and RAM before starting them.
 
-cgroups and systemd slices can enforce hard limits on Linux and are more precise for a single process
-tree; loadcap is about deciding *which* job runs *when* across many independent agents, and it works the
-same way on macOS, which has no cgroups. (`--max-ram` uses a cgroup where systemd offers one.) A cgroup v2 backend for the rest is on the
-roadmap.
+- [heavy](https://github.com/mokevnin/heavy) for a fixed number of slots, or
+  [Agent Task Queue](https://github.com/block/agent-task-queue) for named queues under a shared limit.
+- [loadmaster](https://github.com/ktanaka101/loadmaster) for weighted project tasks that keep
+  their place after a `--max-wait` timeout.
+- [Robosled](https://github.com/robosled/robosled) for memory estimates without a service, or
+  [Menisk](https://github.com/MaximeCornaton/menisk) for separate lanes for small and large jobs.
+
+[Versions and hands-on results](docs/comparison.md) from 26 December 2026 cover interrupted jobs,
+wrapper crashes and Codex sandbox behavior on macOS.
 
 ## Benchmark
 
-**When the jobs need more memory than the machine has.** On a 4-core Linux machine with 16 GB of RAM and 3 GB of
-swap, four runs each, starting everything at once got 21 of 88 jobs killed for memory. Through `loadcap run`, none
-were.
+**When the jobs need more memory than the machine has.** In four runs per workload on Linux (4 cores, 16 GB RAM,
+3 GB swap, loadcap commit `7269cdf` before 0.2.0), the kernel killed 21 of 88 jobs started all at once.
+It killed none of the 88 run through loadcap.
 
 | Median time until every job had succeeded | All at once | Through `loadcap run`, sizes declared |
 |---|---|---|
@@ -337,16 +331,12 @@ The script refuses to start if the jobs would need more than half of the RAM ava
 
 ## FAQ
 
-**Does it slow down apps I didn't start through it?** It never signals them by itself (`loadcap leftovers --stop` ends what
-you confirm). One exception is narrow and
-documented: while a CPU cap or fan limit is active on macOS, busy child processes of known agent CLIs
-(Codex, Claude Code, Gemini CLI, ...) are moved to background priority with `taskpolicy -b` and moved back
-afterwards (`throttle_agent_children`, on by default; turn it off with
-`PUT /settings {"throttle_agent_children": false}`). Pausing them in slices is a separate opt-in setting.
-Details in [docs/faq.md](docs/faq.md).
+**Can it slow down commands I didn’t wrap?** On macOS, while a CPU cap or fan limit slows jobs,
+loadcap can lower the priority of busy child processes of known coding agents.
+[What this affects and how to turn it off](docs/faq.md#does-loadcap-throttle-applications-it-did-not-launch).
 
-**What happens if the coordinator crashes?** Jobs keep running. Anything it had frozen or slowed is
-continued by its watchdog. launchd/systemd restart it, and it re-adopts the jobs that still run.
+**What happens if the coordinator crashes?** Running jobs continue. The login service restarts the
+coordinator if installed. Otherwise run `loadcap start`. [Check jobs that finished during the outage](docs/faq.md#what-happens-if-the-coordinator-crashes).
 
 **Does it need the Swift helpers?** No. Without them a Mac has no sleep/wake handling and no fan limit;
 everything else works.

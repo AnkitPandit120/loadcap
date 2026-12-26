@@ -1,6 +1,6 @@
 """loadcap: command-line interface.
 
-  loadcap init                       install the background service, then show how to hook up your agents
+  loadcap init                       install the background service, then ask about your agents
   loadcap run [--cpu N] [--ram G] [--max-ram G] [--gpu] [--label TEXT] -- <cmd...>
                                      lease CPU/RAM (waits while the machine is full), run <cmd> in its own
                                      process group, release the lease when it ends; keeps <cmd>'s exit code
@@ -905,17 +905,21 @@ def _minutes(text):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="loadcap", description="A local compute governor for parallel AI coding "
-                                "agents and heavy dev builds.")
+    p = argparse.ArgumentParser(prog="loadcap", description="Share a local queue for builds and tests across "
+                                "coding agents and terminals.")
     p.add_argument("--version", action="version", version="loadcap " + __version__)
     sub = p.add_subparsers(dest="sub", metavar="<command>")
     sub.required = True
 
-    r = sub.add_parser("run", help="lease resources and run a command in its own process group")
+    r = sub.add_parser("run", help="wait for CPU and RAM, then run a command",
+                       description="Queue a command using estimated CPU and RAM. The command can exceed these "
+                                   "estimates (--max-ram ends it then). If the coordinator is unavailable, the "
+                                   "command runs directly (with --strict, not at all).",
+                       epilog="Example: loadcap run --cpu 2 --ram 4 -- npm run build")
     r.add_argument("--cpu", type=_non_negative_finite("--cpu"), default=None,
-                   help="CPU cores the command needs (default: learned from its earlier runs, else usual for it, else 2)")
+                   help="estimated CPU cores (default: past runs, else usual for the command, else 2)")
     r.add_argument("--ram", type=_non_negative_finite("--ram"), default=None,
-                   help="peak RAM in GB (default: learned from its earlier runs, else usual for it, else 2)")
+                   help="estimated peak RAM in GB (default: past runs, else usual for the command, else 2)")
     r.add_argument("--max-ram", type=_gigabytes, default=None, metavar="GB",
                    help="end the command and everything it started when they use more than this, with exit code %d "
                         "(0: no limit; default: %s in config.json, else none)" % (run_memory.EXIT, run_memory.KEY))
@@ -980,7 +984,7 @@ def build_parser():
     aw.add_argument("cmd", nargs=argparse.REMAINDER, help="optional: -- <command> keeps awake while it runs")
     aw.set_defaults(fn=cmd_awake)
 
-    i = sub.add_parser("init", help="install the service and set up agent rules (one step)")
+    i = sub.add_parser("init", help="install the login service and optionally add agent rules")
     i.add_argument("--agents", default="", help="comma list (codex,claude,gemini or all) to install rules for")
     i.add_argument("--hooks", action="store_true", help="with --agents: also install the Codex / Claude Code hook")
     i.add_argument("--no-load", action="store_true", help="write the service file but don't start it")
@@ -1007,15 +1011,15 @@ def build_parser():
     for n, what in (("codex", "~/.codex/AGENTS.md"), ("claude", "~/.claude/CLAUDE.md and the skill"),
                     ("gemini", "~/.gemini/GEMINI.md")):
         ag.add_argument("--" + n, action="store_true", help=what)
-    ag.add_argument("--cursor", metavar="DIR", default=None, help="write DIR/.cursor/rules/loadcap.mdc")
-    ag.add_argument("--all", action="store_true", help="codex, claude and gemini")
+    ag.add_argument("--cursor", metavar="DIR", default=None, help="add or remove DIR/.cursor/rules/loadcap.mdc")
+    ag.add_argument("--all", action="store_true", help="Codex, Claude Code and Gemini only (use --cursor DIR for Cursor)")
     ag.add_argument("--hooks", action="store_true",
                     help="install: also add the hook that wraps heavy commands (codex, claude); uninstall: remove only the hook")
     ag.add_argument("--no-skill", action="store_true", help="with --claude: don't install the skill folder")
     ag.set_defaults(fn=cmd_agents)
 
     sub.add_parser("mcp", help="stdio MCP server (tools for agents; see docs/agent-integration.md)").set_defaults(fn=cmd_mcp)
-    sub.add_parser("start", help="start the coordinator in the background").set_defaults(fn=cmd_start)
+    sub.add_parser("start", help="start the coordinator without installing a service").set_defaults(fn=cmd_start)
     sub.add_parser("shutdown", help="stop the coordinator").set_defaults(fn=cmd_shutdown)
     sub.add_parser("serve", help="run the coordinator in the foreground").set_defaults(fn=cmd_serve)
     return p

@@ -34,8 +34,8 @@ sleep watcher or the fan monitor, never asks the peer throttler and does not wri
 unless the matching `LOADCAP_ALLOW_*` variable says otherwise. A non-default instance also refuses to
 start if its database would be the default `~/.loadcap/state.db`.
 
-`loadcap install` writes a service only for the default instance (port 7777 and no `LOADCAP_HOME`), and
-`loadcap uninstall` removes it only from there.
+`loadcap install` writes a service only for the default instance (port 7777 and no `LOADCAP_HOME`).
+[Stop it from starting at login](faq.md#how-do-i-stop-loadcap-from-starting-at-login) with `loadcap uninstall` on that instance.
 
 ### Another port
 
@@ -151,7 +151,7 @@ Tier 3, the publish toggle) are logged in private events. Defaults are `DEFAULT_
 | `public_site_url` | `""` | `https://...` or empty | URL of your relay. Empty: no relay, nothing leaves the machine. |
 | `wake_grace_s` | `180` | number >= 0 | After a wake, how long lease reaping waits (sessions need time to send heartbeats again). |
 | `mac_gpu_slots` | `1` | whole number >= 0 | Local GPU leases at once (0 = no local GPU jobs). |
-| `fan_limit` | `"full"` | `quiet` (2000 RPM), `balanced` (3500 RPM), `full` (no limit), `custom` | Fan limit (needs fan readings: the `fanwatch` helper on macOS, `hwmon` on Linux). Jobs are slowed to keep the fans under it. |
+| `fan_limit` | `"full"` | `quiet` (2000 RPM), `balanced` (3500 RPM), `full` (no limit), `custom` | Slows jobs to keep the fans under it. Needs fan readings: the `fanwatch` helper on macOS, `hwmon` on Linux. [Fan still loud or no readings?](faq.md#why-is-my-fan-still-loud-after-loadcap-fan-quiet) |
 | `fan_max_rpm` | `3000` | whole number 1500-7000 | The limit when `fan_limit` is `custom`. Refused if it is less than 300 RPM above the fans' own minimum speed (when that is known). |
 | `max_cpu_cores` | `0` | whole number >= 0 | Cap on the cores granted Mac leases may add up to (0 = no cap). |
 | `max_ram_gb` | `0` | number >= 0 | Cap on the RAM granted Mac leases may add up to (0 = no cap). |

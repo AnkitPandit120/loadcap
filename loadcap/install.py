@@ -270,6 +270,6 @@ def uninstall(say=print, purge=False):
             ok = False
     else:
         say("kept %s (job history and settings); `loadcap uninstall --purge` removes it" % service.home())
-    say("left:     agent rules and hooks, if you added them: `loadcap agents uninstall --all`, before you remove "
-        "the loadcap package itself")
+    say("Before removing the package, undo any agent setup with `loadcap agents uninstall --all` "
+        "and, for each Cursor project, `loadcap agents uninstall --cursor DIR`.")
     return ok

@@ -223,6 +223,14 @@ def test_a_command_the_user_had_stopped(world, end, state):
     assert world.ends(jid) == state and world.lease_status() == "released"
 
 
+def test_a_running_command_you_cancel_does_not_end_with_the_reason_of_a_pause(world):
+    """Cancel stops it the way Stop does, so its reason is "user" for a moment: the history showed that as its result."""
+    jid, p = world.job()
+    world.core.db.update("jobs", "id", jid, {"state": "pausing", "desired": "paused", "reason": "user", "cancel_requested": 1})
+    world.core._job_update(world.core.job(jid), {"state": "finished", "end_reason": "cancelled"})
+    assert world.ends(jid) == ("finished", "cancelled") and world.core.job(jid)["reason"] is None
+
+
 def test_a_resume_that_was_asked_for_still_counts(world):
     jid, p = world.job()
     world.core.db.update("jobs", "id", jid, {"resume_owed": 1})     # Stop, then Resume, while the command was ending

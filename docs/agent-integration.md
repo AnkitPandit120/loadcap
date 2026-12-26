@@ -4,8 +4,9 @@ loadcap only governs work that goes through it. Coding agents use it when their 
 to run heavy commands with `loadcap run`. `loadcap agents` adds a short rules block to the instruction
 files of the agents you choose. It is opt-in: nothing is written unless you run it.
 
-For Codex CLI and Claude Code there is also a [hook](#the-hook-wrapping-heavy-commands-automatically) that
-wraps heavy commands by itself, whether or not the agent remembered the rules.
+The optional [hook](#the-hook-wrapping-heavy-commands-automatically) for Codex CLI and Claude Code
+wraps commands it recognizes. Start the coordinator in a terminal with `loadcap start` before trying
+the hook. Use `loadcap init` if you want it to start at login. The hook does not work on Windows yet.
 
 | Agent | Rules block | Hook that wraps commands | Plugin |
 |---|---|---|---|
@@ -215,6 +216,14 @@ and the agents.
 
 ### What counts as heavy
 
+The command form matters. With a `build` script that runs `vite build` in `frontend/package.json`,
+the hook can wrap `cd frontend && npm run build` but skips `npm --prefix frontend run build`.
+For commands the hook misses, ask the agent to add `loadcap run` explicitly.
+
+```bash
+loadcap run --cpu 4 --ram 4 -- npm --prefix frontend run build
+```
+
 | Tools | Commands |
 |---|---|
 | JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
@@ -273,7 +282,7 @@ What is different inside the sandbox:
 
 - Only `loadcap run` works this way. `loadcap status`, `cap`, `pause` and the rest, and the training client, need the
   network connection and do not get through.
-- The coordinator must be running already: a sandboxed command cannot start it. `loadcap init` installs it as a service.
+- The coordinator must already be running. Run `loadcap start` in a regular terminal first, or install the service with `loadcap init`.
   After an upgrade from 0.2.1 or older, restart it once: `loadcap shutdown`, `loadcap start`.
 - If the coordinator does not answer, or the sandbox may not read `~/.loadcap`, `loadcap run` prints `coordinator
   unavailable (<why>), running the command directly` and runs the command without a lease, as everywhere. That is also
@@ -394,7 +403,7 @@ Shell:
 loadcap run --cpu 6 --ram 8 --label "cargo build --release" -- cargo build --release
 ```
 
-`loadcap run` keeps the command's exit code, so `set -e` scripts and CI-style chains behave as before.
+`loadcap run` keeps the command's [exit code](#how-a-run-can-end), so `set -e` scripts and CI-style chains behave as before.
 
 A `loadcap run` inside a command that `loadcap run` started does not queue: the outer one holds its cores and memory until
 it ends, so an inner one that waited for more would wait for ever. It runs in the outer one's lease and says so:
@@ -431,11 +440,10 @@ npm scripts:
 }
 ```
 
-Choosing sizes: `--cpu` is the number of cores the command will keep busy and `--ram` its peak memory
-in GB. Estimate high rather than low, because admission compares
-the request with free RAM minus the headroom (15 % of total RAM, 1.5 to 8 GB, by default). A lease that can never fit (more RAM than
-the machine has after the headroom, more cores than it has, or more than one of your caps) is refused
-and `loadcap run` exits with status 1.
+Estimate busy cores with `--cpu` and peak memory in GB with `--ram`. A command can exceed either
+estimate. The queue compares the request with free RAM minus headroom (15% of total RAM, bounded
+between 1.5 and 8 GB by default). A request above the machine’s core count, total RAM minus headroom
+or a configured cap is refused. `loadcap run` exits with status 1.
 
 ### Sizes learned from earlier runs
 
@@ -509,8 +517,7 @@ loadcap run: memory limit: 'npm' used 8.04 GB, more than the 8 GB it may use (--
   or allow more with --max-ram if the command really needs it.
 ```
 
-The job is then `finished` / `failed`, with the limit as its reason. Nothing starts it again. Within the limit nothing changes: same
-output, terminal, signals and exit code. (A command can return 122 by itself; the message makes the difference.)
+Nothing starts it again. Within the limit nothing changes: same output, terminal, signals and exit code.
 
 | | What it does | When memory runs out |
 |---|---|---|
@@ -658,8 +665,7 @@ loadcap run: its place in the queue is kept for 10 min. Do something else meanwh
   Subagents of one session count as one agent. So do several agents that run inside one process and set none of these.
 - **When it can't be kept** (the coordinator does not answer at that moment, or is older than this option), the message says
   so. A coordinator that is just restarting gets 5 seconds more.
-- **Exit code 75** can also come from the command itself; the lines above are printed only when it was not started, also with
-  `-q`. In a pipeline (`loadcap run ... | tail`) the shell reports the last command's exit code, and after `;` it goes on.
+- **In scripts.** The lines above are printed also with `-q`. In a pipeline (`loadcap run ... | tail`) the shell reports the last command's exit code, and after `;` it goes on.
 - For all commands: `export LOADCAP_MAX_WAIT=90`. `--max-wait 0` lifts the limit for one of them.
 - Below about 40 seconds, a command that could only [start below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom)
   never does: it has to be first in the queue for 30 seconds in one go.
@@ -681,8 +687,29 @@ loadcap run: coordinator unavailable (no answer for a minute); the command was N
 loadcap run: start the coordinator with `loadcap start`, or leave out --strict to run the command without a lease
 ```
 
-The exit code is **69**. It is still started when it is needed, and one that goes away during the wait still has about a
-minute to come back.
+The coordinator is still started when it is needed, and one that goes away during the wait still has about a minute to come back.
+
+## How a run can end
+
+`loadcap run` returns the command's own exit code. The codes in bold come from loadcap, always with a message on stderr. The
+last column is what the dashboard's history shows, and the `end_reason` and `reason` in the [API](API.md).
+
+| What happened | Exit code | History |
+|---|---|---|
+| The command ended by itself | its own | Done, or Failed when the code is not 0 |
+| A signal ended it: Ctrl-C, `kill`, the system when memory ran out | 128 plus the signal: 130, 143, 137 | Failed |
+| It could not be started | 127 (not found) or 126 | Failed to start, with the reason |
+| It went over its [memory limit](#a-hard-memory-limit) | **122** | Failed, “ended at its memory limit” |
+| You cancelled it | 143, or **1** when it was still waiting | Cancelled |
+| You stopped it (`loadcap stop`), or [the guard](architecture.md#the-swapram-guard) did | 143 | not over: Paused, until you resume or cancel it |
+| It [gave up waiting](#giving-up-after-a-while---max-wait) and never ran | **75** | Cancelled, “gave up waiting” |
+| You left the queue with Ctrl-C, so it never ran | 130 | Cancelled |
+| The request can never fit, so it never ran | **1** | Refused, with the reason |
+| `--max-ram` can't be held here, so it never ran | **1** | Failed to start, with the reason |
+| No coordinator, and [`--strict`](#never-without-the-queue---strict), so it never ran | **69** | nothing, or Cancelled if it was already in the queue |
+| The coordinator was away when it ended | its own | the same, once the coordinator is back; “Result unknown” from [a sandbox](#codex-and-its-sandbox) |
+
+A command can return 1, 69, 75 or 122 by itself. The message on stderr makes the difference.
 
 ### The queue for other tools: `loadcap status --json`
 
