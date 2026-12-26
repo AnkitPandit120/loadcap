@@ -23,9 +23,11 @@ def _has(path, *words):
 
 
 def new_agents():
-    """Agents with a folder here and nothing of loadcap in it: no rules, no hook, no plugin."""
+    """Agents with a folder here and nothing of loadcap in it: no rules, no hook, no plugin or extension."""
     out = []
     for n in agents.detected():
+        if n == "gemini" and os.path.isdir(agents.extension_dir()):
+            continue
         folder = agents.config_dir(n)
         if not _has(agents.target_path(n), agents.BEGIN) and not (n in agent_hooks.AGENTS and (
                 _has(agent_hooks.hook_path(n), agent_hooks.MARKER, "loadcap@loadcap") or

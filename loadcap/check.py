@@ -311,6 +311,8 @@ def agent(name, up=True):
             return NOTE, "has the loadcap plugin; its hook is not tried here (/hooks in %s lists it)" % NAMES[name]
         if has:
             return NOTE, "has the loadcap plugin, but %s" % has
+        if name == "gemini" and os.path.isdir(agents.extension_dir()):
+            return NOTE, "has the loadcap extension; its hook is not tried here"
         if not os.path.isdir(folder):
             return None
         return NOTE, "does not know about loadcap yet: loadcap agents install --%s%s" % (name, " --hooks" if has_hooks else "")

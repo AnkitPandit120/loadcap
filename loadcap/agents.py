@@ -229,6 +229,11 @@ def cursor_rule_text():
             "alwaysApply: true\n---\n" + rules_text())
 
 
+def extension_dir():
+    """Where Gemini CLI keeps the loadcap extension, which has the rules as its context file."""
+    return os.path.join(config_dir("gemini"), "extensions", "loadcap")
+
+
 def install(names, say=print, skill=True, cursor_dir=None):
     cursor_root = None
     if cursor_dir:
@@ -236,6 +241,11 @@ def install(names, say=print, skill=True, cursor_dir=None):
         if not os.path.isdir(cursor_root):
             raise OSError("cursor: folder not found: %s" % cursor_root)
     for n in names:
+        if n == "gemini" and os.path.isdir(extension_dir()):
+            say("gemini: the loadcap extension in %s has the rules already (nothing added)" % extension_dir())
+            if BEGIN in (_read(target_path(n)) or ""):
+                say("gemini: %s has them too; to keep one copy, run `loadcap agents uninstall --gemini`" % target_path(n))
+            continue
         install_block(target_path(n), say, label=n)
         if n == "claude" and skill:
             install_skill(say)

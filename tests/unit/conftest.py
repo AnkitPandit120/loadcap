@@ -25,6 +25,7 @@ _BOXES = "the sandbox queue is made of POSIX read locks"
 WINDOWS_SKIPS = {
     "test_agent_hook.py": _HOOK,
     "test_agent_hooks_install.py": _HOOK,
+    "test_gemini_extension.py": _HOOK,
     "test_liveness.py": "a simulation of process groups, signals and macOS priorities",
     "test_cli.py::test_a_command_killed_by_a_signal_exits_128_plus_the_signal": _SIGNALS,
     "test_cli.py::test_a_signal_that_arrives_while_the_command_is_started_ends_the_command": _SIGNALS,

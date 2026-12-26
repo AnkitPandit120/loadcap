@@ -527,11 +527,14 @@ def _codex_rules(cwd):
                 yield ast.literal_eval(m.group(1))
 
 
+RULES = {"codex": _codex_rules, "claude": _claude_rules}       # (gemini.py adds its own)
+
+
 def has_rule(agent, cwd, *spellings):
     """Does a permission rule of the user name this command? Then it stays as it is: behind `loadcap run`
     a deny rule would no longer match, an allow rule would turn into a prompt (Claude Code), and a command
     allowed outside the sandbox would run inside it (Codex)."""
-    for rule in (_codex_rules if agent == "codex" else _claude_rules)(cwd):
+    for rule in RULES[agent](cwd):
         if not rule or rule == ["*"]:
             continue
         if isinstance(rule[0], str) and "*" in rule[0]:         # `Bash(*docker*)`

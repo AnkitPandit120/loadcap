@@ -175,6 +175,13 @@ codex plugin marketplace add Ibrahem-al/loadcap && codex plugin add loadcap@load
 claude plugin marketplace add Ibrahem-al/loadcap && claude plugin install loadcap@loadcap
 ```
 
+Gemini CLI has an extension with the rules, the hook and the MCP server (in releases after 0.4.0;
+[details](docs/agent-integration.md#gemini-clis-extension)):
+
+```bash
+gemini extensions install https://github.com/Ibrahem-al/loadcap
+```
+
 What it wraps and what it leaves alone:
 [docs/agent-integration.md](docs/agent-integration.md#the-hook-wrapping-heavy-commands-automatically).
 

@@ -144,7 +144,7 @@ def test_cli_hooks_flag(home, capsys):
     run("install", "--codex")
     assert md.exists() and not codex.exists()               # only with --hooks
     out = run("install", "--all", "--hooks")
-    assert codex.exists() and claude.exists() and "/hooks" in out and "gemini: loadcap has no hook" in out
+    assert codex.exists() and claude.exists() and "/hooks" in out and "gemini extensions install" in out
     run("uninstall", "--codex", "--hooks")
     assert not codex.exists() and claude.exists() and agents_block(md)
     run("uninstall", "--codex", "--claude")

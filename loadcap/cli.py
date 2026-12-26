@@ -786,7 +786,9 @@ def _agent_hooks(names, action, quiet=False):
     for n in names:
         if n not in agent_hooks.AGENTS:
             if not quiet:
-                print("%s: loadcap has no hook for it yet (rules only)" % n)
+                print("%s: the hook is part of loadcap's Gemini CLI extension, which has the rules too (use one or the other):\n"
+                      "  gemini extensions %s" % (n, "install https://github.com/Ibrahem-al/loadcap" if action == "install"
+                                                  else "uninstall loadcap"))
             continue
         try:
             if action == "install":

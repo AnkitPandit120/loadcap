@@ -101,6 +101,12 @@ def test_yes_sets_up_the_agents_that_are_here(home, answer):
     assert QUESTION not in out and rc == 0
 
 
+def test_gemini_clis_extension_brings_the_rules_already(home):
+    (home / ".gemini" / "extensions" / "loadcap").mkdir(parents=True)
+    out, rc = init(b"y\n")
+    assert rc == 0 and QUESTION not in out and OLD_TEXT in out and tree(home) == {}
+
+
 def test_only_new_agents_are_asked_about(home):
     assert init_asks.new_agents() == []
     for d in (".codex", ".claude", ".gemini"):

@@ -157,6 +157,11 @@ def test_the_plugin_is_not_called_missing(home):
     assert all(check.agent(n)[0] == check.NOTE and "has the loadcap plugin" in check.agent(n)[1] for n in ("claude", "codex"))
 
 
+def test_gemini_clis_extension_is_not_called_missing(home):
+    os.makedirs(agents.extension_dir())
+    assert check.agent("gemini") == (check.NOTE, "has the loadcap extension; its hook is not tried here")
+
+
 def test_a_plugin_that_is_switched_off_is_not_called_ready(home):
     (home / ".claude").mkdir()
     settings, plugin = home / ".claude" / "settings.json", {"loadcap@loadcap": False}

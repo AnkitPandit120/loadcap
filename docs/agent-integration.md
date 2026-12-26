@@ -4,7 +4,7 @@ loadcap only governs work that goes through it. Coding agents use it when their 
 to run heavy commands with `loadcap run`. `loadcap agents` adds a short rules block to the instruction
 files of the agents you choose. It is opt-in: nothing is written unless you run it.
 
-The optional [hook](#the-hook-wrapping-heavy-commands-automatically) for Codex CLI and Claude Code
+The optional [hook](#the-hook-wrapping-heavy-commands-automatically) for Codex CLI, Claude Code and Gemini CLI
 wraps commands it recognizes. Start the coordinator in a terminal with `loadcap start` before trying
 the hook. Use `loadcap init` if you want it to start at login. The hook does not work on Windows yet.
 
@@ -12,7 +12,7 @@ the hook. Use `loadcap init` if you want it to start at login. The hook does not
 |---|---|---|---|
 | Codex CLI | yes | yes, after you trust it once; works in its default sandbox ([details](#codex-and-its-sandbox)) | yes |
 | Claude Code | yes, and a skill | yes | yes |
-| Gemini CLI | yes | not yet (it has a `BeforeTool` hook that could do the same) | no |
+| Gemini CLI | yes | yes, in the extension ([details](#gemini-clis-extension)) | yes, called an extension |
 | Cursor | yes, per project | no | no |
 
 ## The rules block
@@ -62,7 +62,7 @@ loadcap agents show
 | `--gemini` | `~/.gemini/GEMINI.md` (Gemini CLI global context) |
 | `--cursor DIR` | `DIR/.cursor/rules/loadcap.mdc` (a Cursor project rule) |
 | `--all` | `--codex`, `--claude` and `--gemini` |
-| `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json` |
+| `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json`. Gemini CLI's hook comes with [its extension](#gemini-clis-extension) |
 
 When `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set, everything goes to that folder instead of `~/.codex` or `~/.claude`, as
 the agents themselves do. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
@@ -165,6 +165,12 @@ claude plugin marketplace add Ibrahem-al/loadcap
 claude plugin install loadcap@loadcap
 ```
 
+For Gemini CLI the extension is the only way to get the hook (in releases after 0.4.0):
+
+```bash
+gemini extensions install https://github.com/Ibrahem-al/loadcap
+```
+
 Use one of the two ways, not both. **Codex skips a new hook until you trust it:** at its next start it
 says "Hooks need review"; choose to trust it there, or later in `/hooks`. It asks again when an update changes
 the hook. Claude Code uses the hook in new sessions.
@@ -249,7 +255,8 @@ used until loadcap has measured the command itself. For a better estimate, let t
   functions, background jobs (`&`), extra file descriptors. Also two heavy commands in one pipeline, which could
   wait for each other for ever. `&&`, `||`, `;`, `|`, `>` and `2>&1` are handled.
 - Programs that are not on the `PATH` (an alias or a shell function).
-- Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex. In
+- Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex,
+  `run_shell_command(...)` in Gemini CLI's settings and the rules in its `policies` folders. In
   the new form a deny rule would no longer match, and an allow rule would no longer apply. To have such a command
   wrapped in Claude Code, write the rule for the wrapped form: `Bash(*loadcap run * -- cargo build *)`.
 - Everything when loadcap is not installed, when its coordinator does not answer within 3 seconds, or when
@@ -270,6 +277,31 @@ command, and it runs only for commands the agent starts as a shell command.
   Code), so on a busy machine a command can reach it before it starts. What happens then, and what `--max-wait` can do
   about it: [Giving up after a while](#giving-up-after-a-while---max-wait). The hook does not set a limit itself;
   `LOADCAP_MAX_WAIT` in the agent's environment applies to the commands it wraps too.
+
+### Gemini CLI's extension
+
+The [extension](https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/index.md) holds the rules, the hook and
+the [MCP server](#mcp-server). It needs `python3`, and works on macOS and Linux.
+
+- **Installing.** Gemini CLI lists what is in the extension, its two hooks above all, and asks once. Restart it afterwards.
+  `gemini extensions update loadcap` gets a new version and asks again; `gemini extensions uninstall loadcap` removes it.
+- **Without loadcap** commands run as they are, and each session starts with one line that says how to install it.
+- **The rules only once.** `loadcap agents install --gemini` adds nothing when the extension is there. If the rules were in
+  `~/.gemini/GEMINI.md` before, each session says so: `loadcap agents uninstall --gemini` takes them out.
+- **Approvals.** Gemini CLI asks about the wrapped command as about any other; the hook approves nothing. "Allow for this
+  session" on a wrapped command allows *everything* that is run through `loadcap` until the session ends, because Gemini CLI
+  goes by the first word. A command allowed for the session in its own form asks again when it is wrapped.
+- **After a change to a build file** (`package.json`, `Makefile`, `Cargo.toml`, ...) Gemini CLI asks before the next `npm`,
+  `make`, `cargo` and so on, even in YOLO mode. It would not recognise them behind `loadcap run`, so the hook leaves such
+  commands alone until one has run, and wraps them again after that. It reads the session's record for this. When the
+  agent itself writes `loadcap run -- npm run build`, as the rules tell it to, Gemini CLI does not ask.
+- **Rules given as flags.** When Gemini CLI was started with `--allowed-tools` or `--policy`, the hook wraps nothing: with
+  `gemini -p` a command that is allowed there would be refused in its new form.
+- **Waiting.** Gemini CLI ends a command that prints nothing for 5 minutes (`tools.shell.inactivityTimeout`). `loadcap run`
+  prints a line about every 30 seconds while it waits, but not where the output is redirected or piped.
+- **Don't edit the installed copy**: Gemini CLI switches off an extension whose files have changed.
+
+Checked with Gemini CLI 0.74.1 on macOS, with its built-in canned answers instead of a model.
 
 ### Codex and its sandbox
 
@@ -804,6 +836,8 @@ claude mcp get loadcap
 ([Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)).
 
 ### Gemini CLI
+
+[The extension](#gemini-clis-extension) brings the server along. Without it:
 
 ```bash
 gemini mcp add --scope user loadcap loadcap mcp
