@@ -52,10 +52,10 @@ older than 3.9, use uv: it fetches a newer one itself. loadcap is not on PyPI ye
 
 `loadcap init` creates `~/.loadcap`, compiles the two small macOS helpers if the Xcode Command Line Tools are there
 (skipped otherwise), installs a launchd user agent (macOS) or a systemd user unit (Linux) that keeps the coordinator
-running, and says how to set up your agents. It takes a few seconds. Without a systemd user session (a container, WSL
+running. In a terminal it then asks whether to set up the agents it finds too (Enter means no). It takes a few seconds. Without a systemd user session (a container, WSL
 without systemd) there is no service: `loadcap run` starts the coordinator when it is needed.
 
-To set up Codex and Claude Code in the same step (rules and the [hook](#a-hook-that-wraps-commands-for-the-agent)), and see
+To set up Codex and Claude Code in the same step without a question (rules and the [hook](#a-hook-that-wraps-commands-for-the-agent)), and see
 that it works:
 
 ```bash

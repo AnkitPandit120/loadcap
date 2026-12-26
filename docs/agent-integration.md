@@ -102,6 +102,25 @@ detected on this machine: codex, claude
 (`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the command to add
 them. It ends with a [check](#check-that-it-works).
 
+Without `--agents`, in a terminal, it asks once whether to set up the agents it finds, rules and hook together:
+
+```
+loadcap can also set up Codex and Claude Code, so that heavy commands go through the queue: a short block of rules, and a hook that queues the commands an agent forgets.
+This changes or creates (a file that is there is backed up first):
+  rules  ~/.codex/AGENTS.md
+  hook   ~/.codex/hooks.json
+  rules  ~/.claude/CLAUDE.md
+  skill  ~/.claude/skills/loadcap/SKILL.md
+  hook   ~/.claude/settings.json
+To undo it: loadcap agents uninstall --codex --claude
+Set up Codex and Claude Code too? [y/N]
+```
+
+Enter means no, and nothing is changed. It asks only about agents whose folder exists and that have nothing of loadcap yet
+(no rules, hook or plugin). It does not ask when input or output is not a terminal, when `CI` is set, when a coding agent
+runs the command, when more pasted commands are waiting, or with `--no-load`. In a script that people start from a
+terminal, use `loadcap init </dev/null`.
+
 ## The hook: wrapping heavy commands automatically
 
 Codex CLI and Claude Code can run a program before each shell command (a `PreToolUse` hook) and let it change

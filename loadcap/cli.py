@@ -796,7 +796,7 @@ def cmd_init(args):
     print("loadcap %s: setting up (no root needed)\n" % __version__)
     ok = install.install(load=not args.no_load, helpers=not args.no_helpers)
     print("")
-    found = agents.detected()
+    found, names, hooks = agents.detected(), [], args.hooks
     if args.agents:
         names = [n.strip() for n in args.agents.split(",") if n.strip()]
         if names == ["all"]:
@@ -806,8 +806,14 @@ def cmd_init(args):
             print("unknown agent(s): %s (choose from %s)" % (", ".join(bad), ", ".join(agents.TARGETS)),
                   file=sys.stderr)
             return 2
+    elif ok and not args.no_load:
+        from . import init_asks
+        asked = time.time()
+        names = init_asks.ask()
+        hooks, t0 = bool(names), t0 + time.time() - asked       # (the time to think is not ours)
+    if names:
         agents.install(names)
-        if args.hooks and _agent_hooks(names, "install"):
+        if hooks and _agent_hooks(names, "install"):
             ok = False
     elif ok:
         print("Agents use loadcap when their instructions say so. To add a short block of rules (`loadcap agents show`")

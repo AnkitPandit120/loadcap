@@ -32,6 +32,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `loadcap init` ends by trying the queue and your agents' hooks instead of naming a command to try, and names the one step that also sets up your agents: `loadcap init --agents codex,claude --hooks`.
+- `loadcap init` in a terminal asks whether to set up the agents it finds too (rules and hook), and names the files first. Enter means no. Scripts without a terminal, pipes, CI and `--agents` see no question.
 
 ### Fixed
 
