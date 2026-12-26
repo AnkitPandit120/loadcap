@@ -44,6 +44,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `tests/run_all.py` reports unknown suite names and exits with code 2 instead of silently skipping them.
 - The agent hook now waits up to 3 seconds for the coordinator instead of 1, so heavy commands still queue when the machine is overloaded and slow to answer.
 - A `loadcap run` whose lease is refused now ends as `refused` in the API, also when that happens while it waits. Before, it was stored as `cancelled`. Thanks to @flaviomartil (#21).
+- A command that ends while the coordinator is away keeps its result: `loadcap run` leaves it in a small file, and the coordinator reads it when it is back. Before, the dashboard said the command had to be started again, even when it had succeeded. If nobody can know the result (in an agent's sandbox, or when `loadcap run` was killed), the job says "Result unknown" and asks you to check the output. Resume and Relaunch never run such a job again.
+- The history shows "Refused" and "Failed to start" with the reason, instead of "Cancelled".
+- The history shows how long a command ran without its time in the queue, and the wait next to it.
+- "Stop after next save" is offered only for jobs that can report a save, not for a plain `loadcap run` command. The API answers 409 for those.
 - `loadcap agents install`, `uninstall` and `loadcap init` write through a linked `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` to your dotfiles. They used to replace the link with a separate file.
 
 ## [0.4.0] - 2026-12-26

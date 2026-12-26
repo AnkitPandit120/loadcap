@@ -198,6 +198,7 @@ In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
 | `run/coordinator.pid` | Pid of a coordinator started without a service. |
 | `run/start.lock/` | Short-lived lock while a coordinator is being started without a service. |
 | `run/sandbox-<port>/` | The way in for `loadcap run` inside an agent's sandbox: `box`, an empty file whose locks carry the messages, and a short-lived answer file per client. |
+| `run/endings-<port>/` | How commands ended while the coordinator was away: one short-lived file per job, written by `loadcap run`. |
 | `run/awake.json` | State of `loadcap awake` (the process that keeps the machine awake, and until when). |
 | `run/external_cap.json` | Tier 2 external cap (see below). Present only while something is throttled. |
 | `bin/sleepwatch`, `bin/fanwatch` | macOS helpers compiled by `loadcap install` (needs `swiftc`). |

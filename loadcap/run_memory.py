@@ -17,6 +17,7 @@ import time
 from . import run_wait, service
 
 EXIT = 122                      # `loadcap run`'s exit code when it ended the command for its memory (docs/agent-integration.md)
+CANNOT = "--max-ram cannot be held here"
 KEY = "job_max_ram_gb"          # in config.json: the limit of every run that does not say --max-ram
 CONFIG_KEYS = (KEY, "allow_relaunch", "sandbox_queue")
 GB = 1024 ** 3
@@ -115,6 +116,11 @@ class Limit(object):
         self.over = True
         print(self.words(over), file=sys.stderr, flush=True)
         return EXIT
+
+    def report(self):
+        """For the coordinator, with the end of the job: why it was ended, if it was."""
+        return {"memory_limit_gb": self.gb, "reason": "ended at its memory limit of %g GB (%s)" % (
+            self.gb, "--max-ram" if self.asked else KEY)} if self.over else {}
 
     def words(self, over):
         flag = "--max-ram" if self.asked else "%s in %s" % (KEY, config_path())

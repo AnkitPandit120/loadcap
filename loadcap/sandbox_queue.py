@@ -354,6 +354,8 @@ class Client(object):
             return {"ok": True}
         if method == "POST" and what[-1] == "progress" and b.get("pid"):
             return self.call("started", 0, pid=b["pid"])        # (cmd_run is not to wait: its command runs)
+        if method == "POST" and what[-1] == "state" and b.get("end_reason") in WITH_REASON and b.get("reason"):
+            return self.call("ended", END_WAIT_S, how=b["end_reason"], why=printable(b["reason"], 200))
         if method == "POST" and what[-1] == "state" and b.get("state") == "finished":
             return self.call("finished", END_WAIT_S, how=b.get("end_reason") or "done")
         ask = {("POST", "/sessions"): self._session, ("POST", "/jobs"): self._job, ("POST", "/leases"): self._lease,
@@ -472,6 +474,7 @@ LEASE = ("status", "reason", "position", "cpu_cores", "ram_gb", "waiting_since",
 CAN = ["place", "leave"]
 
 # everything a sandboxed process can say: exactly these messages, with exactly these fields
+WITH_REASON = ("not_started", "failed", "cancelled")        # ends that `loadcap run` says why of
 FIELDS = {
     "hello": {"v": _int(1, 1000), "n": lambda v: isinstance(v, str) and len(v) == 16 and v.isalnum() and v.isascii()},
     "job": {"name": _text(60), "label": _text(200), "priority": _int(1, 3)},
@@ -482,7 +485,8 @@ FIELDS = {
               "agent": lambda v: isinstance(v, bool)},
     "leave": {},
     "started": {"pid": _int(1, 1 << 31)},
-    "finished": {"how": lambda v: v in ("done", "failed", "cancelled")},
+    "finished": {"how": lambda v: v in ("done", "failed", "cancelled", "refused")},
+    "ended": {"how": lambda v: v in WITH_REASON, "why": _text(200)},
 }
 
 
@@ -637,6 +641,8 @@ class Server(object):
             self.clients[c["id"]] = c
             if c.get("child") and not c.get("over"):
                 self.core.sandbox_jobs[c["job_id"]] = 0
+            # it ended while nobody was there to hear how (_finish), unless it can still say so
+            c["away"] = process_id.is_gone(c["pid"], c["started"]) or bool(c.get("child") and not self._runs(c["id"], c, now=True))
 
     def save(self):
         self.core.db.kv_set(KV, list(self.clients.values()))
@@ -849,8 +855,8 @@ class Server(object):
             return why
         if op == "started" and jid and not c.get("child"):
             return self._started(c, m["pid"])
-        if op == "finished" and jid and not c.get("over"):
-            c["how"] = m["how"]
+        if op in ("finished", "ended") and jid and not c.get("over"):
+            c["how"], c["why"] = m["how"], printable(m.get("why") or "", 200) or None
             if not self._runs(c["id"], c, now=True):    # (while its command runs, its lease is in use: see step)
                 self._finish(c)
             return None
@@ -921,15 +927,19 @@ class Server(object):
 
     def _finish(self, c):
         """The job has ended, as the client says or because it is gone."""
+        from .core.config import ENDED_AWAY
         core, jid, first = self.core, c["job_id"], not c.get("over")
         c["over"] = True
         j = core.job(jid, must=False) or {}
-        how = c.get("how") or ("stopped" if c.get("child") else "cancelled")
+        how, why = c.get("how"), c.get("why")
+        if not how and c.get("away"):       # (one that waited may have run its command directly by now)
+            how, why = "unknown", ENDED_AWAY
+        how = how or ("stopped" if c.get("child") else "cancelled")
         # "wrapper": a job that was stopped stays as it is, though its command has ended. Not one that check_jobs only
         # took for crashed, because this word of its end came late.
         stays = j.get("state") != "needs_relaunch" or j.get("desired") == "paused" or bool(j.get("relaunches"))
-        self._try(core.report_state, jid, {"state": "finished", "exited": True, "end_reason": how,
-                                           "wrapper": how != "cancelled" and stays})
+        self._try(core.report_state, jid, {"state": "finished", "exited": True, "end_reason": how, "reason": why,
+                                           "wrapper": how not in ("cancelled", "refused", "not_started") and stays})
         core.sandbox_jobs.pop(jid, None)
         if first:
             if c.get("lease_id"):

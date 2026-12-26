@@ -59,6 +59,9 @@ class CoreBase(object):
         # silent only if both came after its last report and the newer one is recent.
         self._drain_seen = {}
         self._drains_ok = 0
+        # Jobs of a `loadcap run` whose process had ended when this coordinator started, so nobody saw how; and when
+        # the process of others was first missed (check_jobs).
+        self._ended_away, self._missed = set(), {}
         self._waiters_gone = set()     # jobs whose `loadcap run` was found gone at the last look (_reap_waiters)
         self._learning = {}            # job id -> what its run has shown so far (learned.py)
         # Jobs of a `loadcap run` in an agent's sandbox: job id -> when its process was first missed (0: not yet).

@@ -100,6 +100,9 @@ the roadmap but not started.
   keeps trying for about a minute: after a restart it goes on waiting in the same place, otherwise it runs the
   command directly. The exit code is the command's own in every case. (Codex's default sandbox is no such case: `loadcap run` queues
   there too.)
+- **A command that ends while the coordinator is away** keeps its result: `loadcap run` leaves it in the loadcap home, and
+  the coordinator shows it when it is back. If it could not be left there (in an agent's sandbox), the history says
+  "Result unknown": check the output. loadcap never starts such a command again.
 
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.

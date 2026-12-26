@@ -17,6 +17,9 @@ from . import run_retry, run_wait
 
 EX_GAVE_UP = 75         # sysexits.h EX_TEMPFAIL: try again later
 EX_NO_QUEUE = 69        # sysexits.h EX_UNAVAILABLE
+# why such a job did not run, for the history
+GAVE_UP = "gave up waiting (--max-wait)"
+NOT_WITHOUT = "loadcap did not answer, so it was not started (--strict)"
 GRACE_S = 5.0           # a coordinator that is just restarting gets this much longer, so that it can keep the place
 # what the agents set for their commands, one per conversation
 AGENT_IDS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID")
@@ -54,6 +57,7 @@ class Limit(object):
         self.wait, self.strict = args.max_wait, args.strict
         self.cmd, self.session = cmd, args.session or os.environ.get("LOADCAP_SESSION_ID")
         self.end = time.monotonic() + self.wait if self.wait else None
+        self.reason = None          # GAVE_UP once it has
 
     def left(self):
         return math.inf if self.end is None else self.end - time.monotonic()
@@ -86,6 +90,7 @@ class Limit(object):
         return r
 
     def _give_up(self, r):
+        self.reason = GAVE_UP
         why = "it was number %d in the queue" % r["position"] if r.get("position") else ""
         if r.get("reason") and r["reason"] != "waiting":
             why += "%s%s" % (": " if why else "", run_wait.plain(r["reason"], 200))

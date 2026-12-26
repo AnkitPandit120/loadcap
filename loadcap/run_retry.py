@@ -9,8 +9,12 @@ import threading
 import time
 import urllib.error
 
+from . import run_endings, run_sizes
+
 GIVE_UP_S = 60.0
 PAUSE_S = 2.0
+# the reason of a job whose command runs without loadcap, until it is known how it ended
+DIRECT_REASON = "ran without the queue, because loadcap did not answer for a minute: check the output"
 
 
 class Gone(Exception):
@@ -85,13 +89,18 @@ def ended_by_user(job):
 
 class Tidy(object):
     """What `loadcap run` leaves behind in a coordinator that does not answer now: a job, a lease, a session. When it
-    is back they must not hold the machine for a command that runs without them."""
+    is back they must not hold the machine for a command that runs without them. runs: the command does run (directly),
+    so the job was not cancelled: how it ended is said once it has (ran). reason: why it did not run."""
     EVERY_S = 10.0
 
-    def __init__(self, api, jid, lid, sid):
+    def __init__(self, api, jid, lid, sid, runs=False, reason=None):
         self.api, self.lock, self.stop = api, threading.Lock(), threading.Event()
+        self.jid, self.sid, self.usage = jid, sid, run_sizes.Usage()
+        self.end = {"state": "finished", "exited": True, "end_reason": "cancelled", "reason": reason}
+        if runs:
+            self.end.update(end_reason="unknown", reason=DIRECT_REASON)
         self.left = [r for on, r in (
-            (jid, ("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "cancelled"})),
+            (jid, ("POST", "/jobs/%s/state" % jid, self.end)),
             (lid, ("DELETE", "/leases/%s" % lid, None)),
             (sid, ("DELETE", "/sessions/%s" % sid, None))) if on]
 
@@ -115,9 +124,21 @@ class Tidy(object):
                 pass
         threading.Thread(target=loop, daemon=True).start()
 
+    def ran(self, rc, report):
+        """The command has ended with this exit code, which is returned. report: run_memory.Limit.report()."""
+        with self.lock:
+            if self.jid:
+                self.end = {"state": "finished", "exited": True, "wrapper": True, "end_reason": "failed" if rc else "done",
+                            "run_s": self.usage.fields()["run_s"], **report}
+                self.left = [("POST", "/jobs/%s/state" % self.jid, self.end)] + [r for r in self.left if r[0] != "POST"]
+        return rc
+
     def finish(self):
         self.stop.set()
         self.once()
+        with self.lock:
+            if self.left and self.left[0][0] == "POST":     # still away: it reads how the job ended when it is back
+                run_endings.leave(self.jid, self.end, None, self.sid)
 
 
 def _terminal_signals_us():

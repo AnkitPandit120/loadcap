@@ -1,10 +1,10 @@
 """What jobs report: state changes and progress, resume checks, relay drains and silent jobs."""
 import math
 
-from .config import (DRAIN_FRESH_S, JOB_STATES, KAGGLE_FIRST_REPORT_S, NO_CHECKPOINT, OLDER_CHECKPOINT,
+from .config import (DRAIN_FRESH_S, END_REASONS, JOB_STATES, KAGGLE_FIRST_REPORT_S, NO_CHECKPOINT, OLDER_CHECKPOINT,
     PAUSE_REASONS, RESUME_LOSS_S, SILENT_S, STALE_EXPIRE_S)
 from .procs import (now, proc_started)
-from .validate import (ApiError, fnum)
+from .validate import (ApiError, fnum, text)
 
 
 class ProgressMixin(object):
@@ -34,6 +34,11 @@ class ProgressMixin(object):
             if again and b.get("pid") and j["pid"] and int(fnum(b["pid"], 0) or 0) == int(j["pid"]) and \
                     j.get("pid_started") is not None and proc_started(j["pid"]) == j["pid_started"]:
                 again = False
+            if st == "finished" and b.get("wrapper") and not via_relay and j["end_reason"] == "unknown" and \
+                    b.get("end_reason") in ("done", "failed"):
+                # how it ended was not known; now its `loadcap run` has said so after all
+                j = self._job_update(j, {"end_reason": b["end_reason"], "reason": None, "run_s": self._run_seconds(j, b)},
+                                     "'%s' finished (%s), as is known now" % (j["label"], b["end_reason"]))
             if not again:
                 return self.control(j)
         if st == "finished" and not via_relay and b.get("wrapper") and j["backend"] == "mac" and \
@@ -147,15 +152,21 @@ class ProgressMixin(object):
                 if j["state"] != "running":
                     note = "'%s' is running" % j["label"]
         elif st == "finished":
-            er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped", "refused") else "done"
-            f.update({"end_reason": er, "exited": 1})
-            gb = fnum(b.get("memory_limit_gb"))
-            if er == "failed" and gb and not via_relay:         # `loadcap run --max-ram` has ended it
-                f["reason"] = "ended at its memory limit of %g GB (--max-ram)" % gb
+            er = b.get("end_reason") if b.get("end_reason") in END_REASONS else "done"
+            f.update({"end_reason": er, "exited": 1, "run_s": self._run_seconds(j, b, er)})
+            if isinstance(b.get("reason"), str) and b["reason"].strip():
+                f["reason"] = text(b["reason"].strip(), 300)
+            elif er == "refused":
+                refused = self.db.one("SELECT reason FROM leases WHERE job_id=? AND status='refused' "
+                                      "ORDER BY created_at DESC, rowid DESC LIMIT 1", (jid,))
+                f["reason"] = (refused or {}).get("reason")
             self.pending_kaggle.discard(jid)
             if not self._linger_fields(j, b, f).get("linger_since"):
                 self.release_job_leases(jid, "job finished")
-            note = "'%s' finished (%s%s)" % (j["label"], er, ": " + f["reason"] if f.get("reason") else "")
+            why = ": " + f["reason"] if er == "failed" and f.get("reason") else ""
+            note = {"refused": "'%s' was refused and did not run", "not_started": "'%s' could not be started",
+                    "unknown": "'%s' ended, and how is not known"}.get(er, "'%%s' finished (%s" % er) % j["label"]
+            note += "" if er in ("refused", "not_started", "unknown") else why + ")"
         elif st == "needs_relaunch":
             f["exited"] = 1
             note = "'%s' needs relaunch" % j["label"]

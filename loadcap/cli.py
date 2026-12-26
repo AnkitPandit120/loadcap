@@ -33,8 +33,8 @@ import time
 import urllib.error
 import urllib.request
 
-from . import (__version__, process_id, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait, run_workers,
-               sandbox_queue, service, usual_sizes)
+from . import (__version__, process_id, run_endings, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait,
+               run_workers, sandbox_queue, service, usual_sizes)
 
 
 def base_url():
@@ -255,17 +255,23 @@ def _call(cmd, memory):
         return _not_started(cmd, e)
 
 
+def _why_not_started(cmd, e):
+    if isinstance(e, run_memory.CannotLimit):
+        return "%s: %s" % (run_memory.CANNOT, e)
+    if isinstance(e, FileNotFoundError):
+        return "command not found: %s" % cmd[0]
+    return "cannot run %s: %s" % (cmd[0], e.strerror or e)
+
+
 def _not_started(cmd, e):
     """The command itself could not be started: say so, with a shell's exit codes."""
     if isinstance(e, run_memory.CannotLimit):
-        print("loadcap run: --max-ram cannot be held here, so the command was not run: %s" % e, file=sys.stderr)
+        print("loadcap run: %s, so the command was not run: %s" % (run_memory.CANNOT, e), file=sys.stderr)
         return 1
-    if isinstance(e, FileNotFoundError):
-        print("loadcap run: command not found: %s (for a shell builtin, alias or several commands: "
-              "loadcap run -- sh -c '...')" % cmd[0], file=sys.stderr)
-        return 127
-    print("loadcap run: cannot run %s: %s" % (cmd[0], e.strerror or e), file=sys.stderr)
-    return 126
+    missing = isinstance(e, FileNotFoundError)
+    print("loadcap run: %s%s" % (_why_not_started(cmd, e), " (for a shell builtin, alias or several commands: "
+                                 "loadcap run -- sh -c '...')" if missing else ""), file=sys.stderr)
+    return 127 if missing else 126
 
 
 def cmd_run(args):
@@ -321,7 +327,7 @@ def cmd_run(args):
     lid = None
     proc = None
     launched = False
-    end_reason = "cancelled"       # how a job that never ran is reported finished: refused or interrupted
+    never_ran = {"end_reason": "cancelled"}     # how a job whose command never started has ended
     tidy = None
     stop_hb = threading.Event()
 
@@ -412,7 +418,7 @@ def cmd_run(args):
         status = lr.get("status")
         if status == "refused":
             print("loadcap run: lease refused: %s" % lr.get("reason", "unknown"), file=sys.stderr)
-            end_reason = "refused"
+            never_ran = {"end_reason": "refused"}
             return 1
         if sizes.line(lr) and not args.quiet:
             print(sizes.line(lr), file=sys.stderr, flush=True)
@@ -441,7 +447,7 @@ def cmd_run(args):
             status = cur.get("status")
             if status == "refused":
                 print("loadcap run: lease refused: %s" % cur.get("reason", "unknown"), file=sys.stderr)
-                end_reason = "refused"
+                never_ran = {"end_reason": "refused"}
                 return 1
 
         if not args.quiet and run_wait.alone(cur):
@@ -455,6 +461,7 @@ def cmd_run(args):
         try:
             proc = memory.popen(cmd, env=env, start_new_session=True)
         except (OSError, run_memory.CannotLimit) as e:
+            never_ran = {"end_reason": "not_started", "reason": _why_not_started(cmd, e)}
             return _not_started(cmd, e)
         launched = True
         for s in early:
@@ -473,33 +480,31 @@ def cmd_run(args):
 
         rc = proc.wait()
         code = memory.ended(rc)     # a command killed by a signal exits as in a shell: 128 + the signal
-        try:
-            api("POST", "/jobs/%s/state" % jid, {
-                "state": "finished",
-                "exited": True,
-                "wrapper": True,
-                "end_reason": "done" if rc == 0 else "failed",
-                **({"memory_limit_gb": memory.gb} if memory.over else {}),
-                **usage.fields(),
-            })
-        except Exception:
-            pass
+        run_endings.tell(api, jid, {        # (kept in a file if the coordinator is away)
+            "state": "finished",
+            "exited": True,
+            "wrapper": True,
+            "end_reason": "done" if rc == 0 else "failed",
+            **memory.report(),
+            **usage.fields(),
+        }, proc.pid, sid if own_session else None)
         return code
     except run_retry.Gone as e:     # (only requests before the start of the command raise it)
         stop_hb.set()
-        tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None)
+        tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None, runs=not limit.strict,
+                              reason=run_max_wait.NOT_WITHOUT if limit.strict else None)
         tidy.in_background()
-        return _run_directly(cmd, str(e), limit, memory)
+        rc = _run_directly(cmd, str(e), limit, memory)
+        return rc if limit.strict else tidy.ran(rc, memory.report())    # (--strict: it did not run, so it did not fail)
     finally:
         stop_hb.set()
         if ask.failing:     # interrupted while it did not answer, or run without it: one short try
-            (tidy or run_retry.Tidy(api, jid, lid, sid if own_session else None)).finish()
+            (tidy or run_retry.Tidy(api, jid, lid, sid if own_session else None, reason=limit.reason)).finish()
             jid = lid = sid = None
         if jid and not launched:    # refused, or interrupted while queued: the job never ran
-            try:
-                api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": end_reason})
-            except Exception:
-                pass
+            if limit.reason:
+                never_ran["reason"] = limit.reason
+            run_endings.tell(api, jid, {"state": "finished", "exited": True, **never_ran}, None, sid if own_session else None)
         if lid:
             try:
                 api("DELETE", "/leases/%s" % lid)

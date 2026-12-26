@@ -237,7 +237,7 @@ that clients read from their control document.
 | `paused` | not running; `reason` says why; `exited` says whether its process is gone |
 | `resuming` | asked to resume; waiting for the job to confirm, or (Mac relaunch) waiting for admission with reason `waiting for resources` |
 | `needs_relaunch` | its process or runtime is gone and Resume must start it again |
-| `finished` | done for good; `end_reason` is `done`, `failed`, `cancelled`, `stopped` or `refused` |
+| `finished` | done for good; `end_reason` is `done`, `failed`, `cancelled`, `stopped`, `refused`, `not_started` or `unknown` |
 
 Main transitions (`core/jobs.py`, `core/progress.py`, `core/guard.py`):
 
@@ -250,11 +250,17 @@ Main transitions (`core/jobs.py`, `core/progress.py`, `core/guard.py`):
 | `pausing` | no confirmation after 90 s, and the coordinator may signal the process | `paused`, frozen in place |
 | `running` | Stop (`POST /jobs/{id}/stop`) | `pausing` with `exit_after_save`; if the coordinator may signal the job: SIGTERM at once, SIGKILL 30 s later if needed, then `paused` (reason `user`, `exited`, RAM and leases freed). Otherwise its session gets a `stop_job` command |
 | `running` | the process dies without saying so | `needs_relaunch` |
+| `running` | the command of a plain `loadcap run` ends and its `loadcap run` cannot say how | `finished` (`unknown`): it may have done its work, so nothing starts it again |
 | `paused` | Resume of a frozen job | `running` (SIGCONT) |
 | `paused` | Resume of a job whose process is still there | `resuming`, then `running` when it reports |
 | `paused` or `needs_relaunch` | Resume of an exited Mac job with a `resume_cmd` | `resuming` until admitted, then the coordinator launches `resume_cmd` as a new process group |
 | `paused` or `needs_relaunch` | Resume of a Colab job, or a job without `resume_cmd` | `needs_relaunch`, and a `relaunch` command to its session |
 | any but `finished` | the job reports `finished`, or Cancel completes | `finished` |
+
+**Ends while the coordinator is away.** `loadcap run` reports the end of its command. If nobody answers, it writes the
+result to `run/endings-<port>/<job_id>.json` (`run_endings.py`). The coordinator reads and removes these files at its start
+and before each look at the jobs. In a sandbox that cannot write to the loadcap home there is no such file, and the job
+ends as `unknown`.
 
 Pause reasons (`PAUSE_REASONS`):
 

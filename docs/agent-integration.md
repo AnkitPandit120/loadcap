@@ -220,6 +220,9 @@ What is different inside the sandbox:
   earlier runs outside it have taught, and teaches nothing itself. (It could name any project's commands and make itself
   look as big or as small as it likes.) If all your runs are sandboxed, there is nothing to learn from: give `--cpu` and
   `--ram`, or let the hook estimate them.
+- The sandbox may not write to the loadcap home, so a command that ends while the coordinator is away can leave no word
+  about how. The history then says "Result unknown" and that you should check the output. The job is over: Resume does not
+  run it again.
 - Such a job is private: it is on your own dashboard and never in the snapshot that Publish sends out.
 - The coordinator does not get the command line or the folder of such a job, so it never relaunches one.
 
