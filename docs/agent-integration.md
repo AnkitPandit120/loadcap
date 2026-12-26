@@ -33,7 +33,7 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
   loadcap run --cpu <cores> --ram <gb> --label "<what this is>" -- <command...>
   ```
   Without `--cpu`/`--ram`, `loadcap run -- <command>` leases what the command used in its earlier runs in
-  this project, or 2 cores and 2 GB when it has none. Estimate high rather than low.
+  this project. When it has none: the usual size of a well-known command, or 2 cores and 2 GB. Estimate high rather than low.
   It waits while the machine is full, runs the command in its own process group, keeps its exit code,
   and releases the lease when the command ends.
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
@@ -375,7 +375,7 @@ and `loadcap run` exits with status 1.
 ### Sizes learned from earlier runs
 
 Leave out `--cpu` or `--ram` and loadcap fills it in: from the command's earlier runs in this project if there
-are any, else from the hook's estimate, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
+are any, else from the hook's estimate, else the [usual size](#usual-sizes) of a well-known command, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
 chosen (not with `-q`):
 
 ```
@@ -411,6 +411,20 @@ The [hook](#the-hook-wrapping-heavy-commands-automatically) estimates sizes from
 learned size and more than the plain default (`estimated from the command` in the line above), and it is cut to fit in the
 same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the
 larger of the two is used.
+
+### Usual sizes
+
+Until a command has been measured, `loadcap run` starts from this table (`COMMAND_DEFAULTS` in `loadcap/usual_sizes.py`):
+
+| Command | Cores | GB |
+|---|---|---|
+| `cargo build`, `xcodebuild` | 6 | 8 |
+| `next build`, `gradle`, `gradlew` | 4 | 6 |
+| `cargo test`, `cargo check`, `vite build`, `npm run build`, `yarn build`, `pnpm build`, `make`, `gmake`, `ninja`, `cmake`, `pytest`, `playwright test`, `go build`, `go test`, `ffmpeg` | 4 | 4 |
+
+A number of workers in the command itself sets the cores instead: `pytest -n 6`, `make -j8`, `cargo build -j 2` (also `ninja`, `gmake` and
+`cmake`). Launchers such as `npx`, `uv run` and `python -m` are looked through. These sizes are guesses like the hook's, so they are
+cut to the machine and your caps in the same way and never the reason that a command is refused. Only `--cpu` and `--ram` are taken as given.
 
 ### A hard memory limit
 

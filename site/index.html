@@ -163,7 +163,7 @@ loadcap init</code></pre></div>
       <div>
         <h3>2. Run something heavy through it</h3>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
-        <p><code>--cpu</code> is the cores it will keep busy and <code>--ram</code> its peak memory in GB. Without them it uses what the command needed in earlier runs, and 2 cores and 2 GB the first time.</p>
+        <p><code>--cpu</code> is the cores it will keep busy and <code>--ram</code> its peak memory in GB. Without them it uses what the command needed in earlier runs. The first time it uses the usual size of a well-known command, or 2 cores and 2 GB.</p>
       </div>
       <div>
         <h3>3. Tell your agents</h3>

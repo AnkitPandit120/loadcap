@@ -9,9 +9,11 @@ import pytest
 from loadcap import cli, external_cap
 
 
-def test_run_tells_a_size_that_was_not_given_from_one_that_was():
+def test_run_cpu_and_ram_are_not_given_by_default():
     a = cli.build_parser().parse_args(["run", "--", "echo", "hi"])
-    assert (a.cpu, a.ram, a.gpu) == (None, None, False)     # (chosen later: run_sizes.choose)
+    # None, not 2.0: "not given" must be told apart from a --cpu 2 the user typed,
+    # so the per-command table can fill in only what was left out.
+    assert (a.cpu, a.ram, a.gpu) == (None, None, False)
     assert a.cmd[-2:] == ["echo", "hi"]
 
 

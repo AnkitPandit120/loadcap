@@ -32,8 +32,8 @@ import time
 import urllib.error
 import urllib.request
 
-from . import (__version__, process_id, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue,
-               service)
+from . import (__version__, process_id, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait, run_workers,
+               sandbox_queue, service, usual_sizes)
 
 
 def base_url():
@@ -403,7 +403,8 @@ def cmd_run(args):
         about = run_sizes.job_fields(cmd, cwd, workers.size_word())
         jr = open_job()
         sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
-                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
+                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""),
+                                 usual_sizes.usual(cmd))
         if memory.gb and sizes.ram > memory.gb:       # (a size loadcap chose: it cannot use more)
             sizes.ram = memory.gb
         lr = open_lease()
@@ -884,9 +885,9 @@ def build_parser():
 
     r = sub.add_parser("run", help="lease resources and run a command in its own process group")
     r.add_argument("--cpu", type=_non_negative_finite("--cpu"), default=None,
-                   help="CPU cores the command needs (default: learned from its earlier runs, else 2)")
+                   help="CPU cores the command needs (default: learned from its earlier runs, else usual for it, else 2)")
     r.add_argument("--ram", type=_non_negative_finite("--ram"), default=None,
-                   help="peak RAM in GB (default: learned from its earlier runs, else 2)")
+                   help="peak RAM in GB (default: learned from its earlier runs, else usual for it, else 2)")
     r.add_argument("--max-ram", type=_gigabytes, default=None, metavar="GB",
                    help="end the command and everything it started when they use more than this, with exit code %d "
                         "(0: no limit; default: %s in config.json, else none)" % (run_memory.EXIT, run_memory.KEY))

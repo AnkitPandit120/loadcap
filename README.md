@@ -89,7 +89,7 @@ Then put `loadcap run` in front of the real thing:
 
 ```bash
 loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
-loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else 2 cores, 2 GB
+loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else the usual size
 loadcap status                             # the machine, the caps, every job
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
 loadcap fan quiet                          # slow jobs down when the fans pass ~2000 RPM

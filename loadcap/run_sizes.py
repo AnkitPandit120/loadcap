@@ -36,19 +36,19 @@ class Sizes(object):
 DAEMONS = {"docker", "podman", "gradle", "gradlew", "mvnd", "bazel", "bazelisk", "buck2", "dotnet", "flutter"}
 
 
-def choose(cpu, ram, learned, estimate=None, program=""):
+def choose(cpu, ram, learned, estimate=None, program="", usual=()):
     """The one place that decides. Per size: the explicit flag (cpu, ram: None when not given), then the first source
-    below that knows it. A source is (sizes, why). To add one (a table of well-known commands), add a line.
-    estimate: {cpu_cores, ram_gb} from the agents' hook (--approx-cpu/--approx-ram)."""
+    below that knows it. A source is (sizes, why).
+    estimate: {cpu_cores, ram_gb} from the agents' hook (--approx-cpu/--approx-ram). usual: usual_sizes.usual(command)."""
     sources = []
-    estimate = {k: v for k, v in (estimate or {}).items() if v is not None}
+    guesses = [({k: v for k, v in (estimate or {}).items() if v is not None}, "estimated from the command")] + list(usual)
     if learned:
         if program in DAEMONS:          # the larger of the two
-            sources.append(({k: v for k, v in estimate.items() if v > learned[k]}, "estimated from the command"))
+            sources += [({k: v for k, v in s.items() if v > learned[k]}, why) for s, why in guesses]
         n = learned["runs"]
         sources.append((learned, "learned from %d %s run%s" % (
             n, "similar" if learned.get("similar") else "earlier", "" if n == 1 else "s")))
-    sources.append((estimate, "estimated from the command"))
+    sources += guesses
     sources.append(({"cpu_cores": DEFAULT_CPU, "ram_gb": DEFAULT_RAM}, "the default; no earlier runs known"))
     given, out, whys, guessed = {"cpu_cores": cpu, "ram_gb": ram}, {}, [], []
     for name in ("cpu_cores", "ram_gb"):
