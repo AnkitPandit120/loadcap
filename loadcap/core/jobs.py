@@ -1,10 +1,11 @@
 """Jobs: creation, liveness, signal authority, pause / stop / resume requests, cancel, the job checks."""
 import hashlib
-import os
 import secrets
 
 from .. import run_endings
 from ..process_id import is_gone as waiter_gone, known as waiter_known
+from .. import system
+from ..system import os
 from .config import (CONFIRM_STOPPED, DETACHED_REASON, ENDED_AWAY, ENDED_UNSEEN, ENDINGS_DIR, LINGER_FLAG_S, LOG, MAX_CWD, PAUSE_REASONS,
     PAUSING_FREEZE_S, PID_START_TOLERANCE_S, SANDBOX_END_S, SILENT_S, ON_MAC, ALLOW_RELAUNCH, RELAUNCH_OFF)
 from .procs import (group_members, job_descendants, now, proc_started, proc_state)
@@ -371,9 +372,19 @@ class JobsMixin(object):
         owning session is told via its heartbeat (job_changes)."""
         return not j["pid"] and not j.get("reported")
 
+    def refuse_pause(self, jobs):
+        """Windows: a command that was started as administrator is out of the coordinator's reach. Asking to pause one is
+        an error, before anything is changed, for all of `jobs` or none."""
+        for j in jobs if system.NO_ACCESS else ():
+            kind, pid, _started = self._authority(j)
+            if kind == "group" and j["state"] in ("running", "resuming", "pausing") and group_members(pid) is None:
+                raise ApiError(409, "'%s' cannot be paused: %s" % (j["label"], system.NO_ACCESS))
+
     def request_pause(self, jid, reason="user", exit_after_save=False):
         j = self.job(jid)
         reason = reason if reason in PAUSE_REASONS else "user"
+        if reason == "user" and not exit_after_save:
+            self.refuse_pause([j])
         src_ = "user" if reason == "user" else "agent"
         if j["state"] == "finished":
             raise ApiError(409, "job already finished")
@@ -641,6 +652,7 @@ class JobsMixin(object):
 
     def pause_all(self):
         n = 0
+        self.refuse_pause(self.active_jobs(cloud=False))
         for j in self.db.q("SELECT id FROM jobs WHERE state IN ('running','resuming','pausing','paused','needs_relaunch')"):
             self.request_pause(j["id"], "user")
             n += 1

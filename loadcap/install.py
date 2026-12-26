@@ -10,7 +10,7 @@ import subprocess
 import sys
 from xml.sax.saxutils import escape
 
-from . import service
+from . import service, system
 
 HELPERS = ("sleepwatch", "fanwatch")
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers")
@@ -181,6 +181,8 @@ def install_service(say=print, load=True):
                 "`loadcap run` starts the coordinator when it is needed")
     if load and not service.healthy() and service.port_busy():
         return "skipped: port %d is already used by another program" % service.port()
+    if system.login_start is not None:
+        return system.login_start(service.home(), service.package_parent())
     if platform.system() == "Darwin":
         path = service.plist_path()
         _write_if_changed(path, plist_text())
@@ -233,6 +235,10 @@ def install(say=print, load=True, helpers=True):
 def uninstall(say=print, purge=False):
     if not service.is_default():
         pass                                # the service belongs to the default instance: leave it alone
+    elif system.login_start is not None:
+        done = system.login_remove(service.home())
+        if done:
+            say(done)
     elif platform.system() == "Darwin":
         if service.launchd_loaded():
             service.launchd_unload()

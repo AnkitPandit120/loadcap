@@ -21,7 +21,6 @@ import argparse
 import http.client
 import json
 import os
-import shlex
 import shutil
 import signal
 import socket
@@ -34,7 +33,7 @@ import urllib.error
 import urllib.request
 
 from . import (__version__, process_id, run_endings, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait,
-               run_workers, sandbox_queue, service, usual_sizes)
+               run_workers, sandbox_queue, service, system, usual_sizes)
 
 
 def base_url():
@@ -239,7 +238,7 @@ def _keep_awake_while(pid):
 
 def shell_rc(rc):
     """A child's return code as a shell reports it: killed by signal N -> 128 + N (SIGTERM -> 143)."""
-    return 128 - rc if rc < 0 else rc
+    return system.exit_code(rc)
 
 
 def _run_directly(cmd, why, limit, memory):
@@ -273,7 +272,7 @@ def _not_started(cmd, e):
         return 1
     missing = isinstance(e, FileNotFoundError)
     print("loadcap run: %s%s" % (_why_not_started(cmd, e), " (for a shell builtin, alias or several commands: "
-                                 "loadcap run -- sh -c '...')" if missing else ""), file=sys.stderr)
+                                 "loadcap run -- %s)" % system.SHELL_HINT if missing else ""), file=sys.stderr)
     return 127 if missing else 126
 
 
@@ -352,7 +351,7 @@ def cmd_run(args):
             "tab_id": args.tab,
             "backend": "mac",
             "label": label,
-            "resume_cmd": shlex.join(memory.again(cmd)),
+            "resume_cmd": system.command_line(memory.again(cmd)),
             "cwd": cwd,
             "waiter": process_id.myself(),
         })
@@ -398,16 +397,14 @@ def cmd_run(args):
             if proc is not None:
                 if proc.poll() is None:
                     try:
-                        os.killpg(proc.pid, signum)
-                        if signum == signal.SIGTERM:
-                            os.killpg(proc.pid, signal.SIGCONT)
+                        system.pass_on(proc, signum, missed=_frame is None)
                     except OSError:
                         pass
             elif early is not None:
                 early.append(signum)            # (quitting now would leave the command running without its lease)
             else:
                 raise SystemExit(128 + signum)  # unwinds through `finally`: the queued job and lease are cleaned up
-        for s in (signal.SIGTERM, signal.SIGHUP):
+        for s in (signal.SIGTERM, system.SIGHUP):
             signal.signal(s, on_signal)
         workers = run_workers.Workers(args.cpu, cmd, cwd, off=args.no_worker_limits)
         about = run_sizes.job_fields(cmd, cwd, workers.size_word())
@@ -462,7 +459,7 @@ def cmd_run(args):
         early = []              # from here on a signal is for the command
         signal.signal(signal.SIGINT, on_signal)
         try:
-            proc = memory.popen(cmd, env=env, start_new_session=True)
+            proc = memory.popen(cmd, env)
         except (OSError, run_memory.CannotLimit) as e:
             never_ran = {"end_reason": "not_started", "reason": _why_not_started(cmd, e)}
             return _not_started(cmd, e)
@@ -475,13 +472,14 @@ def cmd_run(args):
             api("POST", "/jobs/%s/progress" % jid, {
                 "pid": proc.pid,
                 "self_pid": True,
-                "self_pgid": True,
+                "self_pgid": system.in_own_group(proc),
                 "step": 0,
             })
         except Exception:
             pass
 
         rc = proc.wait()
+        system.ended(proc)
         code = memory.ended(rc)     # a command killed by a signal exits as in a shell: 128 + the signal
         run_endings.tell(api, jid, {        # (kept in a file if the coordinator is away)
             "state": "finished",
@@ -644,6 +642,8 @@ def awake_release():
 
 
 def cmd_awake(args):
+    if system.refuse("awake"):
+        raise UsageError("awake: " + system.refuse("awake"))
     cmd = args.cmd
     has_sep = bool(cmd and cmd[0] == "--")
     if has_sep:
@@ -695,6 +695,8 @@ def _job_pids():
 
 
 def cmd_leftovers(args):
+    if system.refuse("leftovers"):
+        raise UsageError("leftovers: " + system.refuse("leftovers"))
     if args.yes and args.stop is None:
         raise UsageError("leftovers: --yes goes with --stop")
     from . import leftovers
@@ -764,6 +766,9 @@ def cmd_agents(args):
 
 def _agent_hooks(names, action, quiet=False):
     from . import agent_hooks
+    if action == "install" and system.refuse("hooks"):
+        print("hooks not installed: " + system.refuse("hooks"), file=sys.stderr)
+        return 1
     rc, done = 0, []
     for n in names:
         if n not in agent_hooks.AGENTS:
@@ -819,7 +824,7 @@ def cmd_init(args):
         print("Agents use loadcap when their instructions say so. To add a short block of rules (`loadcap agents show`")
         print("prints it; a backup of each file is written first):")
         print("  loadcap agents install " + (" ".join("--" + n for n in found) or "--codex   # or --claude, --gemini"))
-        if not found or {"codex", "claude"} & set(found):
+        if not system.refuse("hooks") and (not found or {"codex", "claude"} & set(found)):
             print("Add --hooks to also wrap heavy commands automatically (Codex CLI, Claude Code).")
             print("Or all in one step: loadcap init --agents %s --hooks" % (",".join(found) or "codex"))
         print("Cursor (per project): loadcap agents install --cursor .")
@@ -1046,6 +1051,7 @@ def connection_error_text(e):
 
 
 def main(argv=None):
+    system.prepare_output()
     parser = build_parser()
     if not (sys.argv[1:] if argv is None else argv):
         parser.print_help(sys.stderr)

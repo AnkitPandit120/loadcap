@@ -15,7 +15,7 @@ import re
 import shutil
 import time
 
-from . import service
+from . import service, system
 
 BEGIN = "<!-- loadcap:begin -->"
 END = "<!-- loadcap:end -->"
@@ -38,7 +38,7 @@ _BLOCK_RE = re.compile(
 
 def _packaged(path):
     """A packaged text that names the default address, with the one in use here instead."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return f.read().replace("http://127.0.0.1:%d" % service.DEFAULT_PORT, service.url())
 
 
@@ -84,7 +84,7 @@ def _backup(path, say):
 
 def _read(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
     except OSError:
         return None
@@ -94,7 +94,7 @@ def _write(path, text):
     path = os.path.realpath(path)       # (through a link, to the user's dotfiles)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".loadcap-tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8", newline=system.newline_of(path)) as f:
         f.write(text)
     os.replace(tmp, path)
 

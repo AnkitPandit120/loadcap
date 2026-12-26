@@ -204,7 +204,7 @@ loadcap agents install --cursor .   # this project's Cursor rules</code></pre></
       <div><dt>Force agents</dt><dd>The rules are instructions, and the hook skips commands it cannot read with certainty. A command that gets past both runs outside the queue.</dd></div>
       <div><dt>Speed up builds</dt><dd>Jobs that would have fit side by side finish later when a cap makes them wait. The gain is a machine you can still use.</dd></div>
       <div><dt>Shrink agents</dt><dd>If the agent’s own process is what grows, loadcap will not help. <a href="/loadcap/mac-slow-parallel-coding-agents/">Check which it is</a>.</dd></div>
-      <div><dt>Run on Windows</dt><dd>Not supported. On Linux, sleep handling, fan readings and background priority are missing.</dd></div>
+      <div><dt>Run fully on Windows</dt><dd>Support is experimental: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows">what works there</a>. On Linux, sleep handling, fan readings and background priority are missing.</dd></div>
     </dl>
   </section>
 

@@ -33,6 +33,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `loadcap init` ends by trying the queue and your agents' hooks instead of naming a command to try, and names the one step that also sets up your agents: `loadcap init --agents codex,claude --hooks`.
 - `loadcap init` in a terminal asks whether to set up the agents it finds too (rules and hook), and names the files first. Enter means no. Scripts without a terminal, pipes, CI and `--agents` see no question.
+- **Windows, experimental** (#5): `loadcap run` with the queue, caps and exit code, `.cmd` programs such as npm, status, stop, cancel, pause and resume, the CPU cap, and start at login without administrator rights. The hook for agents, `loadcap awake`, the fan limit, relaunching and the training client are not there yet and say so ([what works and what does not](docs/faq.md#does-it-run-on-windows)).
 
 ### Fixed
 

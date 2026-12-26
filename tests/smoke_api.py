@@ -176,6 +176,9 @@ c("POST", f"/jobs/{cj['job_id']}/cancel")
 c("DELETE", f"/leases/{l['lease_id']}")
 c("DELETE", f"/sessions/{sid}")
 
+if os.name == "nt":         # (Ctrl-C needs a console there: test_ctrl_c_while_waiting_gives_up_the_place_in_the_queue)
+    print("SMOKE PASS")
+    sys.exit()
 # `loadcap run` interrupted while its lease is queued finishes the job (issue #16): no active job is left
 st = c("GET", "/state")
 bid = c("POST", "/sessions", {"name": "queue-blocker", "task": "fill the machine", "priority": 1})["session_id"]

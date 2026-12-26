@@ -14,6 +14,8 @@ import time
 import psutil
 import pytest
 
+pytest.importorskip("fcntl", reason="the sandbox queue is made of POSIX read locks")
+
 from loadcap import cli
 from loadcap import sandbox_queue as sq
 from loadcap.core import Core

@@ -15,7 +15,7 @@ import stat
 import subprocess
 import urllib.request
 
-from . import __version__, check, install, service
+from . import __version__, check, install, service, system
 from .check import NOTE, OK, TODO
 from .core.config import TASKPOLICY
 
@@ -108,6 +108,9 @@ def check_service():
     name, on_demand = "login", "`loadcap run` starts loadcap when it is needed"
     if not service.is_default():
         return NOTE, name, "with LOADCAP_PORT or LOADCAP_HOME set, nothing is started when you log in; " + on_demand
+    if system.login_there is not None:
+        return (OK, name, "loadcap is among the programs that start when you log in") if system.login_there(service.home()) else \
+            (NOTE, name, "loadcap does not start when you log in; %s. To change that: loadcap init" % on_demand)
     if not os.path.exists(service.plist_path() if service.is_mac() else service.unit_path()):
         return NOTE, name, "loadcap does not start when you log in; %s%s" % (
             on_demand, ". To change that: loadcap init" if service.is_mac() or service.systemd_available() else "")
@@ -167,7 +170,8 @@ def check_relay(settings=None):
     if os.environ.get("LOADCAP_RELAY_TOKEN", "").strip():       # (blank is no token for the coordinator either)
         return out + [(NOTE, name, "LOADCAP_RELAY_TOKEN is set in this shell; whether the coordinator has it too can't be seen from here")]
     if not os.path.exists(token):
-        return out + [(TODO, name, "%s is missing: write the token there with mode 600, or set LOADCAP_RELAY_TOKEN" % token)]
+        return out + [(TODO, name, "%s is missing: write the token there%s, or set LOADCAP_RELAY_TOKEN" % (
+            token, "" if system.WINDOWS else " with mode 600"))]
     if not os.path.isfile(token):
         return out + [(TODO, name, "%s is not a file: write the token there" % token)]
     mode = stat.S_IMODE(os.stat(token).st_mode)
@@ -175,9 +179,11 @@ def check_relay(settings=None):
         with open(token, "rb") as f:
             empty = not f.read().strip()
     except OSError as e:
-        return out + [(TODO, name, "%s cannot be read (%s): chmod 600 %s" % (token, e.strerror, token))]
+        return out + [(TODO, name, "%s cannot be read (%s)%s" % (token, e.strerror, "" if system.WINDOWS else ": chmod 600 " + token))]
     if empty:
         return out + [(TODO, name, "%s is empty: write the token there, or set LOADCAP_RELAY_TOKEN" % token)]
+    if system.WINDOWS:          # (the mode says nothing there; the user's folder is private)
+        return out + [(OK, name, "is in %s" % token)]
     if mode & 0o077:
         return out + [(TODO, name, "other users can read %s (mode %03o): chmod 600 %s" % (token, mode, token))]
     return out + [(OK, name, "is in %s, and only you can read it" % token)]

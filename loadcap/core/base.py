@@ -4,7 +4,7 @@ import socket
 import threading
 import time
 
-from .. import sysmon
+from .. import sysmon, system
 from .config import (ALLOW_PEER, DEFAULT_SETTINGS, EXTERNAL_CAP_PATH, default_ram_headroom_gb, FAN_PRESETS, HEAT_LIMIT_OVER_MIN_RPM,
     INT_SETTINGS, ISOLATED, LOCAL_SETTINGS, LOG, REMOVED_SETTINGS, API_LOCKED_SETTINGS)
 from .procs import now
@@ -171,6 +171,7 @@ class CoreBase(object):
                         "total_pct": 0.0, "controlled_pct": 0.0, "uncontrolled_pct": 0.0, "unreachable": False,
                         "action": "", "tier3_bg": 0, "tier3_sliced": 0}
         self._cpu_cap = {"last_over": 0.0, "last_up": 0.0}
+        self._rates = {}               # Windows: {group: its CPU limit} (_cap_by_rate)
         # Frozen jobs (Pause on coordinator-owned (non-client) jobs, or 90 s fallback on stuck client.py pausing):
         # jid -> {"kind", "pid", "started", "extra": [(pid, started)], "at": ts}
         self._frozen = {}
@@ -253,6 +254,8 @@ class CoreBase(object):
                                               if b in ("mac", "colab", "kaggle")})
             elif k == "guard_mode" and v not in ("growth", "strict"):
                 raise ApiError(400, "guard_mode must be growth or strict")
+            elif k == "guard_mode" and v == "strict" and system.refuse("strict"):
+                raise ApiError(400, system.refuse("strict"))
             elif k in ("pause_cloud_on_sleep", "throttle_agent_children", "throttle_agent_duty", "learn_sizes"):
                 v = bool(v)
             elif k == "publish_pre_2026_11_30":
@@ -261,6 +264,8 @@ class CoreBase(object):
             elif k == "fan_limit":
                 if not isinstance(v, str) or (v not in FAN_PRESETS and v != "custom"):
                     raise ApiError(400, "fan_limit must be quiet, balanced, full or custom")
+                if v != "full" and system.refuse("fan"):
+                    raise ApiError(400, system.refuse("fan"))
             elif k in INT_SETTINGS:
                 lo, hi = INT_SETTINGS[k]
                 f = None if isinstance(v, bool) else fnum(v)

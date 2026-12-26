@@ -9,7 +9,7 @@ import urllib.request
 
 import pytest
 
-from loadcap import agent_hooks, agents, check, cli, service
+from loadcap import agent_hooks, agents, check, cli, service, system
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from instance import Instance  # noqa: E402
@@ -82,7 +82,7 @@ def test_an_agent_that_is_not_there_or_not_set_up(home):
     assert [check.agent(n) for n in agents.TARGETS] == [None] * 3
     (home / ".codex").mkdir()
     (home / ".gemini").mkdir()
-    assert check.agent("codex") == (check.NOTE, "does not know about loadcap yet: loadcap agents install --codex --hooks")
+    assert check.agent("codex") == (check.NOTE, "does not know about loadcap yet: loadcap agents install --codex%s" % ("" if system.refuse("hooks") else " --hooks"))
     assert check.agent("gemini")[1].endswith("loadcap agents install --gemini")
 
 
@@ -213,6 +213,9 @@ def inst(monkeypatch):
         yield i
 
 
+SLEEP = [sys.executable, "-c", "import time; time.sleep(120)"]
+
+
 def jobs(inst):
     with urllib.request.urlopen(inst.url + "/state", timeout=10) as r:
         return json.load(r)["jobs"]
@@ -225,10 +228,11 @@ def test_two_jobs_take_turns_and_real_jobs_come_first(inst, monkeypatch):
     assert said[-1].strip() == "the second job runs"
     assert sorted((j["label"], j["end_reason"]) for j in jobs(inst)) == [("test job 1", "done"), ("test job 2", "done")]
 
-    hold = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "-q", "--cpu", "1", "--ram", "0", "--", "sleep", "60"], env=inst.env())
+    hold = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "-q", "--cpu", "1", "--ram", "0", "--"] + SLEEP,
+                            env=inst.env())
     try:
         while not any(j["pid"] and j["state"] == "running" for j in jobs(inst)):
-            subprocess.run(["sleep", "0.1"])
+            time.sleep(0.1)
         level, words = check.queue(said.append)
         assert level == check.NOTE and "1 running, 0 waiting" in words and len(jobs(inst)) == 3     # (none was started)
     finally:
@@ -243,13 +247,16 @@ def test_a_second_job_that_never_gets_its_turn(inst, monkeypatch):
     real, said = check._run, []
 
     def run(cores, label, *cmd, **kw):
-        return real(cores, label, *(("sleep", "120") if label == "test job 1" else cmd), **kw)
+        return real(cores, label, *(SLEEP if label == "test job 1" else cmd), **kw)
     monkeypatch.setattr(check, "_run", run)
     monkeypatch.setattr(check, "SECOND_WAIT_S", 3.0)
     level, words = check.queue(said.append)
     assert level == check.NOTE and "could not start within 3 s" in words and "waiting for CPU cores" in words
     assert "--max-wait 3" in said[2] and not any("run the same command again" in x or "NOT started" in x for x in said)
-    assert all(j["ended_at"] for j in jobs(inst))
+    end = time.time() + 30          # (at once, but on Windows a `loadcap run` that is ended can't say so: loadcap has to notice)
+    while not all(j["ended_at"] for j in jobs(inst)):
+        assert time.time() < end, jobs(inst)
+        time.sleep(0.2)
 
 
 @pytest.mark.parametrize("leases,level,words", [
@@ -261,7 +268,7 @@ def test_a_first_job_that_does_not_start(monkeypatch, leases, level, words):
     started, asked = [], []
 
     def run(*_):
-        started.append(subprocess.Popen(["sleep", "60"], stdout=subprocess.PIPE, text=True))
+        started.append(subprocess.Popen(SLEEP, stdout=subprocess.PIPE, text=True))
         return started[-1], ""
 
     def get(path):

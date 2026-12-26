@@ -13,7 +13,8 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 
 ## More platforms and deployment targets
 
-- Windows support (Job Objects for grouping, limiting and suspending processes).
+- Windows beyond the [experimental first version](faq.md#does-it-run-on-windows): the hook for Codex and Claude Code,
+  `loadcap awake`, pausing before sleep, relaunching jobs, the training client, and use on real desktops over days.
 - A relay that runs on hosts other than Vercel (a plain Node server, other serverless platforms).
 
 ## Integrations

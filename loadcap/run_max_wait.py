@@ -8,12 +8,11 @@ import hashlib
 import json
 import math
 import os
-import shlex
 import sys
 import time
 import urllib.error
 
-from . import run_retry, run_wait
+from . import run_retry, run_wait, system
 
 EX_GAVE_UP = 75         # sysexits.h EX_TEMPFAIL: try again later
 EX_NO_QUEUE = 69        # sysexits.h EX_UNAVAILABLE
@@ -96,7 +95,7 @@ class Limit(object):
             why += "%s%s" % (": " if why else "", run_wait.plain(r["reason"], 200))
         say("gave up after waiting %g s (--max-wait)%s" % (self.wait, "; " + why if why else ""))
         say("the command was NOT started; this is not a failure of the command")
-        again = shlex.join(["loadcap"] + sys.argv[1:])
+        again = system.command_line(["loadcap"] + sys.argv[1:])
         again = ": " + again if len(again) <= 300 and again.isprintable() else ""
         if r.get("kept_s"):
             say("its place in the queue is kept for %s. Do something else meanwhile, then run the same command again from the "

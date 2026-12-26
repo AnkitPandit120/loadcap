@@ -181,6 +181,7 @@ class SessionsMixin(object):
 
     def pause_session(self, sid, reason="user"):
         self.session(sid)
+        self.refuse_pause(self.db.q("SELECT * FROM jobs WHERE session_id=?", (sid,)))
         # also jobs that are already paused (for sleep, by the guard) or waiting for a relaunch: they
         # get the user hold too, so a wake or a returning notebook can't start them again
         for j in self.db.q("SELECT id FROM jobs WHERE session_id=? AND state IN "

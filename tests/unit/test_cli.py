@@ -6,7 +6,7 @@ import urllib.error
 
 import pytest
 
-from loadcap import cli, external_cap
+from loadcap import cli, external_cap, system
 
 
 def test_run_cpu_and_ram_are_not_given_by_default():
@@ -61,7 +61,7 @@ def test_a_command_killed_by_a_signal_exits_128_plus_the_signal(monkeypatch):
 
 @pytest.fixture
 def signals_restored():
-    saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+    saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, system.SIGHUP)}
     yield
     for s, h in saved.items():
         signal.signal(s, h)

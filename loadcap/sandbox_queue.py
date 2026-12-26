@@ -22,7 +22,6 @@ bytes each. The last bit is always 0, so two locks never touch (the kernel would
 """
 import asyncio
 import errno
-import fcntl
 import io
 import json
 import logging
@@ -35,6 +34,11 @@ import sys
 import time
 import urllib.error
 import zlib
+
+try:
+    import fcntl
+except ImportError:         # Windows: no such locks, so no sandbox queue (connect, serve)
+    fcntl = None
 
 from . import process_id, run_nested, run_retry, service
 
@@ -181,7 +185,7 @@ def connect():
     switched off, full."""
     given = os.environ.get("LOADCAP_URL", "").rstrip("/")
     own = ("", "http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port())
-    if not service.sandboxed() or given not in own:
+    if fcntl is None or not service.sandboxed() or given not in own:
         return None
     c = Client(folder())
     try:
@@ -984,6 +988,8 @@ class Server(object):
 
 async def serve(core, path):
     """The coordinator's loop. With no sandboxed client it asks the kernel one question every TICK_S."""
+    if fcntl is None:
+        return
     s = Server(core, path)
     s.load()
     while True:

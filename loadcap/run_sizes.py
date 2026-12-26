@@ -7,9 +7,10 @@ sizes holds neither a path nor a command line.
 import hashlib
 import os
 import re
-import resource
 import shlex
 import time
+
+from . import system
 
 DEFAULT_CPU = 2.0
 DEFAULT_RAM = 2.0
@@ -72,15 +73,10 @@ class Usage(object):
     up the CPU time of the command and of everything below it that was waited for, so short processes count too."""
 
     def __init__(self):
-        self.t0, self.cpu0 = time.monotonic(), self._cpu()
-
-    @staticmethod
-    def _cpu():
-        r = resource.getrusage(resource.RUSAGE_CHILDREN)
-        return r.ru_utime + r.ru_stime
+        self.t0, self.cpu0 = time.monotonic(), system.children_cpu()
 
     def fields(self):
-        return {"cpu_s": round(self._cpu() - self.cpu0, 2), "run_s": round(time.monotonic() - self.t0, 2)}
+        return {"cpu_s": round(system.children_cpu() - self.cpu0, 2), "run_s": round(time.monotonic() - self.t0, 2)}
 
 
 # ------------------------------------------------------------------------------------------- the keys
@@ -106,7 +102,7 @@ TEMP = re.compile(r"(?:/private)?(?:/var/folders/[^/]+/[^/]+/[^/]+|/tmp|/var/tmp
 
 def program(word):
     """`/opt/homebrew/bin/python3.12` -> `python`: the short name, also what the table shows."""
-    name = os.path.basename(word)
+    name = system.program_name(os.path.basename(word))
     return "python" if re.match(r"python[\d.]*$", name) else "pytest" if name == "py.test" else name
 
 

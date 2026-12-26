@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from loadcap import check, cli, doctor, install, service
+from loadcap import check, cli, doctor, install, service, system
 from loadcap.check import NOTE, OK, TODO
 
 
@@ -132,6 +132,7 @@ def test_settings_are_read_from_the_database_when_the_coordinator_is_down(relay_
 def test_a_check_that_fails_is_one_note_and_the_rest_is_printed(home, silent, monkeypatch, capsys):
     def fails():
         raise subprocess.TimeoutExpired(["systemctl", "--user", "show-environment"], 10)
+    monkeypatch.setattr(system, "login_there", None)            # (as on Linux)
     monkeypatch.setattr(service, "is_mac", lambda: False)
     monkeypatch.setattr(service, "is_default", lambda: True)
     unit = home / "loadcap.service"
@@ -210,7 +211,7 @@ def test_the_start_at_login(home, monkeypatch, mac):
 
 
 def test_the_home_folder_is_not_in_the_report(home):
-    assert check.line(TODO, "relay token", "%s/.loadcap/relay.token is missing" % home) == "TO DO  relay token  ~/.loadcap/relay.token is missing"
+    assert check.line(TODO, "relay token", "%s is missing" % (home / "relay.token")) == "TO DO  relay token  ~%srelay.token is missing" % os.sep
 
 
 @pytest.mark.parametrize("state, code", [(OK, 0), (NOTE, 0), (TODO, 1)])

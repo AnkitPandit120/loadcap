@@ -6,7 +6,7 @@ import platform
 import re
 import shutil
 
-from .. import __version__ as VERSION  # noqa: F401  (re-exported)
+from .. import __version__ as VERSION, system  # noqa: F401  (VERSION: re-exported)
 
 
 HOME = os.path.expanduser("~")
@@ -62,10 +62,13 @@ elif _RELAUNCH_ENV in ("0", "false", "no", "off"):
     ALLOW_RELAUNCH = False
 else:
     ALLOW_RELAUNCH = USER_CONFIG.get("allow_relaunch") is True
+if system.refuse("relaunch"):
+    ALLOW_RELAUNCH = False
 RELAUNCH_SOURCE = ("LOADCAP_ALLOW_RELAUNCH" if _RELAUNCH_ENV else
                    "config.json" if "allow_relaunch" in USER_CONFIG else "default")
 # jobs.reason of a job whose Resume would have relaunched it here, with relaunch off
-RELAUNCH_OFF = ("relaunch from the coordinator is off: its agent session (or you) must start it again; "
+RELAUNCH_OFF = system.refuse("relaunch") or (
+                "relaunch from the coordinator is off: its agent session (or you) must start it again; "
                 "to let loadcap relaunch it, set LOADCAP_ALLOW_RELAUNCH=1 or allow_relaunch in config.json")
 
 

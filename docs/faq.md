@@ -79,8 +79,45 @@ Linux support is early; see [ROADMAP.md](ROADMAP.md) for the planned Linux backe
 
 ### Does it run on Windows?
 
-No. It relies on POSIX process groups and signals. Windows support (for example with Job Objects) is on
-the roadmap but not started.
+Yes, but that is new and **experimental**. It is tested on GitHub's Windows Server runners with Python 3.9 and 3.12, with
+short commands; nobody has worked with it for long yet. Install it with pipx or uv, then run `loadcap init`.
+
+What works:
+
+- **`loadcap run`**: the queue, CPU and RAM leases, the caps, the exit code, input and output, and Ctrl-C. Programs that are
+  `.cmd` or `.bat` files, such as npm, are found and started; their arguments arrive unchanged.
+- **The whole process tree belongs to the job** (a Windows Job Object): CPU and memory are read for all of it, and Stop and
+  Cancel end all of it.
+- **Pause and Resume**: every process of the job is suspended, and continues where it was.
+- **The CPU cap** (`loadcap cap 50`): Windows itself holds each job to its share of the machine. The cap applies to the
+  commands behind `loadcap run`, and never to other programs.
+- `loadcap status`, `start`, `shutdown`, the dashboard, the MCP server and `loadcap agents install` (the rules, not the hook).
+- **Start at login**: `loadcap init` adds an entry under Settings > Apps > Startup, without administrator rights.
+
+What is different from macOS and Linux:
+
+- **A command's processes end with it.** Whatever it leaves running in the background is ended when the command exits, and
+  so is everything when `loadcap run` itself is killed.
+- **Stop ends a job at once**, with exit code 143. Windows has no signal that asks a program to save and quit first. The
+  memory guard stops a job the same way.
+- **The memory guard looks at free RAM and memory pressure, not at swap**, because Windows always uses its page file a
+  little. `guard_mode: strict` is refused. The guard has not been tried under real memory pressure on Windows yet.
+- If Windows does not allow a Job Object for a command, the command still runs, and `loadcap run` says that it cannot be
+  stopped, paused or limited.
+- `loadcap shutdown` lets paused jobs run on, and they are paused again when the coordinator is back, as after a crash.
+- The coordinator is not restarted by the system if it crashes; the next `loadcap run` starts it.
+- A command that you start as administrator can only be paused or stopped by a coordinator that runs as administrator too.
+- If the coordinator is started from a program that ends everything it has started (some agents and CI runners do), it ends
+  with that program. Starting at login avoids this.
+
+What does not work yet. Each of these is refused with a message, except where noted:
+
+- the hook that wraps heavy commands for Codex and Claude Code (`loadcap agents install --hooks`),
+- `loadcap awake`, the fan limit, and starting a job again from the coordinator (`LOADCAP_ALLOW_RELAUNCH`),
+- the training client (`loadcap.client`),
+- `loadcap run` inside an agent's sandbox that blocks `127.0.0.1`: the command runs without the queue, and says so,
+- pausing jobs before sleep, slowing agent processes that are not behind `loadcap run`, and GPU utilisation: these do not
+  happen, as on Linux.
 
 ### What happens if the coordinator crashes?
 

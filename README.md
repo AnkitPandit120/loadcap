@@ -24,7 +24,8 @@ optional hook does it even when the agent forgets.
 
 > **Status: early (v0.4.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
 > the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Background-priority
-> throttling has no effect on Linux. Windows is not supported.
+> throttling has no effect on Linux. Windows support is experimental:
+> [what works there and what does not](docs/faq.md#does-it-run-on-windows).
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
 
 ![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
@@ -65,6 +66,10 @@ loadcap doctor                             # look again at any time
 
 It ends with two tiny jobs that take turns, and tries each agent's hook. Codex runs the hook only after you have trusted
 it once, when it next starts; until then `loadcap doctor` says so.
+
+**Windows (experimental):** install it with pipx or uv as above, then `loadcap init`. It adds an entry under "Startup apps"
+that starts the coordinator when you log in; no administrator rights are needed. Read
+[what works on Windows](docs/faq.md#does-it-run-on-windows) first.
 
 If something is in the way (the port is taken, a sandbox, no service), the message says what to do; more in the
 [FAQ](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable).
@@ -354,7 +359,7 @@ More: [docs/faq.md](docs/faq.md).
 ## Roadmap
 
 cgroup v2 limits on Linux, GPU monitoring off macOS,
-editor status-bar integrations, Windows. The list, with the issues that track it:
+editor status-bar integrations, the rest of Windows. The list, with the issues that track it:
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing

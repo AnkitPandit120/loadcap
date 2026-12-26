@@ -15,7 +15,7 @@ import threading
 import time
 from queue import Empty, Queue
 
-from . import __version__, agent_hooks, agents, run_max_wait, service
+from . import __version__, agent_hooks, agents, run_max_wait, service, system
 
 # ok: works. note: optional, or it can't be told. TO DO: something that was set up does not work (exit code 1)
 OK, NOTE, TODO = "ok", "note", "TO DO"
@@ -64,7 +64,7 @@ def _run(cores, label, *cmd, max_wait=0):
     env["LOADCAP_NO_START"] = "1"
     p = subprocess.Popen([sys.executable, "-m", "loadcap"] + args, cwd=service.home(), env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    return p, "  $ loadcap " + " ".join(shlex.quote(a) for a in args)
+    return p, "  $ " + system.command_line(["loadcap"] + args)
 
 
 def _end(*started):
@@ -112,7 +112,7 @@ def queue(say=print):
         return NOTE, "in use: %d running, %d waiting (`loadcap status`). To see two test jobs take turns, run " \
                      "`loadcap doctor` again when it is idle" % (len(busy) - n, n)
     cores = int(min(st["mac"]["cores"], st["settings"]["max_cpu_cores"] or st["mac"]["cores"]))
-    first, line = _run(cores, "test job 1", "sleep", "2")
+    first, line = _run(cores, "test job 1", *system.TEST_JOBS[0])
     second = None
     try:
         end, lease = time.monotonic() + ASK_WAIT_S, None
@@ -134,7 +134,7 @@ def queue(say=print):
         say("Two tiny jobs. The first asks for every core, so the second has to wait for it:")
         say(line)
         t0, waited, gave_up = time.monotonic(), False, ""
-        second, line = _run(1, "test job 2", "echo", "the second job runs", max_wait=SECOND_WAIT_S)
+        second, line = _run(1, "test job 2", *system.TEST_JOBS[1], max_wait=SECOND_WAIT_S)
         say(line)
         end = t0 + ASK_WAIT_S + SECOND_WAIT_S
         for out in _lines(second, end):
@@ -299,7 +299,7 @@ def agent(name, up=True):
     it is not there."""
     folder = agents.config_dir(name)
     rules = _read(agents.target_path(name))
-    has_rules, has_hooks = agents.BEGIN in rules, name in agent_hooks.AGENTS
+    has_rules, has_hooks = agents.BEGIN in rules, name in agent_hooks.AGENTS and not system.refuse("hooks")
     config = _read(os.path.join(folder, "config.toml" if name == "codex" else "settings.json")) if has_hooks else ""
     try:
         hook = agent_hooks.installed(name) if has_hooks else None

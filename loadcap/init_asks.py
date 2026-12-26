@@ -6,7 +6,7 @@ import os
 import select
 import sys
 
-from . import agent_hooks, agents, run_max_wait
+from . import agent_hooks, agents, run_max_wait, system
 from .check import NAMES, _read
 
 # set where nobody answers, or where an agent would answer for the user
@@ -41,6 +41,8 @@ def files(name):
 
 
 def somebody_there():
+    if system.refuse("hooks"):      # Windows: the hook that the question is about does not work there yet
+        return False
     if not (sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty()):
         return False
     if any(os.environ.get(k, "").lower() not in ("", "0", "false") for k in NOBODY):

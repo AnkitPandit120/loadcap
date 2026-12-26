@@ -3,13 +3,12 @@ launchd or systemd, takes seconds), then give up, so that the command can run wi
 import http.client
 import os
 import signal
-import subprocess
 import sys
 import threading
 import time
 import urllib.error
 
-from . import run_endings, run_sizes
+from . import run_endings, run_sizes, system
 
 GIVE_UP_S = 60.0
 PAUSE_S = 2.0
@@ -145,7 +144,7 @@ def _terminal_signals_us():
     """Is this process in the foreground of a terminal? Then Ctrl-C reaches the command too, without our help."""
     try:
         fd = os.open("/dev/tty", os.O_RDONLY | os.O_NOCTTY)
-    except OSError:
+    except (OSError, AttributeError):       # (Windows has no /dev/tty: system.pass_on knows what a console does)
         return False
     try:
         return os.tcgetpgrp(fd) == os.getpgrp()
@@ -155,7 +154,7 @@ def _terminal_signals_us():
         os.close(fd)
 
 
-def call(cmd, popen=subprocess.Popen):
+def call(cmd, popen=system.start):
     """subprocess.call, but SIGINT, SIGTERM and SIGHUP are passed on to the command, and its own exit code is kept
     (subprocess.call kills it at once when a handler raises)."""
     child, early = [], []
@@ -164,16 +163,18 @@ def call(cmd, popen=subprocess.Popen):
         if not child:
             early.append(signum)        # (raising now could leave a command behind that has just been started)
         elif signum != signal.SIGINT or not _terminal_signals_us():
-            child[0].send_signal(signum)
-    before = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+            system.pass_on(child[0], signum, group=False)
+    before = {s: signal.getsignal(s) for s in system.END_SIGNALS}
     before = {s: h for s, h in before.items() if h != signal.SIG_IGN}       # (nohup)
     for s in before:
         signal.signal(s, forward)
     try:
-        child.append(popen(cmd))
+        child.append(popen(cmd, own_group=False))
         for s in early:
-            child[0].send_signal(s)
+            system.pass_on(child[0], s, group=False, missed=True)
         return child[0].wait()
     finally:
+        if child:
+            system.ended(child[0])
         for s, h in before.items():
             signal.signal(s, h if h is not None else signal.SIG_DFL)

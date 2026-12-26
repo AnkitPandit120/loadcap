@@ -1,5 +1,6 @@
 """Learned sizes: the keys, what a run teaches, and that a guess never stops a command from running."""
 import json
+import os
 import signal
 import sqlite3
 import subprocess
@@ -427,8 +428,8 @@ def test_refusal_names_the_largest_size_that_fits(core):
 def tool(tmp_path):
     """Programs with well-known names that do nothing."""
     def make(name):
-        p = tmp_path / name
-        p.write_text("#!/bin/sh\n")
+        p = tmp_path / (name + ".bat" if os.name == "nt" else name)
+        p.write_text("@exit /b 0\n" if os.name == "nt" else "#!/bin/sh\n")
         p.chmod(0o755)
         return str(p)
     return make

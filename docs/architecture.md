@@ -114,6 +114,9 @@ with `swiftc` if it is available, and installs a background service without root
 - Linux: a systemd user unit, `~/.config/systemd/user/loadcap.service` (or under `$XDG_CONFIG_HOME`),
   with `Restart=always` and `KillMode=process` for the same reason.
 
+- Windows: no service, but an entry in the user's `Run` registry key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
+  that runs `bin/login.pyw` at login, which starts the coordinator as a detached process.
+
 The service is only installed for the default instance (port 7777, home `~/.loadcap`), and on Linux only when there
 is a systemd user session. Running `loadcap install` (or `init`) again restarts the coordinator, also when nothing in
 the service file changed: that is how an upgrade takes effect. Without a service, `loadcap start` (and `loadcap run`) start the coordinator as a detached process and record its
@@ -412,6 +415,9 @@ is stopped (Ctrl-Z) or slept through the night has not, and a clock change makes
 - `guard_mode: strict`: any swap in use;
 - memory pressure `critical`.
 
+On Windows, swap use doesn't trip it (`SWAP_GROWS_WHEN_SHORT` in `windows.py`): Windows always has something in its page
+file, and moves more there with plenty of RAM free. Free RAM and critical pressure decide.
+
 It trips after 2 bad samples in a row. A trip that involved free RAM ends only after 3 samples in a row
 with free RAM at least headroom + 1 GB; a swap or pressure trip ends with its cause.
 
@@ -622,6 +628,26 @@ Slicing is only enabled once a watchdog that knows exactly those processes is ru
 started, nothing is sliced. On a normal shutdown (SIGTERM, SIGINT, `loadcap shutdown`) the coordinator
 continues everything it stopped, frozen jobs included, and restores priorities before it exits. A job that is still
 paused (by you or for the fan limit) is frozen again within seconds of the next start, if it can be re-adopted.
+
+## Windows
+
+Support is experimental ([what works](faq.md#does-it-run-on-windows)). What differs is in two modules: `system.py` holds the
+functions that need another implementation there (on macOS and Linux: plain calls), `windows.py` that implementation, with
+ctypes and no dependency. The coordinator's code still speaks of process groups and signals and imports `os` and `signal`
+from `system.py`; on Windows these have the missing names added.
+
+- **A group is a named Job Object**, `Global\loadcap-<pid of its first process>`. `loadcap run` creates the command suspended,
+  puts it into the job and lets it run, so that nothing it starts can be outside. Only `loadcap run` holds the job open, and
+  it is set to end its processes when it is closed; the coordinator opens it by name for each call.
+- **Stop** is `TerminateJobObject`. There is no first step that asks: `STOPS_AT_ONCE`.
+- **Pause** suspends every process in the job with `NtSuspendProcess`, and looks again until all have come to a halt and no
+  new one has appeared. Windows counts suspensions, so each process is resumed exactly once.
+- **The CPU cap** uses no slices. Each second `_cap_by_rate` divides what other programs leave of the cap among the jobs, and
+  sets it as their hard limit (`JOBOBJECT_CPU_RATE_CONTROL_INFORMATION`).
+- **The watchdog** is a small Python process with the same pipe protocol. When the coordinator is gone it resumes what was
+  suspended and lifts the CPU limits. `loadcap shutdown` relies on it too: it ends the coordinator with
+  `TerminateProcess`, which leaves no time to clean up.
+- **What is missing** is in `windows.UNSUPPORTED`, with the message that whoever offers the feature refuses with.
 
 ## Sleep and wake
 
