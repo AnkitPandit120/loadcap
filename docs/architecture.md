@@ -97,6 +97,12 @@ otherwise to its processes one by one, each compared by pid and birth right befo
 way. The report says what ended, what had to be forced and what still runs. Credentials in command lines are replaced with the rules
 of `core/scrub.py`; paths are shown, since nothing leaves the machine.
 
+### Doctor (`loadcap/doctor.py`, `loadcap/check.py`)
+
+`loadcap doctor` first looks at what is installed (`doctor.py`): it reads files and asks the coordinator, launchd or systemd.
+`check.py` then starts each agent's hook command and reads the agents' settings files, and starts two real `loadcap run`
+processes. `loadcap init` ends with that second half. Neither writes to a settings file. See [Check that it works](agent-integration.md#check-that-it-works).
+
 ### Service (`loadcap/service.py`, `loadcap/install.py`)
 
 `loadcap install` creates the loadcap home folder (`logs/`, `run/`, `bin/`), compiles the macOS helpers

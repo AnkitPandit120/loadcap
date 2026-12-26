@@ -55,6 +55,17 @@ older than 3.9, use uv: it fetches a newer one itself. loadcap is not on PyPI ye
 running, and says how to set up your agents. It takes a few seconds. Without a systemd user session (a container, WSL
 without systemd) there is no service: `loadcap run` starts the coordinator when it is needed.
 
+To set up Codex and Claude Code in the same step (rules and the [hook](#a-hook-that-wraps-commands-for-the-agent)), and see
+that it works:
+
+```bash
+loadcap init --agents codex,claude --hooks
+loadcap doctor                             # look again at any time
+```
+
+It ends with two tiny jobs that take turns, and tries each agent's hook. Codex runs the hook only after you have trusted
+it once, when it next starts; until then `loadcap doctor` says so.
+
 If something is in the way (the port is taken, a sandbox, no service), the message says what to do; more in the
 [FAQ](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable).
 
@@ -91,7 +102,7 @@ Then put `loadcap run` in front of the real thing:
 loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
 loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else the usual size
 loadcap status                             # the machine, the caps, every job
-loadcap doctor                             # what is set up, what is missing (read-only)
+loadcap doctor                             # does everything work, and what is left to do
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
 loadcap fan quiet                          # slow jobs down when the fans pass ~2000 RPM
 loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
@@ -153,7 +164,7 @@ If loadcap isn't running, commands run as they were. Three things to know:
 
 - **Codex's default sandbox works without any setting.** `loadcap run` queues there too, if the coordinator is already
   running; the other `loadcap` commands need a terminal ([details](docs/agent-integration.md#codex-and-its-sandbox)).
-- Codex asks you to trust the hook once, when you next start it.
+- Codex asks you to trust the hook once, when you next start it, and skips it until then. `loadcap doctor` tells you.
 - Time spent in the queue counts toward the agent's own command timeout.
 
 The hook and the loadcap skill also come as a plugin (use one way or the other, and install loadcap first):

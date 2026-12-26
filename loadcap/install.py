@@ -25,6 +25,18 @@ def make_home():
         os.makedirs(os.path.join(service.home(), d), exist_ok=True)
 
 
+def find_swiftc():
+    """The Swift compiler, or None. Without the Command Line Tools /usr/bin/swiftc is a stub that opens a dialog to install them."""
+    swiftc = shutil.which("swiftc")
+    if swiftc == "/usr/bin/swiftc" and subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True).returncode != 0:
+        return None
+    return swiftc
+
+
+def runnable(path):
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
 def compile_helpers(say=print, force=False):
     """Build the Swift helpers into $LOADCAP_HOME/bin with swiftc. Skipped (with a message) when this is
     not macOS or swiftc is missing: the coordinator then runs without sleep/wake handling and fan readings.
@@ -32,10 +44,7 @@ def compile_helpers(say=print, force=False):
     out = {}
     if platform.system() != "Darwin":
         return {h: "skipped: macOS only" for h in HELPERS}
-    swiftc = shutil.which("swiftc")
-    # without the Command Line Tools /usr/bin/swiftc is a stub that opens a dialog to install them
-    if swiftc == "/usr/bin/swiftc" and subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True).returncode != 0:
-        swiftc = None
+    swiftc = find_swiftc()
     if not swiftc:
         say("swiftc not found (install the Xcode Command Line Tools: xcode-select --install); "
             "skipping the sleep/wake and fan helpers")
@@ -43,7 +52,7 @@ def compile_helpers(say=print, force=False):
     procs = {}
     for h in HELPERS:
         src, dst = os.path.join(SRC, h + ".swift"), os.path.join(bin_dir(), h)
-        if not force and os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+        if not force and runnable(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
             out[h] = "up to date"
             continue
         tmp = dst + ".tmp%d" % os.getpid()

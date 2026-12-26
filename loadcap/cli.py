@@ -14,7 +14,7 @@
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--hooks]
   loadcap mcp                        stdio MCP server, for agents that speak the Model Context Protocol
   loadcap install | uninstall [--purge]
-  loadcap doctor                     check the installation, service, helpers and configuration (read-only)
+  loadcap doctor [--quick]           does everything work, and what is left to do (--quick: without the two test jobs)
   loadcap start | shutdown | serve   start in the background / stop / run in the foreground
 """
 import argparse
@@ -66,6 +66,9 @@ def ensure_up():
     if given and given not in ("http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port()):
         service.problem = "nothing answers at LOADCAP_URL=%s" % given
         return False        # someone else's coordinator: never start one for it
+    if os.environ.get("LOADCAP_NO_START"):
+        service.problem = "it has stopped"
+        return False        # (`loadcap doctor` tries the coordinator that is there, and starts none: check.py)
     if service.sandboxed():
         service.problem = "it cannot be started from inside this agent's sandbox"
         return False        # (it may well run: sandbox_queue.connect finds out)
@@ -728,9 +731,9 @@ def cmd_uninstall(args):
     return 0 if install.uninstall(purge=args.purge) else 1
 
 
-def cmd_doctor(_args):
+def cmd_doctor(args):
     from . import doctor
-    return doctor.run()
+    return doctor.run(quick=args.quick)
 
 
 def _agent_names(args, default_all=False):
@@ -812,6 +815,7 @@ def cmd_init(args):
         print("  loadcap agents install " + (" ".join("--" + n for n in found) or "--codex   # or --claude, --gemini"))
         if not found or {"codex", "claude"} & set(found):
             print("Add --hooks to also wrap heavy commands automatically (Codex CLI, Claude Code).")
+            print("Or all in one step: loadcap init --agents %s --hooks" % (",".join(found) or "codex"))
         print("Cursor (per project): loadcap agents install --cursor .")
     if args.no_load:
         print("\nNot started (--no-load). Start it with: loadcap start")
@@ -821,8 +825,10 @@ def cmd_init(args):
         print("\nSetup is not finished: see above, then run `loadcap init` again. Until then `loadcap run` runs "
               "commands directly.", file=sys.stderr)
         return 1
-    print("\nTry it:    loadcap run --cpu 1 --ram 0.1 --label \"my first job\" -- sleep 30")
-    print("Dashboard: %s   (the job is listed there, and in `loadcap status`)" % service.url())
+    from . import check
+    print("\nDoes it work? (`loadcap doctor` shows this again, and more)")
+    check.show()
+    print("\nDashboard: %s   (jobs are listed there, and in `loadcap status`)" % service.url())
     print("Done in %.1f s." % (time.time() - t0))
     return 0
 
@@ -979,7 +985,11 @@ def build_parser():
     un.add_argument("--purge", action="store_true", help="also delete the loadcap home folder")
     un.set_defaults(fn=cmd_uninstall)
 
-    sub.add_parser("doctor", help="check the installation, service, helpers and configuration").set_defaults(fn=cmd_doctor)
+    d = sub.add_parser("doctor", help="does everything work, and what is left to do",
+                       description="Looks at the installation, tries each agent's hook, and shows with two tiny jobs that the queue "
+                                   "works. Changes no settings. Exit code 1: something is left to do.")
+    d.add_argument("--quick", action="store_true", help="without the two test jobs (for scripts and bug reports)")
+    d.set_defaults(fn=cmd_doctor)
 
     ag = sub.add_parser("agents", help="add/remove loadcap rules in agent instruction files")
     ag.add_argument("action", choices=("install", "uninstall", "show"))

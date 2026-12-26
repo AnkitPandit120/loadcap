@@ -27,7 +27,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap run --strict` stops with exit code 69 when the coordinator can't be reached, instead of running the command without a lease.
 - `loadcap run --max-ram 8` ends a command and everything it started when they use more than 8 GB, with exit code 122 and a message that says what used the memory. It also works when the coordinator is down and in Codex’s sandbox. Off by default; set `job_max_ram_gb` in `config.json` to limit every run ([details](docs/agent-integration.md#a-hard-memory-limit)).
 - The first run of a well-known command such as `cargo build`, `next build` or `pytest` no longer starts from 2 cores and 2 GB: without `--cpu` or `--ram`, `loadcap run` asks for its [usual size](docs/agent-integration.md#usual-sizes), cut to the machine and your caps. `-j N` or `-n N` in the command sets the cores. Thanks to @flaviomartil (#20).
-- `loadcap doctor` checks the coordinator, the background service, the macOS helpers, the port, the relay settings and the rules of each agent. It prints one line per check with a hint, changes nothing, and exits with 1 if there is a problem. Thanks to @flaviomartil (#22).
+- `loadcap doctor` shows whether everything works and what is left to do: the coordinator, the start at login, the macOS helpers, the relay, and each agent. It tries the hooks of Codex and Claude Code, says when Codex skips the hook because you haven't trusted it yet, and lets two tiny jobs take turns. `--quick` leaves those two out. It changes no settings and exits with 1 when something is left to do ([details](docs/agent-integration.md#check-that-it-works)). Thanks to @flaviomartil (#22).
+
+### Changed
+
+- `loadcap init` ends by trying the queue and your agents' hooks instead of naming a command to try, and names the one step that also sets up your agents: `loadcap init --agents codex,claude --hooks`.
 
 ### Fixed
 

@@ -1,8 +1,9 @@
-"""`loadcap doctor`: read-only checks of the installation, the service, the helpers and the setup.
+"""`loadcap doctor`: does everything work, and what is left to do?
 
-Every check prints one line with ok / warning / problem and, when something can be done about it, a
-hint. A check that fails itself becomes a warning, and the others still run. Nothing here changes anything:
-files are only read, the coordinator only asked, and the service manager only queried. Exit status: 0 when there are no problems, 1 otherwise (warnings do not count).
+First what is installed: files are only read, the coordinator and the service manager only asked. Then the agents, whose
+hooks are tried, and at last two tiny jobs that show the queue working (check.py; not with --quick). It changes no setting
+and starts no coordinator. One line per finding, in words that need no knowledge of loadcap; what is always there (taskpolicy
+on macOS) is only named when it is missing. States and exit code: check.py.
 """
 import json
 import os
@@ -13,21 +14,12 @@ import sqlite3
 import stat
 import subprocess
 import urllib.request
-from collections import namedtuple
 
-from . import __version__, agents, install, service
-
-OK = "ok"
-WARNING = "warning"
-PROBLEM = "problem"
-
-Check = namedtuple("Check", "status name detail hint")
+from . import __version__, check, install, service
+from .check import NOTE, OK, TODO
+from .core.config import TASKPOLICY
 
 PSI_MEMORY = "/proc/pressure/memory"
-
-
-def _check(status, name, detail, hint=""):
-    return Check(status, name, detail, hint)
 
 
 def _get_json(path, timeout=5, base=None):
@@ -56,7 +48,7 @@ def _settings():
         except Exception:
             pass
     path = os.environ.get("LOADCAP_DB") or os.path.join(service.home(), "state.db")
-    if not os.path.exists(path):
+    if not os.path.isfile(path):
         return None
     try:
         con = sqlite3.connect("file:%s?mode=ro" % urllib.request.pathname2url(path), uri=True, timeout=1)
@@ -93,83 +85,63 @@ def _systemd_active():
         return False
 
 
-# ----------------------------------------------------------------------------------------------- checks
+# ------------------------------------------------------------------------------- what is installed: (state, name, words)
 def check_coordinator():
-    url = service.url()
-    if not service.healthy(timeout=1.0):
-        return _check(PROBLEM, "coordinator", "not answering at %s" % url,
-                      "start it with `loadcap start` (or `loadcap install` to set up the service)")
-    version = _server_version()
-    if not version:
-        return _check(WARNING, "coordinator", "something answers at %s, but gives no loadcap version" % url,
-                      "see the line about the port")
-    if version != __version__:
-        return _check(WARNING, "coordinator", "healthy at %s, version %s but the CLI is %s" % (url, version, __version__),
-                      "restart it after an upgrade: `loadcap shutdown && loadcap start`")
-    return _check(OK, "coordinator", "healthy at %s, version %s" % (url, version))
+    name, url = "coordinator", service.url()
+    if service.healthy(timeout=3.0):
+        version = _server_version()
+        if version == __version__:
+            return OK, name, "loadcap runs in the background (version %s, %s)" % (version, url)
+        if version:
+            return TODO, name, "loadcap %s is still running, and %s is installed: loadcap init" % (version, __version__)
+    elif service.sandboxed():
+        return TODO, name, "can't be reached from inside this agent's sandbox: run `loadcap doctor` in a terminal"
+    elif os.environ.get("LOADCAP_URL"):
+        return TODO, name, "nothing answers at LOADCAP_URL=%s" % url
+    elif not _port_busy(service.port()):
+        never = not os.path.exists(os.environ.get("LOADCAP_DB") or os.path.join(service.home(), "state.db"))
+        return TODO, name, "loadcap is not %s" % ("set up yet: loadcap init" if never else "running: loadcap start")
+    return TODO, name, "what answers at %s does not look like loadcap. If it is another program, stop it, or set LOADCAP_PORT to another port" % url
 
 
 def check_service():
-    if service.is_mac():
-        path = service.plist_path()
-        if not os.path.exists(path):
-            return _check(WARNING, "service", "no launchd agent installed", "`loadcap install` sets it up")
-        if not service.launchd_loaded():
-            return _check(WARNING, "service", "launchd agent installed but not loaded",
-                          "`loadcap start` loads and starts it")
-        return _check(OK, "service", "launchd agent %s loaded" % service.LABEL)
-    path = service.unit_path()
-    if not os.path.exists(path):
-        return _check(WARNING, "service", "no systemd user unit installed",
-                      "`loadcap install` sets it up (or use `loadcap start` without a service)")
-    if not service.systemd_available():
-        return _check(WARNING, "service", "unit installed but no systemd user session", "start it with `loadcap start`")
-    if not _systemd_active():
-        return _check(WARNING, "service", "systemd user unit installed but not running",
-                      "`systemctl --user start %s` or `loadcap start`" % service.UNIT)
-    return _check(OK, "service", "systemd user unit %s running" % service.UNIT)
+    name, on_demand = "login", "`loadcap run` starts loadcap when it is needed"
+    if not service.is_default():
+        return NOTE, name, "with LOADCAP_PORT or LOADCAP_HOME set, nothing is started when you log in; " + on_demand
+    if not os.path.exists(service.plist_path() if service.is_mac() else service.unit_path()):
+        return NOTE, name, "loadcap does not start when you log in; %s%s" % (
+            on_demand, ". To change that: loadcap init" if service.is_mac() or service.systemd_available() else "")
+    if not service.is_mac() and not service.systemd_available():
+        return NOTE, name, "there is no systemd session here to start loadcap at login; " + on_demand
+    if not (service.launchd_loaded() if service.is_mac() else _systemd_active()):
+        return TODO, name, "loadcap is set to start when you log in, but %s does not run it: loadcap start" % (
+            "launchd" if service.is_mac() else "systemd")
+    return OK, name, "loadcap's login service is installed and active"
 
 
 def check_helpers():
-    missing, stale, fresh = [], [], []
+    """The two small Swift programs of macOS, and the compiler they need."""
+    name, state = "helpers", {}
+    does = {"sleepwatch": "prepare jobs for sleep", "fanwatch": "read the fan speed"}
     for h in install.HELPERS:
-        src = os.path.join(install.SRC, h + ".swift")
-        dst = os.path.join(install.bin_dir(), h)
-        if not os.path.exists(dst):
-            missing.append(h)
-        elif os.path.exists(src) and os.path.getmtime(dst) < os.path.getmtime(src):
-            stale.append(h)
-        else:
-            fresh.append(h)
-    if missing or stale:
-        parts = []
-        if missing:
-            parts.append("missing: " + ", ".join(missing))
-        if stale:
-            parts.append("older than their sources: " + ", ".join(stale))
-        return _check(WARNING, "helpers", "; ".join(parts), "`loadcap install` recompiles them")
-    return _check(OK, "helpers", "%s compiled and up to date" % ", ".join(fresh))
-
-
-def check_swiftc():
-    found = shutil.which("swiftc")
-    if found:
-        return _check(OK, "swiftc", "found at %s" % found)
-    return _check(WARNING, "swiftc", "not found", "install the Xcode Command Line Tools: `xcode-select --install`")
+        src, dst = os.path.join(install.SRC, h + ".swift"), os.path.join(install.bin_dir(), h)
+        state[h] = "missing" if not install.runnable(dst) else \
+            "old" if os.path.exists(src) and os.path.getmtime(dst) < os.path.getmtime(src) else "fine"
+    if all(v == "fine" for v in state.values()):
+        return OK, name, "the helpers for sleep and fan speed are installed"
+    todo = "loadcap init" if install.find_swiftc() else "xcode-select --install, then loadcap init"
+    gone = [h for h in state if state[h] == "missing"]
+    if gone:
+        return NOTE, name, "loadcap can't %s, as %s %s not built. To add this: %s" % (
+            " or ".join(does[h] for h in gone), " and ".join(gone), "is" if len(gone) == 1 else "are", todo)
+    return TODO, name, "%s left from an older version: %s" % (
+        " and ".join(h for h in state if state[h] == "old") + (" is" if list(state.values()).count("old") == 1 else " are"), todo)
 
 
 def check_priority():
-    """taskpolicy on macOS; the Linux equivalent is nice/renice (there is no background-priority backend yet)."""
-    if service.is_mac():
-        found = shutil.which("taskpolicy") or ("/usr/sbin/taskpolicy" if os.path.exists("/usr/sbin/taskpolicy") else None)
-        if found:
-            return _check(OK, "priority", "taskpolicy found at %s" % found)
-        return _check(WARNING, "priority", "taskpolicy not found", "throttling still works with signal slices")
-    missing = [t for t in ("nice", "renice") if not shutil.which(t)]
-    if missing:
-        return _check(WARNING, "priority", "%s not found" % ", ".join(missing), "throttling still works with signal slices")
-    return _check(OK, "priority", "nice/renice present (Linux has no background-priority backend: level 1 and Tier 3 "
-                                 "are no-ops, slicing still works)")
+    if not os.path.exists(TASKPOLICY):
+        return NOTE, "priority", "%s is missing, so loadcap can't move jobs to the background; `loadcap cap` still works" % TASKPOLICY
+    return None
 
 
 def check_memory_pressure():
@@ -177,111 +149,77 @@ def check_memory_pressure():
         with open(PSI_MEMORY) as f:
             f.readline()
     except OSError:
-        return _check(WARNING, "pressure", "no PSI memory pressure source (%s)" % PSI_MEMORY,
-                      "loadcap treats memory pressure as normal; enable CONFIG_PSI in the kernel")
-    return _check(OK, "pressure", "PSI memory pressure available (%s)" % PSI_MEMORY)
-
-
-def check_port():
-    port = service.port()
-    if not _port_busy(port):
-        return _check(OK, "port", "%d is free" % port)
-    if _server_version("http://127.0.0.1:%d" % port):
-        return _check(OK, "port", "%d is used by the loadcap coordinator" % port)
-    return _check(PROBLEM, "port", "%d is used by another program" % port,
-                  "free it, or run loadcap on another port with LOADCAP_PORT")
+        return NOTE, "memory", "this Linux does not report memory pressure (PSI), so loadcap notices later when memory runs short"
+    return None
 
 
 def check_relay(settings=None):
-    """-> one Check for the relay URL and one for its token (or a single ok line when no relay is set)."""
+    """The optional relay: one line for its address and one for its token. None: there is no relay."""
     st = _settings() if settings is None else settings
-    if st is None:
-        return [_check(WARNING, "relay", "settings unreadable (the coordinator is not running)",
-                       "start the coordinator to check the relay settings")]
-    url = str(st.get("public_site_url") or "").strip()
+    url = str((st or {}).get("public_site_url") or "").strip()
     if not url:
-        return [_check(OK, "relay", "no relay configured (public_site_url is empty)")]
-    out = []
+        return None
     if url.lower().startswith("https://"):
-        out.append(_check(OK, "relay url", "%s (https)" % url))
+        out = [(OK, "relay", "its address is %s" % url)]
     else:
-        out.append(_check(PROBLEM, "relay url", "%s is not https" % url,
-                          "the publish token is sent there: use an https:// address"))
-    token = os.path.join(service.home(), "relay.token")
+        out = [(TODO, "relay", "%s is not https, and the token is sent there: use an https:// address" % url)]
+    token, name = os.path.join(service.home(), "relay.token"), "relay token"
     if os.environ.get("LOADCAP_RELAY_TOKEN", "").strip():       # (blank is no token for the coordinator either)
-        out.append(_check(OK, "relay token", "set in LOADCAP_RELAY_TOKEN (no token file needed)"))
-    elif not os.path.exists(token):
-        out.append(_check(PROBLEM, "relay token", "%s is missing" % token,
-                          "write the relay token there with mode 600, or set LOADCAP_RELAY_TOKEN"))
-    else:
-        mode = stat.S_IMODE(os.stat(token).st_mode)
-        try:
-            with open(token, "rb") as f:
-                empty = not f.read().strip()
-        except OSError as e:
-            out.append(_check(PROBLEM, "relay token", "%s cannot be read (%s)" % (token, e.strerror), "`chmod 600 %s`" % token))
-            return out
-        if empty:
-            out.append(_check(PROBLEM, "relay token", "%s is empty" % token,
-                              "write the relay token there, or set LOADCAP_RELAY_TOKEN"))
-        elif mode & 0o077:
-            out.append(_check(WARNING, "relay token", "%s has mode %03o" % (token, mode),
-                              "`chmod 600 %s` (other users can read the token)" % token))
-        else:
-            out.append(_check(OK, "relay token", "%s exists with mode %03o" % (token, mode)))
-    return out
-
-
-def check_agents():
-    out = []
-    detected = set(agents.detected())
-    for name in agents.TARGETS:
-        path = agents.target_path(name)
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:     # (the markers are plain ASCII)
-                text = f.read()
-        except OSError:
-            text = ""
-        if agents.BEGIN in text and agents.END in text:
-            out.append(_check(OK, "agent %s" % name, "rules block in %s" % path))
-        elif name in detected:
-            out.append(_check(WARNING, "agent %s" % name, "detected but no rules block in %s" % path,
-                              "`loadcap agents install --%s`" % name))
-        else:
-            out.append(_check(OK, "agent %s" % name, "not detected"))
-    return out
-
-
-def _guarded(name, check):
-    """The lines of one check, whatever happens in it: one that fails must not take the rest of the report with it."""
+        return out + [(NOTE, name, "LOADCAP_RELAY_TOKEN is set in this shell; whether the coordinator has it too can't be seen from here")]
+    if not os.path.exists(token):
+        return out + [(TODO, name, "%s is missing: write the token there with mode 600, or set LOADCAP_RELAY_TOKEN" % token)]
+    if not os.path.isfile(token):
+        return out + [(TODO, name, "%s is not a file: write the token there" % token)]
+    mode = stat.S_IMODE(os.stat(token).st_mode)
     try:
-        got = check()
-    except Exception as e:
-        why = " ".join(str(e).split())[:200]
-        return [_check(WARNING, name, "could not be checked (%s%s)" % (type(e).__name__, ": " + why if why else ""))]
-    return [got] if isinstance(got, Check) else got
+        with open(token, "rb") as f:
+            empty = not f.read().strip()
+    except OSError as e:
+        return out + [(TODO, name, "%s cannot be read (%s): chmod 600 %s" % (token, e.strerror, token))]
+    if empty:
+        return out + [(TODO, name, "%s is empty: write the token there, or set LOADCAP_RELAY_TOKEN" % token)]
+    if mode & 0o077:
+        return out + [(TODO, name, "other users can read %s (mode %03o): chmod 600 %s" % (token, mode, token))]
+    return out + [(OK, name, "is in %s, and only you can read it" % token)]
 
 
-def checks():
-    todo = [("coordinator", check_coordinator), ("service", check_service)]
+# ------------------------------------------------------------------------------------------------ all of it
+def _listed(got):
+    return got if isinstance(got, list) else [got] if got else []
+
+
+def installed():
+    todo = [("coordinator", check_coordinator), ("login", check_service)]
     if service.is_mac():
-        todo += [("helpers", check_helpers), ("swiftc", check_swiftc)]
-    todo.append(("priority", check_priority))
+        todo += [("helpers", check_helpers), ("priority", check_priority)]
     if platform.system() == "Linux":
-        todo.append(("pressure", check_memory_pressure))
-    todo += [("port", check_port), ("relay", check_relay), ("agents", check_agents)]
-    return [line for name, check in todo for line in _guarded(name, check)]
+        todo.append(("memory", check_memory_pressure))
+    todo.append(("relay", check_relay))
+    for name, look in todo:
+        yield from check.guarded(name, lambda: _listed(look()), TODO if name == "coordinator" else NOTE)
 
 
-def format_check(c):
-    line = "%-7s %-12s %s" % (c.status, c.name, c.detail)
-    if c.hint:
-        line += "  -> " + c.hint
-    return line
+def run(say=print, quick=False):
+    """-> exit code: 1 when something is left to do."""
+    lines = []
 
-
-def run(say=print):
-    cs = checks()
-    for c in cs:
-        say(format_check(c))
-    return 1 if any(c.status == PROBLEM for c in cs) else 0
+    def told(found):
+        for ln in found:
+            lines.append(ln)
+            say(check.line(*ln))
+    told(installed())
+    up = any(ln[:2] == (OK, "coordinator") for ln in lines)
+    found = check.agent_lines(up)
+    told(found)
+    if up and not quick:
+        told(check.guarded("queue", lambda: check.queue_line(say)))
+    if check.new_sessions(found):
+        say(check.new_sessions(found))
+    n = sum(ln[0] == TODO for ln in lines)
+    if n:
+        say("%d thing%s left to do: see TO DO above." % (n, "" if n == 1 else "s"))
+    else:
+        say("Everything that %s works%s." % (
+            "could be checked" if any(ln[2].startswith(check.UNCHECKED) for ln in lines) else "is set up",
+            "" if any(ln[:2] == (OK, "queue") for ln in lines) else " (the queue was not tried)"))
+    return 1 if n else 0

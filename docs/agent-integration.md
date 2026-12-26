@@ -100,7 +100,7 @@ detected on this machine: codex, claude
 
 `loadcap init` installs the service and then either installs the rules for the agents you name
 (`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the command to add
-them.
+them. It ends with a [check](#check-that-it-works).
 
 ## The hook: wrapping heavy commands automatically
 
@@ -150,6 +150,49 @@ the hook. Claude Code uses the hook in new sessions.
 `--hooks` edits the JSON file as text: everything that was in it keeps its exact bytes, `uninstall` gives back the
 file as it was (plus any changes made since), and a backup is written first. The hook's command ends in the marker
 `# loadcap:hook:N`. A file that is not valid JSON is left alone, with a message.
+
+### Check that it works
+
+`loadcap doctor` looks at everything and tries it:
+
+```
+$ loadcap doctor
+ok     coordinator  loadcap runs in the background (version 0.4.0, http://127.0.0.1:7777)
+ok     login        loadcap's login service is installed and active
+ok     helpers      the helpers for sleep and fan speed are installed
+TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose to trust the hook, then run `loadcap doctor` again
+ok     Claude Code  ready: its instructions have loadcap's rules, and the hook that queues heavy commands works
+Two tiny jobs. The first asks for every core, so the second has to wait for it:
+  $ loadcap run --strict --cpu 18 --ram 0.1 --label 'test job 1' -- sleep 2
+  $ loadcap run --strict --cpu 1 --ram 0.1 --label 'test job 2' --max-wait 20 -- echo 'the second job runs'
+    loadcap run: queued, number 1 in the queue (waiting for CPU cores (18 of 18 in use)); needs 1 core and 0.1 GB, free for jobs: 0 cores and 10.9 GB; held by 'test job 1' (running 0 s)
+    the second job runs
+ok     queue        works: the second job waited 2 s, until the first had ended
+Agent sessions that are already open don't know about new rules and hooks: start a new one.
+1 thing left to do: see TO DO above.
+```
+
+`loadcap doctor --quick` leaves out the two test jobs, for scripts and bug reports. `loadcap init` ends with the lines about the queue
+and the agents.
+
+- **States.** `ok`: it works. `note`: it is optional, or loadcap can't tell. `TO DO`: something you have set up does not work.
+  The exit code is 1 when there is a `TO DO`, else 0. `loadcap init` does not fail because of it.
+- **It changes no settings** and does not start the coordinator. While that is down, hooks and queue are not tried. If it
+  stops during the test, the test jobs end with it, and you get a `TO DO`.
+- **Relay.** If you have set one up, its address has to be https, and only you may be able to read its token. A token in
+  `LOADCAP_RELAY_TOKEN` is a `note`: doctor sees this shell's variables, not the coordinator's.
+- **Queue.** The two jobs start only when no other loadcap job runs or waits; otherwise it says so and leaves the machine
+  alone. If the second job can't start within 20 seconds (memory ran short, or a cap was lowered just then), it gives up and
+  you get a `note` with the reason. It also notices an older coordinator that still runs after an upgrade.
+- **Hook.** It starts the command in the agent's settings the way the agent does, with a heavy command, and looks whether
+  `loadcap run` is put in front. The heavy command itself is not run. A hook that you have set to run for other tools only is a
+  `TO DO`; loadcap does not change it.
+- **Trust.** Whether you have trusted the hook is in Codex's `config.toml`, as a hash of the hook. loadcap reads it and
+  never writes it: trusting is up to you. How the hash is made is internal to Codex (checked with Codex CLI 0.180.0). If
+  the hash there is another one, loadcap can't tell whether the hook has changed or Codex makes it differently now. It says
+  that it can't confirm the trust, as `TO DO`, and `/hooks` in Codex has the answer.
+- **What it can't see:** settings of a single project, managed settings, variables that only the agent has, and whether a
+  session that is already open has loaded the hook. The hook of the [plugin](#install-it) is not tried.
 
 ### What counts as heavy
 
