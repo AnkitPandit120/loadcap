@@ -20,7 +20,7 @@ the hook. Use `loadcap init` if you want it to start at login. The hook does not
 The text lives in `loadcap/agents/rules.md`. `loadcap agents show` prints it between its markers, exactly
 as it is written into instruction files:
 
-```markdown
+````markdown
 <!-- loadcap:begin -->
 ## Heavy commands go through loadcap
 
@@ -45,7 +45,7 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 - If the coordinator cannot start, `loadcap run` runs the command directly; carry on. If the `loadcap`
   command itself is missing (command not found), run the command without it.
 <!-- loadcap:end -->
-```
+````
 
 ## What `loadcap agents` changes
 
