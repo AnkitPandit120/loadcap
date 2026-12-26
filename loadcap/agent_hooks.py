@@ -199,6 +199,18 @@ def _write(path, text):
     os.replace(tmp, path)
 
 
+def installed(name):
+    """Our hook as it is in the agent's file: {group, index, depth, matcher, handler}, or None."""
+    path = hook_path(name)
+    text = _read(path)
+    found = _find(text, path) if text and text.strip() else None
+    if not found:
+        return None
+    gi, hi, _, depth = found
+    g = json.loads(text)["hooks"]["PreToolUse"][gi]
+    return {"group": gi, "index": hi, "depth": depth, "matcher": g.get("matcher"), "handler": g["hooks"][hi]}
+
+
 def install(name, say=print):
     """-> 'added' | 'updated' | 'unchanged'."""
     from .agents import _backup

@@ -100,7 +100,7 @@ detected on this machine: codex, claude
 
 `loadcap init` installs the service and then either installs the rules for the agents you name
 (`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the command to add
-them.
+them. It ends with a [check](#check-that-it-works).
 
 ## The hook: wrapping heavy commands automatically
 
@@ -150,6 +150,37 @@ the hook. Claude Code uses the hook in new sessions.
 `--hooks` edits the JSON file as text: everything that was in it keeps its exact bytes, `uninstall` gives back the
 file as it was (plus any changes made since), and a backup is written first. The hook's command ends in the marker
 `# loadcap:hook:N`. A file that is not valid JSON is left alone, with a message.
+
+### Check that it works
+
+`loadcap check` tries it (`loadcap init` ends with the same):
+
+```
+$ loadcap check
+Two tiny jobs. The first asks for every core, so the second has to wait for it:
+  $ loadcap run --cpu 18 --ram 0.1 --label 'check 1' -- sleep 2
+  $ loadcap run --cpu 1 --ram 0.1 --label 'check 2' --max-wait 20 -- echo 'the second job runs'
+    loadcap run: queued, number 1 in the queue (waiting for CPU cores (18 of 18 in use)); needs 1 core and 0.1 GB, free for jobs: 0 cores and 10.9 GB; held by 'check 1' (running 0 s)
+    the second job runs
+ok     queue        works: the second job waited 2 s, until the first had ended
+TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose to trust the hook, then run `loadcap check` again
+ok     Claude Code  ready: it has the rules, the hook works
+Sessions that are already open don't know about new rules and hooks: start a new one.
+```
+
+- **Queue.** The two jobs start only when no other loadcap job runs or waits; otherwise it says so and leaves the machine
+  alone. If the second job can't start within 20 seconds (memory ran short, or a cap was lowered just then), it gives up and
+  you get a `note` with the reason. It also notices an older coordinator that still runs after an upgrade.
+- **Hook.** It starts the command in the agent's settings the way the agent does, with a heavy command, and looks whether
+  `loadcap run` is put in front. The heavy command itself is not run.
+- **Trust.** Whether you have trusted the hook is in Codex's `config.toml`, as a hash of the hook. loadcap reads it and
+  never writes it: trusting is up to you. How the hash is made is internal to Codex (checked with Codex CLI 0.180.0). If
+  the hash there is another one, loadcap can't tell whether the hook has changed or Codex makes it differently now. It says
+  that it can't confirm the trust, as `TO DO`, and `/hooks` in Codex has the answer.
+- **What it can't see:** settings of a single project, managed settings, variables that only the agent has, and whether a
+  session that is already open has loaded the hook. The hook of the [plugin](#install-it) is not tried.
+
+The exit code is 1 when something is left to do, else 0. `loadcap init` does not fail because of it.
 
 ### What counts as heavy
 

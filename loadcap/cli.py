@@ -10,6 +10,7 @@
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
   loadcap sizes [forget|off|on]      the sizes learned from earlier runs; forget them, or stop learning
   loadcap leftovers [--stop [ID ...]]  what coding agents left running (dev servers, browsers, tests), and end it
+  loadcap check                      does it work: two tiny jobs take turns, and the agents' rules and hooks are in place
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--hooks]
   loadcap mcp                        stdio MCP server, for agents that speak the Model Context Protocol
@@ -625,6 +626,14 @@ def cmd_start(_args):
     return 0 if service.start(wait=30) else 1
 
 
+def cmd_check(_args):
+    from . import check
+    if not service.start(quiet=True, wait=30):
+        print("loadcap check: the coordinator is not running: %s" % service.problem, file=sys.stderr)
+        return 1
+    return check.main()
+
+
 def cmd_shutdown(_args):
     return 0 if service.stop() else 1
 
@@ -718,6 +727,7 @@ def cmd_init(args):
         print("  loadcap agents install " + (" ".join("--" + n for n in found) or "--codex   # or --claude, --gemini"))
         if not found or {"codex", "claude"} & set(found):
             print("Add --hooks to also wrap heavy commands automatically (Codex CLI, Claude Code).")
+            print("Or all in one step: loadcap init --agents %s --hooks" % (",".join(found) or "codex"))
         print("Cursor (per project): loadcap agents install --cursor .")
     if args.no_load:
         print("\nNot started (--no-load). Start it with: loadcap start")
@@ -727,8 +737,10 @@ def cmd_init(args):
         print("\nSetup is not finished: see above, then run `loadcap init` again. Until then `loadcap run` runs "
               "commands directly.", file=sys.stderr)
         return 1
-    print("\nTry it:    loadcap run --cpu 1 --ram 0.1 --label \"my first job\" -- sleep 30")
-    print("Dashboard: %s   (the job is listed there, and in `loadcap status`)" % service.url())
+    from . import check
+    print("\nDoes it work? (`loadcap check` shows this again)")
+    check.main()
+    print("\nDashboard: %s   (jobs are listed there, and in `loadcap status`)" % service.url())
     print("Done in %.1f s." % (time.time() - t0))
     return 0
 
@@ -815,6 +827,8 @@ def build_parser():
     aw.add_argument("--status", action="store_true", help="show minutes left")
     aw.add_argument("cmd", nargs=argparse.REMAINDER, help="optional: -- <command> keeps awake while it runs")
     aw.set_defaults(fn=cmd_awake)
+
+    sub.add_parser("check", help="try it: two tiny jobs take turns, and the agents' rules and hooks are in place").set_defaults(fn=cmd_check)
 
     i = sub.add_parser("init", help="install the service and set up agent rules (one step)")
     i.add_argument("--agents", default="", help="comma list (codex,claude,gemini or all) to install rules for")

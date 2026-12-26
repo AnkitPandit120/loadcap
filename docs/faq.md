@@ -135,6 +135,12 @@ them.
 It went over its [memory limit](agent-integration.md#a-hard-memory-limit): `--max-ram`, or `job_max_ram_gb` in `~/.loadcap/config.json`.
 The message on stderr names the processes that used the most. Without either of the two there is no limit.
 
+### My agent's builds don't show up in the queue
+
+Run `loadcap check`. It tries the queue and each agent's hook, and says what is missing. The usual reasons: Codex has not
+been told to trust the hook (it skips it without a message), the session was open before the rules or the hook were
+installed, or the command is not one that the [hook recognizes](agent-integration.md#what-counts-as-heavy).
+
 ### Why did my command wait?
 
 `loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,
