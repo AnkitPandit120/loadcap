@@ -91,6 +91,7 @@ Then put `loadcap run` in front of the real thing:
 loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
 loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else the usual size
 loadcap status                             # the machine, the caps, every job
+loadcap doctor                             # what is set up, what is missing (read-only)
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
 loadcap fan quiet                          # slow jobs down when the fans pass ~2000 RPM
 loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>

@@ -23,7 +23,6 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 
 ## CLI and usability
 
-- `loadcap doctor`: check the installation, helpers, service and configuration in one command.
 - Small CLI edge cases (for example `loadcap run` when the wait is interrupted).
 
 ## Dashboard

@@ -52,7 +52,7 @@ folder. A client is there as long as its process is (pid and start time). With n
 kernel one question every 0.5 s, which costs about a microsecond; an idle coordinator with and without it uses the same
 CPU time within the precision of the measurement (0.15 % of a core).
 
-Other commands: `status`, `cap`, `fan`, `pause`, `resume`, `stop`, `stop-after-save`, `leftovers`, `awake`, `init`,
+Other commands: `status`, `cap`, `fan`, `pause`, `resume`, `stop`, `stop-after-save`, `leftovers`, `awake`, `doctor`, `init`,
 `install`, `uninstall`, `agents`, `start`, `shutdown`, `serve`. Run `loadcap <command> --help`.
 
 ### Leftovers
