@@ -8177,7 +8177,8 @@ def test_131_flags_from_before_the_fix_and_from_withheld_inputs_are_withheld():
     c.db.insert("events", {"session_id": sid, "msg": "Anomaly flag: " + vram, "level": "warn", "source": "agent",
                            "private": 0, "created_at": t})
     text_ = snap_text(c)
-    assert "0.12" not in text_ and "has not improved" not in text_, "a flag from before the fix is published"
+    # (the words, not "0.12": a time stamp such as 1798341380.12 has that too)
+    assert "rolling median" not in text_ and "has not improved" not in text_, "a flag from before the fix is published"
     assert vram in text_, "a flag that quotes no metric rows is withheld too"
     # computed from rows before the boundary while the user published them, then the user takes that back
     c2 = mk()
