@@ -309,7 +309,8 @@ class SnapshotMixin(object):
     def scrub_literals(self):
         """Strings that are replaced wherever they appear in public text: every job token in the DB,
         the macOS user name, and the Mac's host / computer names. Rebuilt for each snapshot
-        (public_snapshot reads the names again first)."""
+        (public_snapshot reads the names again first). Two patterns, because the names have to wait until
+        the paths are gone: for a user called root, "/[user]/x" is no path anymore."""
         lit = dict(machine_names())
         for h in {self.hostname, self.hostname.split(".")[0]}:
             if h and len(h) > 2:
@@ -319,11 +320,13 @@ class SnapshotMixin(object):
         for t in list(self.secrets):        # the publish token (app.get_token): it has no telling prefix
             if isinstance(t, str) and len(t) >= 8:
                 lit[t.lower()] = "[secret]"
-        parts = []
+        secrets, names = [], []
         for k in sorted(lit, key=len, reverse=True):
-            # a user name only as a whole word: a short one would otherwise eat parts of other words
-            parts.append(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(k) if lit[k] == "[user]" else re.escape(k))
-        self._lit = (re.compile("|".join(parts), re.I) if parts else None, lit)
+            if lit[k] == "[secret]":
+                secrets.append(re.escape(k))
+            else:       # a user name only as a whole word: a short one would otherwise eat parts of other words
+                names.append(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(k) if lit[k] == "[user]" else re.escape(k))
+        self._lit = tuple(re.compile("|".join(p), re.I) if p else None for p in (secrets, names)) + (lit,)
         return self._lit
 
     def scrub(self, v):
@@ -331,9 +334,9 @@ class SnapshotMixin(object):
         knows the usual shapes of paths, addresses, names and credentials, and anything it does not
         recognise gets through. What must not be public is marked private; this is the second line."""
         if isinstance(v, str):
-            rx, lit = self._lit or self.scrub_literals()
-            if rx is not None:
-                v = rx.sub(lambda m: lit.get(m.group(0).lower(), "[secret]"), v)
+            secrets, names, lit = self._lit or self.scrub_literals()
+            if secrets is not None:
+                v = secrets.sub("[secret]", v)
             v = _WEBHOOK_RE.sub("[secret]", v)
             v = _URL_ANY_RE.sub(_url_sub, v)    # (before the rules below, which would take the rest of a link for a value)
             v = redact_json_text(v)
@@ -345,6 +348,8 @@ class SnapshotMixin(object):
             v = _APP_RE.sub(r"\1_.app", v)
             v = _PATH_RE.sub(_path_sub, v)
             v = _EMAIL_RE.sub("[email]", v)
+            if names is not None:
+                v = names.sub(lambda m: lit.get(m.group(0).lower(), "[secret]"), v)
             v = _IP4_RE.sub(_ip4, v)
             v = _IP6_RE.sub(_ip6, v)
             v = _BEARER_RE.sub(r"\1 [secret]", v)

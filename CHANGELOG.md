@@ -57,6 +57,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap uninstall --purge` now reports incomplete data folder removal and exits with status 1 if files remain. Thanks to @YousufJumani (#76).
 - `loadcap status` keeps each job on one line even when its label or reason contains line breaks or tabs. Thanks to @diosmentiras (#87).
 - `tests/run_all.py` reports unknown suite names and exits with code 2 instead of silently skipping them. Thanks to @k48561276-a11y (#78).
+- The public page also hides file paths when your account or computer is named like the folder they start with, such as `root` or `data`. Before, only the name was replaced and the rest of the path stayed visible.
 
 ## [0.4.0] - 2026-12-26
 
