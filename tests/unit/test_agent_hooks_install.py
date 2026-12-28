@@ -167,6 +167,8 @@ def test_plugin_files_agree_with_the_package():
     for name, agent in (("hooks.json", "claude"), ("codex.json", "codex")):
         cmd = load("loadcap", "agents", "hooks", name)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         assert re.search(r"/hooks/pre_tool_use\.py\" %s 2>/dev/null \|\| exit 0$" % agent, cmd)
+    # (the line above is for sh; in PowerShell it would be an error at every command of the agent)
+    assert load("loadcap", "agents", "hooks", "codex.json")["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"] == "exit 0"
 
 
 def test_directory_plugin_holds_only_what_claudes_directory_takes():
