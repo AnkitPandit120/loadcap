@@ -482,7 +482,7 @@ def test_status_json_has_each_jobs_place_and_reason(monkeypatch, capsys):
                   {"job_id": "j_new", "position": 2, "reason": "waiting"}],
     }
     monkeypatch.setattr(cli, "api", lambda method, path: state)
-    monkeypatch.setattr(cli.time, "gmtime", lambda: time.struct_time((2026, 12, 28, 14, 5, 0, 0, 362, 0)))
+    monkeypatch.setattr(cli.time, "gmtime", lambda at: time.struct_time((2026, 12, 28, 14, 5, 0, 0, 362, 0)))
     assert status_json(capsys) == (0, {
         "schema": 1, "snapshot_status": "fresh", "observed_at": "2026-12-28T14:05:00Z", "age_seconds": 0,
         "counts": {"running": 1, "queued": 2, "paused": 1},

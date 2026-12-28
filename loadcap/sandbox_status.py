@@ -15,7 +15,7 @@ import sys
 import time
 import urllib.error
 
-from . import run_endings, run_wait, sandbox_queue as sq, service
+from . import run_endings, run_wait, sandbox_queue as sq, service, status_json
 
 LOG = logging.getLogger("loadcap")
 FILE = "status.json"
@@ -130,7 +130,7 @@ def remove(path):
 
 # ---------------------------------------------------------------------------------------------------- reader
 class Unavailable(Exception):
-    pass
+    at = None       # when the last status was written, if it is only too old
 
 
 def _count(v):
@@ -184,8 +184,10 @@ def _load():
         raise Unavailable("its short status cannot be read")
     age = time.time() - doc["at"]
     if age > STALE_S:
-        raise Unavailable("its last short status is %s old, so it is not shown: it hangs, or the machine has just woken up"
+        old = Unavailable("its last short status is %s old, so it is not shown: it hangs, or the machine has just woken up"
                           % run_wait.ago(age))
+        old.at = doc["at"]
+        raise old
     if age < -5:
         raise Unavailable("its short status has a time in the future, so it is not shown")
     return doc, max(0, age)
@@ -196,15 +198,20 @@ def applies(error):
     return not isinstance(error, urllib.error.HTTPError) and sq.usable()
 
 
-def show():
+def show(as_json=False):
     """-> exit code"""
     try:
         doc, age = _load()
     except Unavailable as e:
+        if as_json:
+            return status_json.no_answer(str(e), e.at)
         # (never like an empty queue: someone would start the same build again)
         print("loadcap: queue status unavailable in this agent's sandbox: %s\nThis does not mean that the queue is empty.\n%s"
               % (e, service.SANDBOX_DOC), file=sys.stderr)
         return 1
+    if as_json:         # (the short view has no ids)
+        return status_json.answer([(None, j["label"], j["state"], j["position"] or None, j["reason"] or None) for j in doc["jobs"]],
+                                  doc["at"], doc["more"] + doc["private"])
     print("Short view from inside this agent's sandbox, written %s ago (`loadcap status` in a terminal shows more)"
           % run_wait.ago(age))
     total = len(doc["jobs"]) + doc["more"] + doc["private"]

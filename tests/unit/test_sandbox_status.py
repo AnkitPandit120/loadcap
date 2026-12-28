@@ -47,9 +47,9 @@ def job(core, label, cpu=0, command=None, **about):
     return jid
 
 
-def status(**env):
+def status(*options, **env):
     e = dict(os.environ, PYTHONPATH=ROOT, CODEX_SANDBOX_NETWORK_DISABLED="1", **env)
-    r = subprocess.run([sys.executable, "-m", "loadcap", "status"], env=e, capture_output=True, text=True, timeout=60)
+    r = subprocess.run([sys.executable, "-m", "loadcap", "status"] + list(options), env=e, capture_output=True, text=True, timeout=60)
     return r.returncode, r.stdout, r.stderr
 
 
@@ -274,6 +274,36 @@ def test_text_cannot_steer_a_terminal(server):
 
 
 # ----------------------------------------------------------------------------------------- outside, and switched off
+def as_json():
+    rc, out, err = status("--json")
+    assert err == ""
+    return rc, json.loads(out)
+
+
+def test_as_json(core, server):
+    job(core, "build 1", cpu=6)
+    job(core, "build 2", cpu=6)
+    job(core, "secret", private=True)
+    ss.Writer(server).tick()
+    rc, doc = as_json()
+    assert rc == 0 and doc.pop("observed_at").endswith("Z") and 0 <= doc.pop("age_seconds") < 60
+    assert doc == {
+        "schema": 1, "snapshot_status": "fresh", "counts": {"running": 1, "queued": 1}, "not_shown": 1,
+        "jobs": [{"id": None, "label": "build 1", "state": "running", "position": None, "reason": None},
+                 {"id": None, "label": "build 2", "state": "queued", "position": 1,
+                  "reason": "waiting for CPU cores (6 of 8 in use)"}]}
+
+
+def test_as_json_an_old_or_missing_status_has_no_jobs(server):
+    rc, doc = as_json()
+    assert rc == 1 and doc.pop("error")
+    assert doc == {"schema": 1, "snapshot_status": "unavailable", "observed_at": None, "age_seconds": None}
+    write(server, {"at": time.time() - 300, "jobs": [{"label": "old", "state": "running", "position": None, "reason": None}]})
+    rc, doc = as_json()
+    assert rc == 1 and "old" in doc.pop("error") and doc.pop("observed_at").endswith("Z") and 300 <= doc.pop("age_seconds") < 360
+    assert doc == {"schema": 1, "snapshot_status": "stale"}
+
+
 def test_outside_a_sandbox_nothing_changes(monkeypatch, capsys):
     monkeypatch.setenv("LOADCAP_PORT", "1")
     monkeypatch.setattr(ss, "show", lambda: pytest.fail("must not be used"))

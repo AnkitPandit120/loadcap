@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 
 from . import (__version__, process_id, run_endings, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait,
-               run_workers, sandbox_queue, sandbox_status, service, system, usual_sizes)
+               run_workers, sandbox_queue, sandbox_status, service, status_json, system, usual_sizes)
 
 
 def base_url():
@@ -89,32 +89,23 @@ def _active_jobs(st):
     return out
 
 
-def status_json():
-    """`loadcap status --json`, for tools that show the queue (docs/agent-integration.md). Without an answer there are no
-    counts and no jobs: nobody may take that for an empty queue."""
+def _status_json():
     try:
         st = api("GET", "/state")
         if not isinstance(st, dict) or not isinstance(st.get("jobs"), list):
             raise ValueError("what answers at %s is not loadcap" % base_url())
     except (OSError, http.client.HTTPException, ValueError) as e:       # (ValueError: no JSON)
         if isinstance(e, OSError) and sandbox_status.applies(e):
-            return sandbox_status.show_json()
-        print(json.dumps({"schema": 1, "snapshot_status": "unavailable", "observed_at": None, "age_seconds": None,
-                          "error": connection_error_text(e)}, indent=2))
-        return 1
-    counts, jobs = {"running": 0, "queued": 0}, []
-    for j, state, position, reason in _active_jobs(st):
-        counts[state] = counts.get(state, 0) + 1
-        jobs.append({"id": j["id"], "label": run_wait.plain(j["label"], 200), "state": state, "position": position,
-                     "reason": reason or (run_wait.plain(j["reason"], 200) if j.get("reason") else None)})
-    print(json.dumps({"schema": 1, "snapshot_status": "fresh", "observed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                      "age_seconds": 0, "counts": counts, "jobs": jobs}, indent=2))
-    return 0
+            return sandbox_status.show(as_json=True)
+        return status_json.no_answer(connection_error_text(e))
+    return status_json.answer([
+        (j["id"], run_wait.plain(j["label"], 200), state, position, reason or run_wait.plain(j.get("reason") or "", 200) or None)
+        for j, state, position, reason in _active_jobs(st)])
 
 
 def cmd_status(args):
     if getattr(args, "json", False):
-        return status_json()
+        return _status_json()
     try:
         st = api("GET", "/state")
     except OSError as e:

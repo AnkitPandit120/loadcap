@@ -784,6 +784,10 @@ For a status bar, a phone or a chat bot. One JSON object with the current jobs, 
 - `position` and `reason` are `null` when there is none.
 - **Without an answer from the coordinator** `snapshot_status` is `"unavailable"`, `error` says why, and the exit code is 1. There
   are no `counts` and no `jobs` then: don't show that as an empty queue.
+- **Inside an agent's sandbox** that blocks 127.0.0.1, the answer comes from a [small file](#codex-and-its-sandbox) that the
+  coordinator writes. `observed_at` says when, `id` is `null`, and `not_shown` is the number of jobs that are left out, such as
+  private ones. If the file is older than a minute, `snapshot_status` is `"stale"`: `observed_at` and `age_seconds` are there, but
+  no `counts` and no `jobs`, and the exit code is 1.
 - New fields can be added. `schema` changes only when an old field changes its meaning.
 
 A label can contain part of a command. Think about that before you send it to another machine. For the whole state there is
