@@ -109,8 +109,8 @@ codex -c mcp_servers.docs.enabled=false</code></pre></div>
 <p>If a session ends and its helpers do not, macOS makes them children of process 1. List those, with their age and memory in KB:</p>
 <div class="code"><pre tabindex="0"><code>ps -axo pid,ppid,etime,rss,command |
   awk '$2 == 1' | grep -iE 'codex|mcp'</code></pre></div>
-<p>Having parent 1 is normal for apps and background services, so this is a list of candidates and not a kill list. Quit Codex and run it again. What is still there, is hours old and names one of your MCP servers is a leftover. End it with <code>kill</code> and its number.</p>
-<p>A build or dev server that Codex left running in the background is different. In the CLI, <code>/ps</code> lists those and <code>/stop</code> ends all of them.</p>
+<p>Parent 1 is normal for apps and background services. A server can also be shared by other sessions. <a href="/loadcap/coding-agent-left-processes-running/">Check the command, folder and process group before you stop a helper</a>.</p>
+<p>In the CLI, <code>/ps</code> lists background terminals and <code>/stop</code> ends all of them in the current session.</p>
 
 <h2 id="builds">Make heavy commands take turns</h2>
 <p>A subagent mostly waits for the model. The <code>cargo test</code> it starts does not. In <a href="https://github.com/openai/codex/issues/56441">one report from Linux</a>, 16 linkers of one Rust build held 18 GB together, and the kernel then killed the Codex app.</p>
