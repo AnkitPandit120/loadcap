@@ -150,8 +150,9 @@ loadcap agents install --codex --claude --hooks
 loadcap agents uninstall --codex --claude --hooks    # only the hook; without --hooks: rules and hook
 ```
 
-Or as a plugin, which contains the hook and the loadcap skill (loadcap itself must still be installed). In a
-shell for Codex:
+Or as a plugin, which contains the hook and the loadcap skill. loadcap itself must still be installed: `/loadcap:setup` in
+Claude Code, or `$loadcap:setup` in Codex, shows the line to run, then starts loadcap if you say yes. Until then the plugin's hook says so
+when a heavy command runs, to you and not to the model: once per session, three times in all. In a shell for Codex:
 
 ```bash
 codex plugin marketplace add Ibrahem-al/loadcap

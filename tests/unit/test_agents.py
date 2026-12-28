@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 
 import pytest
 
@@ -203,3 +204,16 @@ def test_a_link_to_the_users_dotfiles_stays_one(home):
     assert link.is_symlink() and agents.BEGIN in real.read_text() and real.read_text().startswith("mine\n")
     agents.uninstall(["codex"], say=lambda *_: None)
     assert link.is_symlink() and real.read_text() == "mine\n"
+
+
+def test_the_plugins_setup_skill_is_started_by_the_person_only():
+    folder = os.path.join(os.path.dirname(agents.SKILL_SRC), "setup")
+    with open(os.path.join(folder, "SKILL.md"), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(folder, "agents", "openai.yaml"), encoding="utf-8") as f:
+        assert "allow_implicit_invocation: false" in f.read()
+    assert "\ndisable-model-invocation: true\n" in text.split("---")[1] and "allowed-tools" not in text
+    # the plugin directory wants install commands in the README, and refuses them where a plugin runs them by itself
+    assert not re.search(r"(brew|pipx|uv tool|pip) install", text)
+    with open(os.path.join(folder, "..", "..", "README.md"), encoding="utf-8") as f:
+        assert re.search(r"## Install\n[\s\S]*brew install [\s\S]*pipx install [\s\S]*uv tool install [\s\S]*loadcap init", f.read())

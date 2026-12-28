@@ -269,6 +269,33 @@ def test_the_script_fails_open(env):
         assert run_hook("claude", event("next build", env), LOADCAP_URL=url) is None
 
 
+def test_the_plugin_says_once_per_session_that_loadcap_is_missing(env, tmp_path, monkeypatch):
+    (tmp_path / "bin" / "loadcap").unlink()
+    monkeypatch.setattr(hook, "find_loadcap", lambda: None)     # (this machine may have one in /opt/homebrew/bin)
+    data = tmp_path / "data"
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(data))
+
+    def say(session, command="cd web && next build", agent="claude", **extra):
+        try:
+            return hook.answer(agent, json.loads(event(command, env, session_id=session, **extra)))
+        except FileExistsError:             # (main() turns any error into no output)
+            return None
+    assert say("s1", "git status") is None and say("s1", "LOADCAP_HOOK=off next build") is None and not data.exists()
+    out = say("s1")
+    assert list(out) == ["systemMessage"] and "/loadcap:setup" in out["systemMessage"]      # no decision, nothing for the model
+    assert say("s1") is None
+    assert "$loadcap:setup" in say("s2", agent="codex")["systemMessage"]
+    for name, value in (("LOADCAP_HOOK", "off"), ("CLAUDE_CODE_REMOTE", "true"), ("CLAUDE_CODE_SESSION_ATTENDED", "0")):
+        with monkeypatch.context() as m:
+            m.setenv(name, value)
+            assert say("s3") is None and say("s3", permission_mode="bypassPermissions") is None, name
+    assert say("../s3") is None and say(None) is None
+    assert say("s3") and say("s4") is None              # three times in all
+    assert sorted(os.listdir(data)) == ["hint-s1", "hint-s2", "hint-s3"]
+    monkeypatch.delenv("CLAUDE_PLUGIN_DATA")
+    assert say("s5") is None                            # the hook of `loadcap agents install --hooks`
+
+
 def test_a_rewritten_command_runs_through_a_real_coordinator(env, tmp_path, monkeypatch):
     """The whole way on an isolated instance (never port 7777): hook script, `loadcap run`, the command."""
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

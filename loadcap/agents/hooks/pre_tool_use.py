@@ -14,6 +14,8 @@ What it leaves alone: every command it does not recognise, anything it cannot pa
 (heredocs, subshells, loops, background jobs, ...), commands the user has permission rules for, and
 everything when loadcap is not installed or its coordinator does not answer. It fails open: any error
 means no output and exit status 0, and the agent runs the command as it was.
+
+As a plugin it says once per session, to the person and not to the model, that loadcap is not installed: see hint().
 """
 import json
 import os
@@ -36,6 +38,10 @@ SIMPLE_VAR = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\}
 
 class Unsure(Exception):
     """Something this small parser does not handle: leave the whole command alone."""
+
+
+class NotInstalled(Unsure):
+    """There is something to queue, but no loadcap command."""
 
 
 # ------------------------------------------------------------------------------------- reading the command
@@ -664,7 +670,9 @@ def rewrite(command, cwd, agent, env=os.environ):
     if not found or len(set(pipelines)) < len(pipelines):
         return None     # (two leases in one pipeline could wait for each other for ever)
     exe = find_loadcap()
-    st = exe and coordinator_settings()
+    if not exe:
+        raise NotInstalled()
+    st = coordinator_settings()
     if not st:
         return None
     approx = "approx-" if takes_estimates(exe, st, env) else ""
@@ -688,6 +696,23 @@ def nobody_to_ask(mode, env=os.environ):
     return mode == "dontAsk" or attended == "0"
 
 
+def hint(agent, event, env=os.environ):
+    """One line for the person (systemMessage: the model doesn't get it) when a heavy command runs and loadcap is not
+    installed. At most once per session and three times in all: an empty file in the plugin's own data folder stands for
+    each. Without that folder this is not the plugin, and nothing is said."""
+    data, session = env.get("CLAUDE_PLUGIN_DATA"), str(event.get("session_id") or "")
+    if not data or not re.match(r"[A-Za-z0-9_-]+$", session) or env.get("CLAUDE_CODE_REMOTE") == "true":
+        return None                         # (a cloud session: not the person's computer)
+    if agent == "claude" and nobody_to_ask(None, env):
+        return None
+    os.makedirs(data, exist_ok=True)
+    if len([n for n in os.listdir(data) if n.startswith("hint-")]) >= 3:
+        return None
+    os.close(os.open(os.path.join(data, "hint-" + session), os.O_CREAT | os.O_EXCL))      # (there already: an error, so no output)
+    return {"systemMessage": "loadcap is not installed on this computer, so heavy commands don't wait for their turn. "
+                             "To set it up, type %sloadcap:setup" % ("$" if agent == "codex" else "/")}
+
+
 def answer(agent, event):
     """The hook's answer to one PreToolUse event, or None for "no opinion"."""
     tool_input = event.get("tool_input")
@@ -697,7 +722,10 @@ def answer(agent, event):
         return None                         # (Codex) runs on another machine, or is only being reviewed
     if agent == "claude" and nobody_to_ask(event.get("permission_mode")):
         return None
-    new = rewrite(tool_input["command"], event.get("cwd") or None, agent)
+    try:
+        new = rewrite(tool_input["command"], event.get("cwd") or None, agent)
+    except NotInstalled:
+        return hint(agent, event)
     if not new:
         return None
     out = {"hookEventName": "PreToolUse", "updatedInput": dict(tool_input, command=new)}
