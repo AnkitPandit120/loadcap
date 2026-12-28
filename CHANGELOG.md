@@ -36,7 +36,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap sizes` and `loadcap run` show durations of at least 24 hours in days and hours. Thanks to @Aditya27-02 (#85).
 - `loadcap init` in a terminal asks whether to set up the agents it finds too (rules and hook), and names the files first. Enter means no. Scripts without a terminal, pipes, CI, coding agents and `--agents` see no question. At the end it tries the queue and your agents' hooks and says what is left to do.
 - `loadcap start` names the dashboard and what to do next, `loadcap agents install` says how to undo it, and `loadcap uninstall` says that it stopped the coordinator and how to remove the package. Before anything is set up, `loadcap doctor` suggests `loadcap start` instead of the login service.
-- When everything works, `loadcap doctor` ends in a terminal with a link to [tell us what you run through loadcap](https://github.com/Ibrahem-al/loadcap/discussions/103). It sends nothing itself.
+- The rules for agents say what "queued" and exit code 75 mean, so an agent waits instead of starting the command again.
 - The first run of a well-known command such as `cargo build`, `next build` or `pytest` no longer starts from 2 cores and 2 GB: without `--cpu` or `--ram`, `loadcap run` asks for its [usual size](docs/agent-integration.md#usual-sizes), cut to the machine and your caps. `-j N` or `-n N` in the command sets the cores. Thanks to @flaviomartil (#20).
 - The agents' hook uses the same usual sizes. For some commands it now asks for more memory than before: 8 GB for `cargo build` and `xcodebuild`, 6 GB for `next build` and Gradle.
 

@@ -126,6 +126,7 @@ Run `loadcap init` again if you installed the service. Otherwise restart with `l
 
 1. Remove Codex, Claude Code and Gemini rules and hooks with `loadcap agents uninstall --all`.
    For Cursor, run `loadcap agents uninstall --cursor .` in each project where you added the rule.
+   For the plugin, run `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap`.
 2. Run `loadcap uninstall` to remove the service. Add `--purge` to delete local data too.
 3. Use `brew uninstall loadcap`, `pipx uninstall loadcap` or `uv tool uninstall loadcap`.
    For a clone, run `pip uninstall loadcap` in the venv.

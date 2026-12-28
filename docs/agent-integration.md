@@ -40,7 +40,9 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
   `loadcap cap 30` / `loadcap cap off` or `loadcap fan quiet|balanced|full`. Do not write your own
   throttling script.
-- `loadcap status` shows the machine and every job; `loadcap pause|resume|stop|cancel <job_id>` controls one.
+- While `loadcap run` says "queued", your command hasn't started. Leave it running and wait. If it exits with code 75, it gave
+  up waiting and never ran: run the same command from the same folder again to keep its place in the queue.
+- `loadcap status` shows the machine and the jobs that run or wait; `loadcap pause|resume|stop|cancel <job_id>` controls one.
 - When you start subagents that may run builds, tests, browsers or training, pass these rules on.
 - If the coordinator cannot start, `loadcap run` runs the command directly; carry on. If the `loadcap`
   command itself is missing (command not found), run the command without it.
@@ -89,7 +91,7 @@ home path is shortened to `~`):
 
 ```
 $ loadcap agents install --codex
-codex: added the loadcap rules block in ~/.codex/AGENTS.md (23 lines between the markers)
+codex: added the loadcap rules block in ~/.codex/AGENTS.md (26 lines between the markers)
   backup:  ~/.codex/AGENTS.md.loadcap-backup-20261213-004113
 Agents read these files when a session starts: open a new session.
 $ loadcap agents install --codex
@@ -171,6 +173,12 @@ For Gemini CLI the extension is the only way to get the hook (since 0.5.0):
 ```bash
 gemini extensions install https://github.com/Ibrahem-al/loadcap
 ```
+
+To remove the plugin, run `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap`. `codex plugin marketplace
+remove loadcap` and `claude plugin marketplace remove loadcap` forget the source too. loadcap itself stays installed.
+
+For the instructions alone, in one project, run `npx skills add Ibrahem-al/loadcap --skill loadcap -a codex` in its root. This adds the
+skill and a `skills-lock.json`, but neither the hook nor the `loadcap` command. `npx skills remove loadcap -a codex` removes it.
 
 Use one of the two ways, not both. **Codex skips a new hook until you trust it:** at its next start it
 says "Hooks need review"; choose to trust it there, or later in `/hooks`. It asks again when an update changes

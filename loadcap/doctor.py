@@ -13,7 +13,6 @@ import socket
 import sqlite3
 import stat
 import subprocess
-import sys
 import urllib.request
 
 from . import __version__, check, install, service, system
@@ -21,7 +20,6 @@ from .check import NOTE, OK, TODO
 from .core.config import TASKPOLICY
 
 PSI_MEMORY = "/proc/pressure/memory"
-TELL_US = "https://github.com/Ibrahem-al/loadcap/discussions/103"
 
 
 def _get_json(path, timeout=5, base=None):
@@ -231,6 +229,4 @@ def run(say=print, quick=False):
         say("Everything that %s works%s." % (
             "could be checked" if any(ln[2].startswith(check.UNCHECKED) for ln in lines) else "is set up",
             "" if any(ln[:2] == (OK, "queue") for ln in lines) else " (the queue was not tried)"))
-        if sys.stdout.isatty():         # (for a person: an agent could take it for something to do)
-            say("Tell us what you run through loadcap: " + TELL_US)
     return 1 if n else 0

@@ -18,13 +18,14 @@ uv tool install git+https://github.com/Ibrahem-al/loadcap
 loadcap init                               # starts the coordinator, now and at login
 ```
 
-To add the plugin in Claude Code:
+To add the plugin in Claude Code, in a shell:
 
 ```bash
-/plugin install loadcap --marketplace Ibrahem-al/loadcap
+claude plugin marketplace add Ibrahem-al/loadcap
+claude plugin install loadcap@loadcap
 ```
 
-For Codex, in a shell:
+For Codex:
 
 ```bash
 codex plugin marketplace add Ibrahem-al/loadcap
@@ -67,7 +68,7 @@ telemetry. loadcap keeps its list of jobs in `~/.loadcap` on your computer.
 ## Turn it off, get help
 
 - For one command: `LOADCAP_HOOK=off cargo build`. For a session, hint included: start the agent with `LOADCAP_HOOK=off`. For
-  good: `/plugin uninstall loadcap`.
+  good: `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap` in a shell. loadcap itself stays installed.
 - A build doesn't wait? Run `loadcap status`. The hook does nothing while the coordinator is stopped, and
   `loadcap start` starts it.
 - [What the hook recognises and what it leaves alone](https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md)
