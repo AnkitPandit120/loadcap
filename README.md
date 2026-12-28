@@ -2,22 +2,27 @@
 
 **A local queue for builds and tests across coding agents and terminals.**
 
+When several coding agents build at the same time, the machine can slow to a crawl or run out of memory.
 Put `loadcap run --` before a build or test command. Jobs can run together when their CPU and RAM
-requests fit. When the machine is busy, the next command waits and tells you why.
+requests fit. When the machine is busy, the next command waits and tells you why. Agents can [do this themselves](#how-agents-use-it).
+
+In a [public Linux benchmark](docs/benchmark.md), the kernel killed 21 of 88 jobs started all at once, and none of the
+88 run through loadcap. When jobs would have fit anyway, [waiting only costs time](#benchmark).
 
 [![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 ## Install
 
-On macOS, install with Homebrew.
+On macOS, use Homebrew. On Linux, use [pipx](https://pipx.pypa.io/stable/installation/) with Python 3.9 or newer.
 
 ```bash
-brew install ibrahem-al/tap/loadcap
+brew install ibrahem-al/tap/loadcap                       # macOS
+pipx install git+https://github.com/Ibrahem-al/loadcap    # Linux
 ```
 
-The examples below use 0.5.0 or newer. Check with `loadcap --version`.
-[Other installs and upgrades](#other-installs-and-upgrades) · macOS, Linux and [experimental Windows support](docs/faq.md#does-it-run-on-windows)
+The examples below use 0.5.0 or newer. Check with `loadcap --version`. No root, account or telemetry.
+[uv, Windows and upgrades](#other-installs-and-upgrades) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
 
 ## Quickstart
 
@@ -35,12 +40,9 @@ an `ok` line for the queue. If it’s busy, `loadcap status` shows what’s runn
 
 Keep the coordinator running for the examples below. To end the trial, run `loadcap shutdown`.
 
-A cmux shortcut can run a wrapped command. In Goose, loadcap’s [`would_fit`](#an-mcp-server) tool checks capacity without reserving it.
-The [Gemini CLI extension](#gemini-cli) can wrap recognized commands automatically. [Set up your agents](#how-agents-use-it).
-
 ### Watch a build wait for just enough room
 
-On a Mac with a fresh queue, try this in a project where you already run `npm run build`.
+With a fresh queue, try this in a project where you already run `npm run build`.
 Two placeholders each ask for half the cores, then sleep. The last line runs your real build.
 Adjust the 3 GB estimate to match its peak memory use.
 
@@ -95,13 +97,11 @@ and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instanc
 
 ## Other installs and upgrades
 
-Use pipx or uv with Python 3.9 or newer on any supported platform.
-If your shell can’t find `loadcap`, run `pipx ensurepath` or `uv tool update-shell` and open a new terminal.
-[uv](https://docs.astral.sh/uv/getting-started/installation/) can also fetch Python.
+pipx and [uv](https://docs.astral.sh/uv/getting-started/installation/) work on macOS, Linux and, as an
+[experiment](docs/faq.md#does-it-run-on-windows), Windows. uv can also fetch Python.
 
 ```bash
-pipx install git+https://github.com/Ibrahem-al/loadcap
-# or: uv tool install git+https://github.com/Ibrahem-al/loadcap
+uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```
 
 <details>
@@ -146,7 +146,7 @@ The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`, backs up existing f
 what changed. The [rules](loadcap/agents/rules.md) cover jobs that use more than 2 cores or 2 GB,
 need a GPU or take over a minute. Agents are asked to pass them on to subagents. [Remove the rules](#uninstall).
 
-You can also [wrap a Make target or npm script](docs/agent-integration.md#shell-scripts-makefiles-and-npm-scripts).
+You can also [wrap a Make target or npm script](docs/agent-integration.md#shell-scripts-makefiles-and-npm-scripts), or a command in a cmux shortcut.
 
 ### A hook that wraps commands for the agent
 
@@ -182,7 +182,7 @@ gemini extensions install https://github.com/Ibrahem-al/loadcap
 ### An MCP server
 
 `loadcap mcp` is a stdio MCP server with tools to read the machine's load, ask whether a job would fit, list,
-pause, resume or stop jobs, and set the CPU cap.
+pause, resume or stop jobs, and set the CPU cap. In Goose, `would_fit` checks capacity without reserving it.
 
 ```bash
 codex mcp add loadcap -- loadcap mcp
@@ -290,33 +290,8 @@ came within 0.2 GB of running out, so give `--ram` for anything big.
 were not done after 5 minutes in any of four runs. Through loadcap 0.2.1 they took 2.4 to 3.2 minutes; a plain loop would do
 about as well. See the [benchmark results and limits](docs/benchmark.md#on-a-mac), including two memory problems fixed in 0.4.0 (#45, #46).
 
-**When the jobs would have fit anyway**, waiting only costs time. `bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
-the same jobs through `loadcap run` against an isolated instance, and records wall time, peak RAM in use,
-peak swap growth, the highest 1-minute load average and the most jobs running at once.
-
-Measured on an Apple M5 Pro (18 cores, 64 GB, macOS), Python 3.9, on 2026-12-13, with 6 jobs of
-1.5 GB and 2 busy cores each for 20 s, and a loadcap cap of 6 cores
-([raw result](bench/results/20261213-012039.json)). The machine was not idle: other work was running in
-both runs, which is why system CPU and total RAM in use are high in both.
-
-| | All at once | Through `loadcap run` (cap 6 cores) |
-|---|---|---|
-| Wall time until all 6 finished | 22.8 s | 42.4 s |
-| Most jobs running at once | 6 | 3 |
-| Peak RAM growth over the start | 6.68 GB | 3.11 GB |
-| Peak / mean system CPU (sampled every 0.5 s) | 93.4 % / 78.4 % | 62.5 % / 50.8 % |
-| Highest 1-minute load average | 9.85 | 11.38 |
-| Peak swap growth | 0 MB | 0 MB |
-| Exit codes | all 0 | all 0 |
-
-What this shows: loadcap trades wall time for headroom. Under the cap, half as many jobs ran at once,
-the peak extra memory roughly halved, and the machine kept about a third of its CPU free, at the cost
-of the batch taking about twice as long. The 1-minute load average is a slow-moving number that this
-20-second test doesn't capture well (it is also affected by the other work on the machine). Neither run
-swapped, because the test was deliberately kept far below the machine's RAM.
-
-To reproduce: `python bench/bench.py --jobs 6 --ram-gb 1.5 --cpus 2 --seconds 20 --cap-cores 6`.
-The script refuses to start if the jobs would need more than half of the RAM available at that moment.
+**When the jobs would have fit anyway**, waiting only costs time: with a cap of 6 cores on an 18-core Mac, six synthetic
+jobs took 42 s instead of 23 s ([table and how to repeat it](docs/benchmark.md#when-the-jobs-would-have-fit-anyway)).
 
 ## FAQ
 
