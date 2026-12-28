@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/",
   "image": "https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -135,7 +135,7 @@ lsof -a -d cwd -p 12345   # with the PID from the first command</code></pre></di
 <ul>
 <li>Lower <a href="/loadcap/limit-test-and-build-workers/">the workers of each build and test run</a>.</li>
 <li>Let heavy commands take turns with a lock file. <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">Here is a two-line script</a>.</li>
-<li>Sharing <code>CARGO_TARGET_DIR</code> can save disk space, but branches can overwrite each other’s binaries. If you see <a href="/loadcap/cargo-build-directory-lock/">“Blocking waiting for file lock on build directory”</a>, check which paths the two builds share.</li>
+<li>Do not share one <code>CARGO_TARGET_DIR</code> between worktrees. Besides the waiting, <a href="/loadcap/codex-worktrees-cargo-target/#shared">tests can pass on the code of another branch</a>. On a Mac, clone a finished <code>target</code> folder instead. If you see <a href="/loadcap/cargo-build-directory-lock/">“Blocking waiting for file lock on build directory”</a>, check which paths the two builds share.</li>
 </ul>
 
 <h2>Clean up</h2>
