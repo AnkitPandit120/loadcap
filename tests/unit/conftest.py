@@ -68,6 +68,7 @@ WINDOWS_SKIPS = {
     "test_check.py::test_the_whole_command": _HOOK,
     "test_check.py::test_a_hook_that_is_not_called_for_shell_commands_is_not_ready": _HOOK,
     "test_check.py::test_a_plugin_that_is_switched_off_is_not_called_ready": _HOOK,
+    "test_check.py::test_of_two_copies_of_the_plugin_one_that_is_on_counts": _HOOK,
     "test_check.py::test_only_files_are_read": "no named pipes in the file system there",
     "test_doctor.py::test_missing_helpers_are_optional_and_old_ones_are_not": "the helpers are for macOS",
     "test_doctor.py::test_the_token_counts_as_the_coordinator_counts_it": "a file's mode says nothing about its readers there",

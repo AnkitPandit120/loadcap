@@ -166,7 +166,8 @@ SKILLS_SHIPPED = (
     "ce242afcab2f943fb21a03858838d50cd253d67a0e6d42d7d5a12071bebebda5",         # 0.1.0 to 0.2.1
     "7a833e454571add7d6b5ce2cd9dbcb08ec851027d4d4ea2a7914262ba0f7843d",         # 0.3.0, 0.4.0
     "2a623a5ace7225757cc20bff69b147d53e29be62dd67af2d5ea5ea65d8e1a45f",         # main before 0.5.0
-    "60e7d9d3e35d9e54be7b27fd5df869f7c44868c09ce73c56395135130f7a2138",
+    "9a07d6110a3af057eb18af05da81cdcf0c74d088160151307c61e304ee8f403d",         # the same, from #86 on
+    "55e0405317f2d20627696219414601a6079954b825e8dbf90f7e79adacf977dd",
 )
 
 
