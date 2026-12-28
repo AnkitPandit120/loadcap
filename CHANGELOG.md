@@ -59,6 +59,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The agent hook now looks through `cross-env` (also with `npx` and in `package.json` scripts), `caffeinate`, `env` options such as `-u` and `-i`, and `nice -10`. Thanks to @Alexander683 (#99).
 - The agent hook leaves `nx run-many -t serve` alone, and package scripts that also start a server, such as `next build && next start`. They kept their place in the queue for as long as the server ran. The build in such a script isn't queued either. The same goes for a watcher (`--watch`), and for a server in a script that it calls or in its `pre` or `post` script.
 - The agent hook no longer queues one end of a pipeline when the other end is already behind `loadcap run`, or when the pipeline goes on in the next line: the two could wait for each other. It also leaves commands with `PYTHONPATH=… NAME+=…` in front alone.
+- One Codex permission rule with a variable in it, such as `pattern = ["git", BRANCH]`, no longer keeps the agent hook from queueing every command.
 - A plain `loadcap run` command is paused at once before the machine sleeps. Before, it ran on, and closing the lid of a Mac had to wait up to 20 seconds for it.
 - `loadcap doctor` and `loadcap init` recognize the plugin when it comes from another marketplace than loadcap's own. They used to offer a second hook.
 - The package now contains the license of React, which the dashboard uses.

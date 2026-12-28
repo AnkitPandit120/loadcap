@@ -534,7 +534,10 @@ def heavy(argv, cwd, depth=0):
 
 # ---------------------------------------------------------------------------- the user's own permission rules
 def _same_prefix(rule, words):
+    """rule: words, lists of words, or None for one that this hook could not read (it may be any word)."""
     for r, w in zip(rule, words):
+        if r is None:
+            continue
         if isinstance(r, str) and "*" in r:
             return True
         if w != r and not (isinstance(r, (list, tuple)) and w in r):
@@ -571,6 +574,21 @@ def _claude_rules(cwd):
                     yield (text[:-2] if text.endswith(":*") else text).split()
 
 
+def _pattern(ast, text, names):
+    """`["git", BRANCH, ["push", "pull"]]` in a Codex rule file: names has the variables that the file sets to plain values.
+    Another one, or a sum of words, is None: any word."""
+    def value(node):
+        try:
+            v = ast.literal_eval(node)
+        except ValueError:
+            v = names.get(getattr(node, "id", ""))
+        return v if isinstance(v, (str, list, tuple)) else None
+    try:
+        return [value(e) for e in ast.parse(text, mode="eval").body.elts]
+    except SyntaxError:
+        return [None]                       # (could be a rule for any command)
+
+
 def _codex_rules(cwd):
     import ast
     import glob
@@ -579,8 +597,15 @@ def _codex_rules(cwd):
         for path in glob.glob(os.path.join(glob.escape(d), "rules", "*.rules")):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
+            names = {}
+            for m in re.finditer(r"^([A-Za-z_]\w*)\s*=\s*(\"[^\"\n]*\"|'[^'\n]*'|\[[^\[\]]*\])", text, re.M):
+                try:
+                    v = ast.literal_eval(m.group(2))
+                    names[m.group(1)] = v if names.get(m.group(1), v) == v else None
+                except (ValueError, SyntaxError):
+                    names[m.group(1)] = None
             for m in re.finditer(r"pattern\s*=\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])", text):
-                yield ast.literal_eval(m.group(1))
+                yield _pattern(ast, m.group(1), names)
 
 
 RULES = {"codex": _codex_rules, "claude": _claude_rules}       # (gemini.py adds its own)

@@ -505,3 +505,21 @@ def test_what_stays_queued_next_to_pipelines_and_long_running_scripts(env):
     for name in ("bundle", "t", "again"):
         assert wrapped("npm run " + name, env) == "<npm run {0}>npm run {0}".format(name)
     assert wrapped("npm run serve2 && cargo build", env) == "npm run serve2 && <cargo build>cargo build"
+
+
+def test_codex_rules_with_variables(env, home):
+    """One rule that the hook couldn't read used to stop it for every command, without a message."""
+    rules = home / ".codex" / "rules" / "default.rules"
+    rules.parent.mkdir(parents=True, exist_ok=True)
+
+    def queued(text):
+        rules.write_text(text)
+        return [c for c in ("cargo build", "ffmpeg -i a b", "make -j8 test") if hook.rewrite(c, str(env), "codex")]
+    everything = queued("")
+    assert len(everything) == 3
+    assert queued('prefix_rule(pattern=["git", BRANCH], decision="allow")') == everything
+    assert queued('prefix_rule(pattern=["cargo", SUB], decision="allow")') == everything[1:]
+    assert queued('SUB = "test"\nprefix_rule(pattern=["cargo", SUB], decision="allow")') == everything
+    assert queued('SUBS = ["test", "build"]\nprefix_rule(pattern=["cargo", SUBS], decision="forbidden")') == everything[1:]
+    assert queued('for t in ["x"]:\n    prefix_rule(pattern=[t, "build"], decision="forbidden")') == everything[1:]      # (any program)
+    assert queued('prefix_rule(pattern=[TOOL], decision="forbidden")') == []
