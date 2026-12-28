@@ -201,7 +201,9 @@ def show():
     try:
         doc, age = _load()
     except Unavailable as e:
-        print("loadcap: no status from the coordinator in this agent's sandbox: %s\n%s" % (e, service.SANDBOX_DOC), file=sys.stderr)
+        # (never like an empty queue: someone would start the same build again)
+        print("loadcap: queue status unavailable in this agent's sandbox: %s\nThis does not mean that the queue is empty.\n%s"
+              % (e, service.SANDBOX_DOC), file=sys.stderr)
         return 1
     print("Short view from inside this agent's sandbox, written %s ago (`loadcap status` in a terminal shows more)"
           % run_wait.ago(age))

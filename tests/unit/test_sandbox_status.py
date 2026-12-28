@@ -219,6 +219,7 @@ def test_a_failure_does_not_reach_the_queue(server, monkeypatch):
 def refused(words):
     rc, out, err = status()
     assert rc == 1 and out == "" and words in err and "Traceback" not in err, err
+    assert "queue status unavailable" in err and "does not mean that the queue is empty" in err      # (#61: or it is built twice)
 
 
 def test_without_a_coordinator_nothing_old_is_shown(core, server):
