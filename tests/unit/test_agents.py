@@ -305,7 +305,7 @@ def test_a_linked_skill_or_rule_is_neither_written_nor_removed(home, capsys):
     (home / ".claude" / "skills").mkdir(parents=True)
     (home / ".claude" / "skills" / "loadcap").symlink_to(old, target_is_directory=True)
     agents.install(["claude"])
-    assert "skills/loadcap is a link to %s" % os.path.realpath(str(old)) in capsys.readouterr().out
+    assert "%s is a link to %s" % (os.path.join("skills", "loadcap"), os.path.realpath(str(old))) in capsys.readouterr().out
     agents.uninstall(["claude"])
     assert (old / "SKILL.md").read_text(encoding="utf-8") == text.replace(":7777", ":7001")
     rule = home / agents.CURSOR_RULE
