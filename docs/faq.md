@@ -169,6 +169,25 @@ jobs save first, about 20 s are allowed) and resumes them on wake. Jobs you paus
 Linux gives them less time: logind lets the machine sleep after 5 s. If your jobs need longer to save, set
 `InhibitDelayMaxSec=25` under `[Login]` in `/etc/systemd/logind.conf.d/loadcap.conf` and restart the machine.
 
+### How do I see the dashboard of a computer I reach by SSH?
+
+Forward the port, with the same number on both sides:
+
+```sh
+ssh -N -L 7777:127.0.0.1:7777 you@server
+```
+
+Then open `http://127.0.0.1:7777` in the browser on your own computer. The first number is the port on
+your computer, the second the one on the server. They must be the same: loadcap only accepts requests
+whose `Host` is `127.0.0.1:7777`, so `ssh -N -L 8080:127.0.0.1:7777 you@server` shows only
+"forbidden: the coordinator only accepts local requests".
+
+If 7777 is already in use on your computer, give the loadcap on the server
+[another port](configuration.md#another-port) and forward that one.
+
+The command opens the port on your own computer only, not on the network. Do not add `-g` or forward
+to `0.0.0.0`: loadcap has no password.
+
 ### Is the API safe to expose on my network?
 
 No, and it does not try to be: it has no authentication and binds `127.0.0.1` only. It refuses requests
