@@ -37,7 +37,7 @@ def test_healthy_is_false_when_nothing_listens(monkeypatch):
     assert service.healthy(timeout=0.2) is False
 
 
-def test_start_and_stop_a_detached_coordinator(tmp_path, monkeypatch):
+def test_start_and_stop_a_detached_coordinator(tmp_path, monkeypatch, capsys):
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
@@ -47,7 +47,10 @@ def test_start_and_stop_a_detached_coordinator(tmp_path, monkeypatch):
     monkeypatch.setenv("LOADCAP_NO_SLEEPWATCH", "1")
     monkeypatch.delenv("LOADCAP_URL", raising=False)
     try:
-        assert service.start(quiet=True, wait=20) is True
+        assert service.start(wait=20) is True
+        said = capsys.readouterr().out
+        assert said.startswith("loadcap coordinator started: http://127.0.0.1:%d\n" % port)
+        assert all(w in said for w in ("dashboard", "loadcap doctor", "loadcap shutdown"))
         assert service.healthy()
         pid = int((tmp_path / "run" / "coordinator.pid").read_text())
         assert service.is_our_coordinator(pid)

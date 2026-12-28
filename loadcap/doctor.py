@@ -100,8 +100,9 @@ def check_coordinator():
         return TODO, name, "nothing answers at LOADCAP_URL=%s" % url
     elif not _port_busy(service.port()):
         never = not os.path.exists(os.environ.get("LOADCAP_DB") or os.path.join(service.home(), "state.db"))
-        return TODO, name, "loadcap is not %s" % ("set up yet: loadcap init" if never else "running: loadcap start")
-    return TODO, name, "what answers at %s does not look like loadcap. If it is another program, stop it, or set LOADCAP_PORT to another port" % url
+        return TODO, name, "loadcap is not running: loadcap start%s" % (
+            " (to have it start at every login: loadcap init)" if never else "")
+    return TODO, name, "what answers at %s does not look like loadcap. If it is another program, stop it, or move loadcap: `loadcap start` shows how" % url
 
 
 def check_service():

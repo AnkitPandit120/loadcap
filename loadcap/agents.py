@@ -262,6 +262,9 @@ def install(names, say=print, skill=True, cursor_dir=None):
             _backup(path, say)
             _write(path, text)
     say("Agents read these files when a session starts: open a new session.")
+    undo = ["--" + n for n in names if n != "gemini" or not os.path.isdir(extension_dir())] + (["--cursor " + ('"%s"' if " " in cursor_dir else "%s") % cursor_dir] if cursor_dir else [])
+    if undo:
+        say("To undo it: loadcap agents uninstall %s" % " ".join(undo))
     if not service.is_default():
         say("The rules name %s, from LOADCAP_* variables in this shell. Your agents need the same variables: "
             "export them in your shell profile." % service.url())

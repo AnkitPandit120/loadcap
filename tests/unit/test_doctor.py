@@ -43,13 +43,13 @@ def silent(home, monkeypatch):
 
 
 def test_a_down_coordinator_is_a_problem(silent, monkeypatch):
-    assert doctor.check_coordinator() == (TODO, "coordinator", "loadcap is not set up yet: loadcap init")
+    assert doctor.check_coordinator() == (TODO, "coordinator", "loadcap is not running: loadcap start (to have it start at every login: loadcap init)")
     silent.mkdir()
     (silent / "state.db").write_text("")
     assert doctor.check_coordinator()[2] == "loadcap is not running: loadcap start"
     monkeypatch.setattr(doctor, "_port_busy", lambda port: True)
     state, _, words = doctor.check_coordinator()
-    assert state == TODO and "does not look like loadcap" in words and "LOADCAP_PORT" in words
+    assert state == TODO and "does not look like loadcap" in words and "`loadcap start` shows how" in words
     monkeypatch.setenv("LOADCAP_URL", "http://127.0.0.1:9")
     assert doctor.check_coordinator()[2] == "nothing answers at LOADCAP_URL=http://127.0.0.1:9"
     monkeypatch.setattr(service, "sandboxed", lambda: True)

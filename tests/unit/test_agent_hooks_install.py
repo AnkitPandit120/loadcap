@@ -184,3 +184,11 @@ def test_directory_plugin_holds_only_what_claudes_directory_takes():
     for name in texts:
         with open(os.path.join(top, name), encoding="utf-8") as f:
             assert not re.search(r"(?m)!`|^#!", f.read()), name         # a shell line that Claude Code would run by itself
+
+
+def test_codex_users_are_told_that_the_coordinator_has_to_run(home, capsys):
+    from loadcap import cli
+    with pytest.raises(SystemExit) as e:
+        cli.main(["agents", "install", "--codex", "--hooks"])
+    out = capsys.readouterr().out
+    assert e.value.code == 0 and "trust it" in out and "only while the coordinator runs: loadcap start" in out

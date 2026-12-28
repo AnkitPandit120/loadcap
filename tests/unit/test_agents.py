@@ -217,3 +217,29 @@ def test_the_plugins_setup_skill_is_started_by_the_person_only():
     assert not re.search(r"(brew|pipx|uv tool|pip) install", text)
     with open(os.path.join(folder, "..", "..", "README.md"), encoding="utf-8") as f:
         assert re.search(r"## Install\n[\s\S]*brew install [\s\S]*pipx install [\s\S]*uv tool install [\s\S]*loadcap init", f.read())
+
+
+def test_install_says_how_to_undo_it(home, tmp_path):
+    out = []
+    agents.install(["codex", "claude"], say=out.append, cursor_dir=str(tmp_path))
+    assert "To undo it: loadcap agents uninstall --codex --claude --cursor %s" % tmp_path in out
+    (tmp_path / "my app").mkdir()
+    agents.install([], say=out.append, cursor_dir=str(tmp_path / "my app"))
+    assert 'To undo it: loadcap agents uninstall --cursor "%s"' % (tmp_path / "my app") in out
+    (home / ".gemini" / "extensions" / "loadcap").mkdir(parents=True)
+    out.clear()
+    agents.install(["gemini"], say=out.append)          # (nothing was added)
+    assert not any("To undo it" in line for line in out)
+
+
+@pytest.mark.parametrize("action", ["install", "uninstall"])
+def test_without_a_name_the_line_for_the_agents_here_is_shown(home, capsys, action):
+    from loadcap import cli
+    with pytest.raises(SystemExit) as e:
+        cli.main(["agents", action])
+    assert e.value.code == 2 and "machine: none\n" in capsys.readouterr().err
+    (home / ".codex").mkdir()
+    (home / ".claude").mkdir()
+    with pytest.raises(SystemExit):
+        cli.main(["agents", action])
+    assert "for those: loadcap agents %s --codex --claude\n" % action in capsys.readouterr().err

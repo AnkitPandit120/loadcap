@@ -253,6 +253,7 @@ def start(quiet=False, wait=20.0):
         problem = home_unusable(e)
     if not problem:
         say("loadcap coordinator started: %s" % url())
+        say("  Open that address for the dashboard. See a job wait: loadcap doctor. Stop loadcap: loadcap shutdown")
         return True
     if not quiet:
         print("loadcap: the coordinator is not running: %s" % problem, file=sys.stderr)

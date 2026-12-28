@@ -764,7 +764,11 @@ def cmd_agents(args):
     names = _agent_names(args)
     if not names and not args.cursor:
         print("pick at least one: --codex --claude --gemini --cursor DIR, or --all", file=sys.stderr)
-        print("detected on this machine: %s" % (", ".join(agents.detected()) or "none"), file=sys.stderr)
+        found = agents.detected()
+        print("detected on this machine: %s" % (", ".join(found) or "none"), file=sys.stderr)
+        if found:
+            print("for %s: loadcap agents %s %s" % ("that one" if len(found) == 1 else "those", args.action,
+                                                    " ".join("--" + n for n in found)), file=sys.stderr)
         return 2
     if args.action == "install":
         if _impossible(names, args.hooks):
@@ -800,8 +804,8 @@ def _agent_hooks(names, action, quiet=False):
             rc = 1
     if "codex" in done:
         print("codex: the next time you start Codex it asks to review the hook: trust it (also under /hooks). Until then Codex skips it.\n"
-              "  Commands in Codex's default sandbox queue like any other; restart the coordinator after an upgrade:\n"
-              "  loadcap shutdown; loadcap start")
+              "  In Codex's default sandbox, commands queue only while the coordinator runs: loadcap start (after an upgrade, first\n"
+              "  loadcap shutdown)")
     if "claude" in done:
         print("claude: the hook works in new sessions; /hooks lists it")
     return rc
@@ -861,7 +865,8 @@ def cmd_init(args):
             print("Or all in one step: loadcap init --agents %s --hooks" % (",".join(found) or "codex"))
         print("Cursor (per project): loadcap agents install --cursor .")
     if args.no_load:
-        print("\nNot started (--no-load). Start it with: loadcap start")
+        print("\nNot restarted (--no-load): it is running already." if service.healthy() else
+              "\nNot started (--no-load). Start it with: loadcap start")
         return 0 if ok else 1
     if not ok:
         sys.stdout.flush()          # (so that "above" is above when both go to one pipe)

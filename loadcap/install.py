@@ -233,6 +233,7 @@ def install(say=print, load=True, helpers=True):
 
 
 def uninstall(say=print, purge=False):
+    up = service.healthy()
     if not service.is_default():
         pass                                # the service belongs to the default instance: leave it alone
     elif system.login_start is not None:
@@ -254,6 +255,8 @@ def uninstall(say=print, purge=False):
             subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, timeout=20)
         say("removed %s" % service.unit_path())
     service.stop(quiet=True)
+    if up and not service.healthy():
+        say("stopped the coordinator")
     ok = True
     if purge:
         path = service.home()
@@ -270,6 +273,8 @@ def uninstall(say=print, purge=False):
             ok = False
     else:
         say("kept %s (job history and settings); `loadcap uninstall --purge` removes it" % service.home())
-    say("Before removing the package, undo any agent setup with `loadcap agents uninstall --all` "
-        "and, for each Cursor project, `loadcap agents uninstall --cursor DIR`.")
+    say("If you set up agents, undo that before you remove the package: `loadcap agents uninstall --all` "
+        "and, for each Cursor project, `loadcap agents uninstall --cursor DIR`.\n"
+        "Then remove it the way you installed it: `brew uninstall loadcap`, `pipx uninstall loadcap` or "
+        "`uv tool uninstall loadcap`.")
     return ok
