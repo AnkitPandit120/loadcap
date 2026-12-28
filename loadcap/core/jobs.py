@@ -453,9 +453,10 @@ class JobsMixin(object):
             return self.control(j)
         # Coordinator-owned non-client.py process groups (e.g. a shell script or a `loadcap run` command): freeze in place
         # with SIGSTOP on Pause so CPU drops to 0 immediately with 0 work lost (RAM stays held; Resume
-        # continues instantly with SIGCONT; Stop or memory guard escalates to SIGTERM + SIGCONT).
+        # continues instantly with SIGCONT; Stop or memory guard escalates to SIGTERM + SIGCONT). Before sleep too: such a
+        # command never confirms a pause, and would run on while the machine waits for it.
         kind, pid, started = self._authority(j)
-        if not exit_after_save and reason in ("user", "heat") and kind == "group" and not j.get("pid_self"):
+        if not exit_after_save and reason in ("user", "heat", "sleep") and kind == "group" and not j.get("pid_self"):
             # (one that somebody else has stopped is left to them; once they continue it, _refreeze holds it)
             if self._freeze_job(j, kind, pid, started) or self._stopped_by_other(kind, pid):
                 j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": reason,

@@ -658,7 +658,8 @@ from `system.py`; on Windows these have the missing names added.
 
 The sleep watcher calls `POST /system/sleep` before sleep. The coordinator releases all throttling,
 asks running Mac jobs to pause with reason `sleep` (and cloud jobs too if `pause_cloud_on_sleep` is set),
-and waits up to about 20 s for jobs with a process to confirm. On wake (`POST /system/wake`, or a gap of
+and waits up to about 20 s for jobs with a process to confirm. A plain `loadcap run` command has nothing to save: it is stopped
+in place (SIGSTOP) at once. On wake (`POST /system/wake`, or a gap of
 more than 20 s between the wall clock and the monotonic clock seen by the fast loop, or 60 s after a
 missed wake notification) it resumes what sleep paused. Jobs you paused stay paused. The fan limit's
 timers and the guard's deadlines start again after a wake.
