@@ -132,6 +132,8 @@ Run `loadcap init` again if you installed the service. Otherwise restart with `l
 
 ## How agents use it
 
+[Using loadcap with Codex CLI](docs/codex.md) covers setup, the default sandbox and how to tell whether a build queued.
+
 On macOS and Linux, `loadcap init` can offer to [set up your agents](docs/agent-integration.md#what-loadcap-agents-changes).
 It names the files first. Enter declines. To choose an agent yourself, run its line below, then open a new session.
 

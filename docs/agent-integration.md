@@ -10,7 +10,7 @@ the hook. Use `loadcap init` if you want it to start at login. The hook does not
 
 | Agent | Rules block | Hook that wraps commands | Plugin |
 |---|---|---|---|
-| Codex CLI | yes | yes, after you trust it once; works in its default sandbox ([details](#codex-and-its-sandbox)) | yes |
+| [Codex CLI](codex.md) | yes | yes, after you trust it once; works in its default sandbox ([details](#codex-and-its-sandbox)) | yes |
 | Claude Code | yes, and a skill | yes | yes |
 | Gemini CLI | yes | yes, in the extension ([details](#gemini-clis-extension)) | yes, called an extension |
 | Cursor | yes, per project | no | no |
@@ -345,14 +345,7 @@ not been tested on Linux or in a Claude Code session.
 
 ## Codex CLI
 
-Codex CLI reads global instructions from `~/.codex/AGENTS.md` and project instructions from an
-`AGENTS.md` in the repository.
-
-Global, for every project on this machine:
-
-```bash
-loadcap agents install --codex
-```
+For global instructions, the hook or the plugin, see [Using loadcap with Codex CLI](codex.md).
 
 For one repository only (for example a shared repository where every contributor runs loadcap), append
 the block to the repository's `AGENTS.md`. `loadcap agents` does not edit repository files itself;
