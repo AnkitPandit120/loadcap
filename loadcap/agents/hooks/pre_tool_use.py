@@ -232,6 +232,8 @@ def _webpack(prog, args):
 
 
 def _monorepo(prog, args):
+    if prog == "nx" and re.search(r"\s(-t|--targets?)[ =](\S+,)?(%s)[, ]" % "|".join(SERVES), " %s " % " ".join(args)):
+        return None                         # `nx run-many -t serve`
     names = ("build", "test", "run-many", "affected")
     name = _sub(args, *names) or (_sub(args, "run") and _sub(_after(args, "run"), "build", "test"))
     return name and (prog + " " + name,) + usual(prog + " " + name)
@@ -362,6 +364,10 @@ RUNNERS = {
 RUNNERS["gtimeout"] = RUNNERS["timeout"]
 UV_RUN = (("--frozen", "--locked", "--no-sync", "--isolated", "--all-extras", "--all-groups", "--dev", "--no-dev", "--"),
           ("--with", "--extra", "--group", "-p", "--python", "--package"))
+# In a package script: `next build && next start` would keep its lease for as long as the server runs
+SERVES = ("start", "dev", "develop", "serve", "preview")
+SERVE_TOOLS = {"next", "vite", "nuxt", "nuxi", "astro", "gatsby", "ng", "webpack", "turbo", "nx"}
+SERVERS = {"nodemon", "serve", "http-server", "webpack-dev-server"}
 PM_EXEC = {"npm": ("exec", "x"), "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "bun": ("x",)}
 
 
@@ -424,6 +430,19 @@ def unwrap(argv):
     return argv
 
 
+def _serves(words):
+    """Does this command of a package script start a server, which runs until somebody ends it?"""
+    argv = unwrap(words)
+    if not argv:
+        return False
+    prog, args = re.sub(r"(?<=.)@.*$", "", os.path.basename(argv[0])), argv[1:]
+    if prog in SERVERS or (prog == "vite" and not _sub(args, "build", "optimize")):
+        return True
+    if prog in PM_EXEC or prog in ("turbo", "nx"):
+        args = args[1:] if args[:1] in (["run"], ["run-script"]) else args
+    return (prog in PM_EXEC or prog in SERVE_TOOLS) and bool(_sub(args, *SERVES))
+
+
 def _package_script(argv, cwd, depth):
     """`npm run build`, `yarn build`, `npm test`: is the package.json script behind it heavy?"""
     prog, args = os.path.basename(argv[0]), argv[1:]
@@ -458,6 +477,8 @@ def _package_script(argv, cwd, depth):
         words = [w.text for w in c.words]
         while words and ASSIGN.match(words[0]):
             words = words[1:]
+        if _serves(words):
+            return None
         hit = heavy(words, d, depth + 1)
         if hit:
             hits.append(hit)

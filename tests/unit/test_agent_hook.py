@@ -126,6 +126,29 @@ def test_package_scripts_are_looked_up(env):
         assert wrapped(c, web) is None, c
 
 
+def test_a_package_script_that_starts_a_server_keeps_no_place(env):
+    """Its lease would end only with the server, and every other command would wait for that."""
+    web = env / "web"
+    web.mkdir()
+    servers = {"start": "next build && next start", "preview": "vite build && vite preview --port 3000", "vite": "vite build && vite",
+               "all": "turbo run build && turbo run dev", "nested": "next build && npm run start", "npm": "npm run build && npm start",
+               "nodemon": "next build && npx nodemon dist/server.js"}
+    builds = {"build": "next build", "post": "next build && node scripts/start.js", "types": "npm run dev:types && next build",
+              "e2e": "next build && playwright test"}
+    (web / "package.json").write_text(json.dumps({"scripts": dict(servers, **builds)}))
+    for name in servers:
+        assert wrapped("npm run " + name, web) is None, name
+    for name in builds:
+        assert wrapped("npm run " + name, web) == "<npm run {0}>npm run {0}".format(name)
+
+
+def test_nx_targets_that_are_servers_are_left_alone():
+    for c in ("nx run-many -t serve", "nx run-many --target=serve --all", "nx affected --targets=build,serve"):
+        assert hook.heavy(c.split(), None) is None, c
+    for c in ("nx run-many -t build", "nx affected --target=build --base=dev", "nx run-many -t build --projects=serve,dev"):
+        assert hook.heavy(c.split(), None), c
+
+
 def test_the_shell_runs_the_same_command_after_the_rewrite(env, tmp_path):
     """Run original and rewritten text in a real shell, with a loadcap that only runs what follows `--`."""
     real = tmp_path / "bin"
