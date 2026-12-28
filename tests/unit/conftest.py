@@ -31,6 +31,8 @@ WINDOWS_SKIPS = {
     "test_cli.py::test_a_signal_that_arrives_while_the_command_is_started_ends_the_command": _SIGNALS,
     "test_cli.py::test_awake_rejects_a_missing_command_after_separator": _REFUSED,
     "test_cli.py::test_awake_without_a_command_keeps_the_requested_hold": _REFUSED,
+    "test_cli.py::test_awake_rejects_minutes_that_are_not_a_positive_number": _REFUSED,
+    "test_cli.py::test_awake_holds_for_at_least_one_second": _REFUSED,
     "test_install.py::test_service_file_survives_a_homebrew_upgrade": _SERVICE,
     "test_install.py::test_install_without_loading_writes_the_service_file": _SERVICE,
     "test_install.py::test_init_after_an_upgrade_restarts_the_running_agent": _SERVICE,
