@@ -186,6 +186,14 @@ Those set how the kernel schedules processes you point them at. loadcap works on
 loadcap uses `taskpolicy` itself on macOS for background priority. cgroups v2 would be a better backend
 on Linux than signal slicing and is on the roadmap.
 
+### `loadcap: command not found`
+
+- **Installed with pipx or uv**: run `pipx ensurepath` or `uv tool update-shell`, then open a new terminal.
+- **Installed from a clone**: run `source .venv/bin/activate` in its folder first, in every new terminal.
+- **pipx says "requires a different Python"**: loadcap needs 3.9 or newer. Name one with `pipx install --python python3.12 ...`,
+  or use `uv tool install --python 3.12 git+https://github.com/Ibrahem-al/loadcap`, which fetches Python if it is missing.
+- **Only the agent can't find it**: start the agent from a terminal where `loadcap --version` works.
+
 ### It does not start, or `loadcap run` says "coordinator unavailable"
 
 `loadcap run` runs the command anyway, without a lease. `loadcap start` says what is wrong:
