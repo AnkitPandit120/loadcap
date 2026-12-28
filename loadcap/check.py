@@ -224,17 +224,20 @@ def plugin(name, config):
     """The loadcap plugin in an agent's settings: None (not there), "on", or what switches it off."""
     if name == "codex":
         tables = toml_tables(config)
-        t = tables.get('plugins."loadcap@loadcap"')
-        if t is None:
+        mine = [t for k, t in tables.items() if k.startswith('plugins."loadcap@')]      # (@ the marketplace it came from)
+        if not mine:
             return None
+        t = next((t for t in mine if not t.get("enabled", "").startswith("false")), mine[0])
         return "it is switched off in Codex" if t.get("enabled", "").startswith("false") else \
             "hooks are switched off in Codex" if _codex_hooks_off(tables) else "on"
     try:
         doc = json.loads(config)
-        there = doc["enabledPlugins"]["loadcap@loadcap"]
-    except (ValueError, KeyError, TypeError):
+        mine = [v for k, v in doc["enabledPlugins"].items() if k.startswith("loadcap@")]
+    except (ValueError, KeyError, TypeError, AttributeError):
         return None
-    return "it is switched off (/plugin in Claude Code)" if there is False else \
+    if not mine:
+        return None
+    return "it is switched off (/plugin in Claude Code)" if all(v is False for v in mine) else \
         '"disableAllHooks" in the settings turns its hook off' if doc.get("disableAllHooks") is True else "on"
 
 

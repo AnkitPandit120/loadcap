@@ -149,11 +149,12 @@ def test_a_file_that_is_not_utf_8_is_still_read(home):
     assert check.agent("gemini")[0] == check.OK
 
 
-def test_the_plugin_is_not_called_missing(home):
+@pytest.mark.parametrize("market", ["loadcap", "another-marketplace"])
+def test_the_plugin_is_not_called_missing(home, market):
     for d in (".claude", ".codex"):
         (home / d).mkdir()
-    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"loadcap@loadcap": true}}')
-    trust(home, '[plugins."loadcap@loadcap"]\nenabled = true\n')
+    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"x@loadcap": false, "loadcap@%s": true}}' % market)
+    trust(home, '[plugins."loadcap@%s"]\nenabled = true\n' % market)
     assert all(check.agent(n)[0] == check.NOTE and "has the loadcap plugin" in check.agent(n)[1] for n in ("claude", "codex"))
 
 
@@ -174,6 +175,14 @@ def test_a_plugin_that_is_switched_off_is_not_called_ready(home):
     (home / ".codex").mkdir()
     trust(home, '[plugins."loadcap@loadcap"]\nenabled = false\n')
     assert "but it is switched off" in check.agent("codex")[1]
+
+
+def test_of_two_copies_of_the_plugin_one_that_is_on_counts(home):
+    (home / ".claude").mkdir()
+    (home / ".codex").mkdir()
+    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"loadcap@loadcap": false, "loadcap@other": true}}')
+    trust(home, '[plugins."loadcap@loadcap"]\nenabled = false\n[plugins."loadcap@other"]\nenabled = true\n')
+    assert all("its hook is not tried here" in check.agent(n)[1] for n in ("claude", "codex"))
 
 
 @pytest.mark.parametrize("matcher, covers", [

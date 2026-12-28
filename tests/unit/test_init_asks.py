@@ -114,7 +114,7 @@ def test_only_new_agents_are_asked_about(home):
     assert init_asks.new_agents() == ["codex", "claude", "gemini"]
     assert [w for _, w in init_asks.files("gemini")] == ["rules"]
     (home / ".codex" / "config.toml").write_text('[plugins."loadcap@loadcap"]\nenabled = true\n')
-    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"loadcap@loadcap": true}}')
+    (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"loadcap@another-marketplace": true}}')
     assert init_asks.new_agents() == ["gemini"]
     (home / ".claude" / "settings.json").unlink()
     agent_hooks.install("claude", say=lambda *_: None)

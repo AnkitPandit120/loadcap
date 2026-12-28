@@ -30,8 +30,8 @@ def new_agents():
             continue
         folder = agents.config_dir(n)
         if not _has(agents.target_path(n), agents.BEGIN) and not (n in agent_hooks.AGENTS and (
-                _has(agent_hooks.hook_path(n), agent_hooks.MARKER, "loadcap@loadcap") or
-                _has(os.path.join(folder, "config.toml"), "loadcap@loadcap"))):
+                _has(agent_hooks.hook_path(n), agent_hooks.MARKER, '"loadcap@') or
+                _has(os.path.join(folder, "config.toml"), '"loadcap@'))):
             out.append(n)
     return out
 
