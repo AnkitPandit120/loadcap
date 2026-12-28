@@ -343,10 +343,13 @@ editor status-bar integrations, the rest of Windows. The list, with the issues t
 
 ## Contributing
 
-Issues and pull requests are welcome. `make test` runs the unit tests and every regression suite against
-isolated instances (never your running coordinator); `make lint` runs ruff. See
-[CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and, for vulnerabilities,
-[SECURITY.md](SECURITY.md).
+Do you use loadcap? [Tell us what you run through it](https://github.com/Ibrahem-al/loadcap/discussions/103), and
+[open an issue](https://github.com/Ibrahem-al/loadcap/issues/new/choose) when something gets in your way.
+
+To change something yourself, start with [your first pull request](CONTRIBUTING.md#your-first-pull-request) and a
+[good first issue](https://github.com/Ibrahem-al/loadcap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+Thanks to [everyone who has](https://github.com/Ibrahem-al/loadcap/graphs/contributors).
+There is a [Code of Conduct](CODE_OF_CONDUCT.md), and vulnerabilities go through [SECURITY.md](SECURITY.md).
 
 ## License
 
