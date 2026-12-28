@@ -1,8 +1,7 @@
 # Configuration
 
-loadcap has two kinds of configuration: **environment variables**, read when a process starts, and
-**settings**, stored in the database and changed at runtime through `PUT /settings`, the CLI or the
-dashboard. Nothing needs to be configured for normal use.
+Most users can keep the defaults. Environment variables and `config.json` control how loadcap starts
+and runs commands. [Settings](#settings) live in the database and can change while it runs.
 
 ## Environment variables
 
@@ -13,7 +12,9 @@ dashboard. Nothing needs to be configured for normal use.
 | `LOADCAP_HOME` | `~/.loadcap` | `core/config.py`, `service.py`, `external_cap.py` | The folder this instance writes to: `state.db`, `logs/`, `run/`, `bin/`, `relay.token`. |
 | `LOADCAP_PORT` | `7777` | `core/config.py`, `service.py` | Port the coordinator listens on (always on `127.0.0.1`), and the port the CLI talks to. Another port needs another `LOADCAP_HOME` too: see [Another port](#another-port). |
 | `LOADCAP_DB` | `$LOADCAP_HOME/state.db` | `core/config.py` | Path of the SQLite database. |
-| `LOADCAP_URL` | `http://127.0.0.1:$LOADCAP_PORT` | `service.py`, `cli.py`, `client.py` | Coordinator URL for the CLI and the training client. If it points somewhere other than `http://127.0.0.1:<LOADCAP_PORT>`, `loadcap run` never starts a coordinator for it. `loadcap run` sets it for the command it runs. |
+| `LOADCAP_URL` | `http://127.0.0.1:$LOADCAP_PORT` | `service.py`, `cli.py` | CLI address. `loadcap run` can start a coordinator only at the default URL or its `localhost` equivalent. It passes the URL to the command. |
+| `LOADCAP_NO_START` | unset | `cli.py` | Any non-empty value stops `loadcap run` from starting a coordinator. Use `--strict` too if the command must queue. |
+| `LOADCAP_HOOK` | unset (on) | `agents/hooks/pre_tool_use.py`, `check.py` | `off`, `0`, `no` or `false` disables automatic wrapping. |
 | `LOADCAP_WORKER_LIMITS` | unset (on) | `run_workers.py` | `0`: `loadcap run --cpu N` does not tell the command's tools how many workers to start. The same for one run: `--no-worker-limits`. |
 | `LOADCAP_MAX_WAIT` | unset (no limit) | `run_max_wait.py` | Seconds after which `loadcap run` gives up waiting for its turn (exit code 75); `0`: no limit. The same for one run: `--max-wait`. See [Giving up after a while](agent-integration.md#giving-up-after-a-while---max-wait). |
 | `LOADCAP_ISOLATED` | unset | `core/config.py` | `1` forces test-instance behaviour; `0` turns it off (a real second instance). Unset: an instance is isolated when the port is not 7777, `LOADCAP_DB` is set, or the home is not `~/.loadcap`. |
@@ -47,9 +48,13 @@ export LOADCAP_PORT=7778 LOADCAP_HOME=~/.loadcap-7778
 
 With `LOADCAP_PORT` alone nothing starts, and the message says so: `~/.loadcap` belongs to the coordinator on port 7777,
 and two coordinators must not share a database. Put the line in your shell profile (`~/.zshrc`, `~/.bashrc`), so that your
-agents and their hooks get it too, then run `loadcap agents install` again: the rules name the port. There is no background
+agents and their hooks get it too. Reinstall any rules with the same agent flags as before (for example,
+`loadcap agents install --codex`) so they name the new port. There is no background
 service for such an instance; `loadcap run` starts it when it is needed. It also counts as a test instance (see above: no
-sleep handling, no fan limit) unless you add `LOADCAP_ISOLATED=0`.
+sleep handling, no fan limit) unless you also export `LOADCAP_ISOLATED=0`.
+
+The standalone training client ignores `LOADCAP_PORT`. For the example above, set
+`export LOADCAP_URL=http://127.0.0.1:7778` in its shell. `loadcap run` sets this for its children.
 
 ### Relaunch (`allow_relaunch`)
 
@@ -92,8 +97,8 @@ echo '{"job_max_ram_gb": 8}' > ~/.loadcap/config.json    # works at once, no res
 ```
 
 `--max-ram` wins over it, and `--max-ram 0` runs without a limit. A command with an explicit `--ram` above it may use that much. `loadcap run`
-reads the file itself, so the limit also holds while the coordinator is down. A value that is not a number is an error, and the
-command is not run. (`max_ram_gb` below is something else: how much all leases together may reserve.)
+reads the file itself, so the limit also holds while the coordinator is down. Use a positive number of GB. `0`, `false` and `null` turn the limit off.
+Other values prevent the command from starting. (`max_ram_gb` below is something else: how much all leases together may reserve.)
 
 ### Set by loadcap for the commands it runs
 
@@ -136,14 +141,14 @@ detect where it runs.
 
 Stored in the `settings` table, read with `GET /settings` and changed with `PUT /settings`. A patch is
 validated as a whole and written in one transaction; an invalid value gives 400 and changes nothing.
-Unknown keys are ignored; `allow_relaunch` is refused with 403 (see below). Changes are logged as events; changes to local settings (fan limit, caps,
-Tier 3, the publish toggle) are logged in private events. Defaults are `DEFAULT_SETTINGS` in
+Unknown keys are ignored; `allow_relaunch` is refused with 403 (see [Relaunch](#relaunch-allow_relaunch)). Changes are logged as events; changes to local settings (fan limit, caps,
+Tier 3, learned sizes and the publish toggle) are logged in private events. Defaults are `DEFAULT_SETTINGS` in
 `loadcap/core/config.py`.
 
 | Setting | Default | Accepted values | Meaning |
 |---|---|---|---|
 | `backends` | `{"mac": true, "colab": true, "kaggle": true}` | object of booleans (merged) | Which backends accept leases. `mac` means local jobs, also on Linux. |
-| `ram_headroom_gb` | 15 % of the machine's RAM, at least 1.5 and at most 8 (8 GB machine: 1.5, 16 GB: 2.4, 32 GB: 4.8, 64 GB and up: 8) | number >= 0 | Free RAM to keep: a local lease is admitted only if it leaves at least this much free, and the guard trips below it. One exception: a job that fits only without it starts alone when no loadcap job is running ([how](architecture.md#a-job-that-fits-only-without-the-headroom)). What you set above the default is always kept. A value you save replaces the scaled default. |
+| `ram_headroom_gb` | 15 % of the machine's RAM, at least 1.5 and at most 8 (8 GB machine: 1.5, 16 GB: 2.4, 32 GB: 4.8, 64 GB and up: 8) | number >= 0 | Free RAM to keep: a local lease is admitted only if it leaves at least this much free, and the guard trips below it. One exception: a job may use part of it after waiting 30 seconds with no other local job running ([how](architecture.md#a-job-that-fits-only-without-the-headroom)). What you set above the default is always kept. A value you save replaces the scaled default. |
 | `guard_mode` | `"growth"` | `growth`, `strict` | `growth`: the guard trips when swap grows more than `swap_growth_mb` above its baseline. `strict`: any swap in use trips it. On Windows, `strict` is refused and swap growth is ignored: the page file is always in use, so only free RAM and memory pressure count. |
 | `swap_growth_mb` | `64` | number >= 0 | Swap growth that trips the guard in growth mode. |
 | `pause_cloud_on_sleep` | `false` | boolean | Also pause cloud jobs when the machine sleeps. |
@@ -153,13 +158,13 @@ Tier 3, the publish toggle) are logged in private events. Defaults are `DEFAULT_
 | `wake_grace_s` | `180` | number >= 0 | After a wake, how long lease reaping waits (sessions need time to send heartbeats again). |
 | `mac_gpu_slots` | `1` | whole number >= 0 | Local GPU leases at once (0 = no local GPU jobs). |
 | `fan_limit` | `"full"` | `quiet` (2000 RPM), `balanced` (3500 RPM), `full` (no limit), `custom` | Slows jobs to keep the fans under it. Needs fan readings: the `fanwatch` helper on macOS, `hwmon` on Linux. [Fan still loud or no readings?](faq.md#why-is-my-fan-still-loud-after-loadcap-fan-quiet) |
-| `fan_max_rpm` | `3000` | whole number 1500-7000 | The limit when `fan_limit` is `custom`. Refused if it is less than 300 RPM above the fans' own minimum speed (when that is known). |
+| `fan_max_rpm` | `3000` | whole number 1500-7000 | The limit when `fan_limit` is `custom`. With `custom` selected, refused if it is less than 300 RPM above the fans' own minimum speed (when that is known). |
 | `max_cpu_cores` | `0` | whole number >= 0 | Cap on the cores granted Mac leases may add up to (0 = no cap). |
 | `max_ram_gb` | `0` | number >= 0 | Cap on the RAM granted Mac leases may add up to (0 = no cap). |
 | `max_mac_jobs` | `0` | whole number >= 0 | Granted Mac leases at once (0 = no cap; 1 = one local job at a time). |
 | `cpu_cap_pct` | `0` | `0` or a whole number 10-95 | Live CPU cap in percent of the whole machine (0 = off). Same as `loadcap cap`. |
 | `throttle_agent_children` | `true` | boolean | Tier 3: while a CPU cap or the fan limit is throttling, move busy children of coding-agent CLIs to background priority (macOS `taskpolicy -b`; no effect on Linux). No signals. |
-| `throttle_agent_duty` | `false` | boolean | Tier 3, opt-in: also slice such children with SIGSTOP/SIGCONT when they use more than 200 % CPU for 30 s, never below 50 % duty. |
+| `throttle_agent_duty` | `false` | boolean | Tier 3, opt-in: also slice such children with SIGSTOP/SIGCONT when they use at least 200 % CPU for 30 s, never below 50 % duty. |
 | `learn_sizes` | `true` | boolean | Remember what each command used and size its next `loadcap run` without `--cpu`/`--ram` by it. Same as `loadcap sizes on` / `off`. |
 | `publish_pre_2026_11_30` | `false` | `true` or `false` only | Include in the public snapshot records written by older versions before the visibility boundary (they were stored without per-item privacy). Leave off unless you have reviewed them. |
 
@@ -192,6 +197,7 @@ In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
 
 | Path | What |
 |---|---|
+| `config.json` | Optional local options for relaunch, sandbox queuing and the per-command memory limit. |
 | `state.db` (with `state.db-wal`, `state.db-shm`) | SQLite database in WAL mode: sessions, jobs, leases, events, metrics, settings and the rest. |
 | `logs/coordinator.log` | Coordinator log, under the launchd agent, the systemd user unit (`StandardOutput=append:`) or when started detached by `loadcap start` / `loadcap run`. `journalctl --user -u loadcap` shows only the unit's start and stop. |
 | `logs/sleepwatch.log` | Output of the sleep watcher. |
@@ -215,7 +221,7 @@ Outside the home folder:
 
 `loadcap uninstall` removes the service and keeps the home folder; `loadcap uninstall --purge` also
 deletes the home folder. If removal is incomplete or cannot be verified, the command reports the
-folder and exits with status 1. Agent rules are removed with `loadcap agents uninstall`.
+folder and exits with status 1. To remove agent rules, see [Uninstall](../README.md#uninstall).
 
 ### `run/external_cap.json`
 

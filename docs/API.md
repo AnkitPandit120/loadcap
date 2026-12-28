@@ -5,12 +5,14 @@ Base URL: `http://127.0.0.1:7777` (the coordinator binds `127.0.0.1` only; anoth
 only local requests (see [Local-only rules](#local-only-rules)). The routes are defined in
 `loadcap/app.py`; the behaviour behind them is in `loadcap/core/`.
 
-Common record fields: every stored record has `source` (`agent` | `research` | `user`; anything else is
+Many records include `source` (`agent` | `research` | `user`; anything else is
 stored as `agent`, and baselines default to `research`), optional `private` (bool, default false; private
-records never leave the machine) and `created_at` (unix seconds, float). Ids are a prefix plus 12 hex
-characters, for example `s_0123456789ab` (session), `t_` (tab), `j_` (job), `l_` (lease).
+records are excluded from public snapshots) and `created_at` (Unix seconds, float). Sessions, tabs,
+jobs and leases have IDs with a prefix and 12 hex characters, for example `s_0123456789ab` (session), `t_` (tab), `j_` (job), `l_` (lease).
 
-Errors are JSON: `{"error": "..."}` with a 4xx or 5xx status.
+Most errors return `{"error": "..."}` with a 4xx or 5xx status. An invalid query parameter type
+can return 422 with a `detail` array. Requests blocked by the [local-only rules](#local-only-rules)
+return 403 in plain text.
 
 ## Health and state
 
@@ -53,16 +55,16 @@ Errors are JSON: `{"error": "..."}` with a 4xx or 5xx status.
 
 - `POST /sessions {name, task, priority: 1|2|3, cwd, source?, private?}` -> `{session_id}`.
   Priority 1 = someone is waiting, 2 = normal (default), 3 = background. `cwd` is local only.
-- `GET /sessions` -> list.
+- `GET /sessions` -> active and stale sessions, plus sessions ended in the last 24 hours.
 - `POST /sessions/{id}/heartbeat {holding?: str, capacity?: Capacity | [Capacity], keepalive?: bool}` ->
   `{ok, server_time, commands: [Command], notes: [Note], job_changes: [JobChange], flags: [Flag],
   lease_changes: [LeaseChange], settings, guard: {status, reason}, heat: {status, level},
   cpu_cap: {limit_pct, active, duty}}`.
   Send one at least every 30 s; after 120 s without one the session is `stale` and its leases are
-  released unless their jobs are still alive. Each outbox item is delivered once. With
-  `"keepalive": true` (background loops: the training client, `loadcap run`), notes and commands are
-  not consumed; the reply carries `unread_notes` and `unread_commands` counts instead, and still
-  delivers job and lease changes.
+  released unless their jobs are still alive. A normal heartbeat consumes the outbox.
+  With `"keepalive": true` (the training client and `loadcap run`), nothing is consumed. The reply
+  includes `unread_notes` and `unread_commands` counts and repeats pending job and lease changes.
+  Notes, commands and flags wait for a normal heartbeat or a consuming inbox read.
 - `GET /sessions/{id}/inbox?peek=1` -> undelivered items without consuming them (`peek=0` consumes).
 - `DELETE /sessions/{id}` -> the session is `ended`; its leases are released, except leases whose jobs
   are still alive (those go when the job stops). Tabs are kept.
@@ -70,7 +72,8 @@ Errors are JSON: `{"error": "..."}` with a 4xx or 5xx status.
 - `POST /sessions/{id}/notes {text}` -> a note to the session, delivered with its next heartbeat
   (local only).
 - `POST /sessions/{id}/commands {kind, job_id?, value?}`. Kinds: `pause`, `resume`, `stop_after_save`
-  (alias `stop_after_epoch`), `cancel`, `set_priority`. With a `job_id` the command acts on that job,
+  (alias `stop_after_epoch`), `cancel`, `set_priority`. `set_priority` changes the session priority to
+  `value`. With a `job_id` the other commands act on that job,
   which must belong to the session (400 otherwise); without one, `pause` and `resume` act on all of the
   session's jobs.
 - `POST /sessions/{id}/pause`, `POST /sessions/{id}/resume` -> pause (reason `user`) or resume all of the
@@ -126,8 +129,10 @@ See [architecture.md](architecture.md#the-job-state-machine) for the transitions
   when it has ended before the job has a pid, the job is finished and its lease released. When the command has ended and
   the waiter is gone without a word, the job is `finished` with `end_reason: unknown`.
 - `GET /jobs` -> the jobs in the state (active ones, and finished ones from the last 7 days).
-  `GET /jobs?state=&before=&limit=` pages through all jobs, newest first: `state` filters, `before` is a
-  unix time (pass the last row's `ended_at` to get the next page), `limit` 1-200 (default 50).
+  `GET /jobs?state=finished&limit=10` returns the ten most recent finished jobs. Omit `state` for all
+  states. With any of these parameters, `limit` defaults to 50 (range 1-200) and older jobs are included.
+  For the next page, add `before` with the last row's `ended_at` (Unix seconds), or `updated_at` if
+  `ended_at` is null. Only rows strictly before that time are returned.
 - `GET /jobs/{id}` -> one job.
 - `POST /jobs/{id}/pause {reason?}` (default `user`) -> the control object. A process group the
   coordinator launched is frozen in place (SIGSTOP); other jobs are asked to pause and confirm.
@@ -172,7 +177,7 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
 
 - `POST /leases {session_id, job_id?, backend, cpu_cores, ram_gb, gpu: bool, vram_gb, est_minutes,
   private?, guessed?}` -> `{lease_id, status: granted|queued|refused, reason, cpu_cores, ram_gb, alone, position?}`. Sizes must be finite
-  numbers >= 0. The session must exist and not be ended; a `job_id` must belong to that session, must
+  numbers >= 0. An ended session gives 409. A `job_id` must belong to the session, must
   not be finished and must run on the same backend (400 otherwise). `guessed` lists the sizes (`cpu_cores`,
   `ram_gb`) that nobody declared: they are cut to fit instead of being refused
   ([Leases and admission](architecture.md#leases-and-admission)); the reply has the sizes after that.
@@ -185,7 +190,7 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
   cpu_cores, ram_gb}]` (the granted local leases, largest first).
 - `GET /sizes` -> `{on, sizes: [{name, ram_gb, cpu_cores, runs, updated_at}]}`: what was learned from earlier
   runs. `DELETE /sizes` -> `{ok, forgotten}`.
-- `GET /leases/check?cpu_cores=&ram_gb=&gpu=` -> `{status: granted|queued|refused, reason}`: what a local
+- `GET /leases/check?cpu_cores=2&ram_gb=3&gpu=false` -> `{status: granted|queued|refused, reason}`: what a local
   (`mac`) lease of that size would get if it were asked for now at normal priority. A dry run: nothing is
   stored, queued or logged, and the answer is not a reservation.
 - `DELETE /leases/{id}` -> release.
@@ -200,11 +205,12 @@ guard, the fan limit, cloud GPU quota) are described in
 ## Records
 
 - `POST /events {session_id?, tab_id?, job_id?, msg, level: info|warn|error, source, private?}`.
-  `GET /events?limit=100&tab_id=`.
+  `GET /events?limit=100` returns the newest first. Filter by `tab_id` if needed.
 - `POST /metrics` with a single object, a list, or `{private?, session_id?, tab_id?, job_id?, metrics:
   [...]}`: each metric is `{session_id?, tab_id?, job_id?, run, version?, step, name, value, source}`.
-  The wrapper's `private` and owner apply to every metric in it. `GET /metrics?run=&name=&tab_id=&limit=5000`
-  returns stored rows ordered by step.
+  A wrapper with `private: true` makes all its metrics private. Its owner IDs fill in any missing IDs on each metric.
+  `GET /metrics?limit=5000`
+  returns stored rows ordered by step. Optional filters are `run`, `name` and `tab_id`.
 - `POST /versions {artifact, version, kind?: model|dataset|script|config, session_id, tab_id?, where,
   metric, change, source}` (`where` is local only).
 - `POST /baselines {session_id?, tab_id?, metric, value, source, source_url?, title?, authors?, year?,
@@ -243,8 +249,7 @@ Every setting, its default and its validation are listed in
   `public_site_url`, authenticated with the relay token. Success: `{ok: true, bytes, rev}`. Failure is
   not 200: 400 (not configured), 413 (snapshot over 4 MB, nothing sent) or 502 (relay error), body
   `{ok: false, error}`.
-- `GET /publish/preview` -> exactly the public snapshot that would be sent. The dashboard's read-only
-  preview uses this.
+- `GET /publish/preview` -> the current public snapshot, without the `rev` assigned at publish time.
 
 There is no automatic publishing: a snapshot is sent only by `POST /publish`. Snapshots are sent one at a
 time and carry an increasing `rev`; the relay stores a snapshot only if its `rev` is higher than the one
@@ -261,12 +266,13 @@ The sleep watcher calls these; they can also be called to simulate sleep and wak
 
 ## State shape
 
-`GET /state` and the SSE `state` event:
+Main fields of `GET /state` and the SSE `state` event (local records can have additional fields):
 
 ```
 {
   server: {version, started_at, pid, rss_mb, uptime_s, relay_quarantined, mac_awake, last_wake_at,
-           public: false, publish: {last_at, last_ok, last_error, site_url, configured}},
+           public: false, relaunch: {allowed, source},
+           publish: {last_at, last_ok, last_error, site_url, configured}},
   mac: {cpu_pct, cores, ram_total_gb, ram_available_gb, ram_free_gb?, ram_file_gb?, ram_app_gb? (macOS), ram_used_pct, pressure: normal|warn|critical,
         swap_used_mb, swap_total_mb, gpu_pct, ts, fans: [{rpm, max}] | null,
         thermal: nominal|fair|serious|critical | null},
@@ -278,24 +284,24 @@ The sleep watcher calls these; they can also be called to simulate sleep and wak
   cloud: {colab: Capacity | null, kaggle: Capacity | null},
   settings: Settings,
   sessions: [{id, name, task, priority, status: active|stale|ended, last_heartbeat, created_at,
-              holding, leases: [lease_id], jobs: [job_id], tab_ids: [tab_id], cwd (local)}],
-  tabs: [{id, session_id, title, source, created_at, updated_at, idea | null, plan: [...], health: [...],
+              holding, ended_at, source, private, leases: [granted lease_id], jobs: [job_id], tab_ids: [tab_id], cwd (local)}],
+  tabs: [{id, session_id, title, source, private, created_at, updated_at, idea | null, plan: [...], health: [...],
           health_checked_at, recap: [...], decisions: [...], facts: [...], baselines: [...]}],
-  jobs: [{id, session_id, tab_id, backend, label, state, desired, reason, end_reason, needs_mac, step,
+  jobs: [{id, session_id, tab_id, backend, label, source, private, state, desired, reason, end_reason, needs_mac, step,
           total_steps, epoch, progress (0-1 | null), last_checkpoint_at, last_progress_at, compute_s,
           vram_pct, throttle (0-5), frozen, stop_after_save, can_stop_after_save, cancel_requested, relaunches, ended_at,
           started_at, wait_s, run_s (of a `loadcap run`: the command's start, its wait before and its run time, or null),
           waiting_since, created_at, updated_at, resume_cmd/checkpoint_dir/cwd/pid/job_token (local)}],
   leases: [{id, session_id, job_id, backend, cpu_cores, ram_gb, gpu, vram_gb, est_minutes,
-            status: granted|queued|released|refused, reason, created_at, granted_at, waiting_since}],
+            status: granted|queued|released|refused, reason, private, alone, created_at, granted_at, released_at, waiting_since}],
   queue: [queued leases in scheduling order, with position, priority, session_name, waiting_since],
   places: [places kept for commands that gave up waiting: {id, label, asked_at, until, position, private} (local)],
   events: [last 200 events, newest first: {id, session_id, tab_id, job_id, msg, level, source, private,
            created_at}],
   flags: [open anomaly flags: {id, session_id, job_id, tab_id, rule, msg, private, created_at}],
-  versions: [...], baselines: [...], panels: [...],
-  metrics: {"<run>|<name>": {run, name, tab_id, source, points: [[step, value], ...] (at most 400,
-            downsampled), last, best}}
+  versions: [latest 500], baselines: [...], panels: [...],
+  metrics: {"<run>|<name>": {run, name, tab_id, source, private, points: [[step, value], ...] (downsampled to at most
+            401 points, including the last step), last, best}}
 }
 ```
 
@@ -319,13 +325,14 @@ Records written by older versions before the visibility boundary are withheld un
   such header.
 - Every response carries `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` and
   `X-Content-Type-Options: nosniff`.
-- Request bodies over 2 MB get 413. JSON nested deeper than 64 levels gets 400. Malformed input gets 400
-  `{error: "bad input: ..."}`, never a 500. `NaN` and `Infinity` in JSON are stored as null.
+- Request bodies over 2 MB get 413. JSON nested deeper than 64 levels gets 400. The body parser treats
+  non-JSON text as a string and reads `NaN` and `Infinity` in JSON as null.
 
 ## Guard, signals and relaunch (behaviour clients can rely on)
 
-- The guard trips after 2 consecutive bad samples; a RAM trip clears only after 3 samples at headroom
-  + 1 GB. It asks one job at a time to save and stop (newest job of the lowest-priority session, each job
+- The guard trips after 2 consecutive bad samples; a RAM trip normally clears after 3 samples at headroom
+  + 1 GB. [A job admitted below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom)
+  has lower thresholds. The guard asks one job at a time to save and stop (newest job of the lowest-priority session, each job
   once per trip). After 45 s a job still running is force-stopped only if the coordinator can prove it is
   the job: a process group it started (SIGTERM to the group, SIGKILL 60 s later) or a pid the training
   client reported as itself (SIGTERM, then SIGKILL, to that pid only). Each signal is bound to the exact
@@ -351,7 +358,7 @@ Records written by older versions before the visibility boundary are withheld un
 
 Cloud jobs (Colab, Kaggle) never talk to the coordinator directly. They read their control document from
 the optional relay and buffer progress there; the coordinator pushes control documents and drains
-progress. Relay routes used by the training client take the job token in an `Authorization: Bearer`
+progress. These `/api/` routes are on the relay, not the coordinator. The training client routes take the job token in an `Authorization: Bearer`
 header: `GET /api/job/control` and `POST /api/job/progress` (410 for a finished job, 429 with the refused
 items when the job's buffer is full). The coordinator uses `POST /api/snapshot` (control documents and
 snapshots) and `POST /api/progress-drain` with the relay token. A cloud job silent for 10 minutes while

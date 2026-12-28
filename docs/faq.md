@@ -21,7 +21,7 @@ It looks at descendants of processes named `claude`, `claude-code`, `codex`,
 - `throttle_agent_children` is **on by default**. It moves such a child that used at least 15 % of one
   core in the last 30 s to background priority with macOS `taskpolicy -b`, and undoes that when the cap
   is lifted. It sends no signals. On Linux it does nothing.
-- `throttle_agent_duty` is **off by default**. If you turn it on, a child above 200 % CPU for at least
+- `throttle_agent_duty` is **off by default**. If you turn it on, a child using at least 200 % CPU for at least
   30 s is also paused and continued in 2 s slices (never below 50 % of the time), unless it has an
   interactive terminal or something else has stopped it.
 
@@ -64,15 +64,14 @@ dashboard loads nothing from other sites.
 
 ### Does it run on Linux?
 
-The core is meant to work on Linux: `loadcap run`, leases and admission against free RAM, the queue,
+Linux supports `loadcap run`, leases and admission against free RAM, the queue,
 pause/resume/stop through process groups, CPU-cap slicing with SIGSTOP/SIGCONT, the swap/RAM guard
 (psutil for swap, PSI from `/proc/pressure/memory` for memory pressure when the kernel has it), the CLI,
-the dashboard, the training client and a systemd user service. It has been developed and tested mostly
-on macOS, so expect rough edges on Linux.
+the dashboard, the training client and a systemd user service.
 
 The fan limit works where the kernel shows fan speeds under `/sys/class/hwmon`. Many desktop boards need their driver
 loaded first (`sensors-detect` from lm-sensors finds it). The pump of a water cooler doesn't count as a fan if its label
-says pump. Without readings a fan limit has no effect, and `loadcap fan` says so.
+says pump. Without readings a fan limit has no effect. `loadcap fan quiet` warns you when you set it.
 
 The thermal state comes from the CPU's own sensors, by how close one of them is to the critical temperature that it
 reports. Many AMD chips report none; there the thermal state is unknown.
@@ -112,7 +111,7 @@ What works:
 - **Pause and Resume**: every process of the job is suspended, and continues where it was.
 - **The CPU cap** (`loadcap cap 50`): Windows itself holds each job to its share of the machine. The cap applies to the
   commands behind `loadcap run`, and never to other programs.
-- `loadcap status`, `start`, `shutdown`, the dashboard, the MCP server and `loadcap agents install` (the rules, not the hook).
+- `loadcap status`, `start`, `shutdown`, the dashboard, the MCP server and agent rules.
 - **Start at login**: `loadcap init` adds an entry under Settings > Apps > Startup, without administrator rights.
 
 What is different from macOS and Linux:
@@ -133,7 +132,7 @@ What is different from macOS and Linux:
 
 What does not work yet. Each of these is refused with a message, except where noted:
 
-- the hook that wraps heavy commands for Codex and Claude Code (`loadcap agents install --hooks`),
+- the hook that wraps heavy commands for Codex and Claude Code (`loadcap agents install --codex --hooks`),
 - the memory limit (`--max-ram`) and `loadcap leftovers`,
 - `loadcap awake`, the fan limit, and starting a job again from the coordinator (`LOADCAP_ALLOW_RELAUNCH`),
 - the training client (`loadcap.client`),
@@ -141,7 +140,7 @@ What does not work yet. Each of these is refused with a message, except where no
 - pausing jobs before sleep, slowing agent processes that are not behind `loadcap run`, and GPU utilisation: these do not
   happen, without a message.
 
-`loadcap init` does not ask about agents there. Add the rules with `loadcap agents install`.
+`loadcap init` does not ask about agents there. Choose [the install command for your agent](../README.md#how-agents-use-it).
 
 ### What happens if the coordinator crashes?
 
@@ -196,7 +195,8 @@ on Linux than signal slicing and is on the roadmap.
 
 ### It does not start, or `loadcap run` says "coordinator unavailable"
 
-`loadcap run` runs the command anyway, without a lease. `loadcap start` says what is wrong:
+By default the command runs without a lease. With `--strict` it stays unstarted (exit 69).
+Run `loadcap start` to see why the coordinator is unavailable.
 
 - **"port 7777 is in use by something that is not a loadcap coordinator"**: stop that program, or move loadcap with
   `export LOADCAP_PORT=7778 LOADCAP_HOME=~/.loadcap-7778` in your shell profile
@@ -255,7 +255,7 @@ ssh -N -L 7777:127.0.0.1:7777 you@server
 
 Then open `http://127.0.0.1:7777` in the browser on your own computer. The first number is the port on
 your computer, the second the one on the server. They must be the same: loadcap only accepts requests
-whose `Host` is `127.0.0.1:7777`, so `ssh -N -L 8080:127.0.0.1:7777 you@server` shows only
+whose `Host` names the coordinator port on `127.0.0.1` or `localhost`, so `ssh -N -L 8080:127.0.0.1:7777 you@server` shows only
 "forbidden: the coordinator only accepts local requests".
 
 If 7777 is already in use on your computer, give the loadcap on the server

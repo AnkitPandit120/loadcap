@@ -14,7 +14,7 @@ In a [public Linux benchmark](docs/benchmark.md), the kernel killed 21 of 88 job
 
 ## Install
 
-On macOS, use Homebrew. On Linux, use [pipx](https://pipx.pypa.io/stable/installation/) with Python 3.9 or newer.
+On macOS, use Homebrew. On Linux, use [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html) with Python 3.9 or newer.
 
 ```bash
 brew install ibrahem-al/tap/loadcap                       # macOS
@@ -227,12 +227,14 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
 - **Local only.** The coordinator binds `127.0.0.1`. Requests whose `Host` or `Origin` is not local are
   refused, so a web page in your browser cannot drive it (DNS rebinding, cross-site requests).
 - **No root.** It runs as you and only signals your own processes.
-- **It signals only what it started.** The coordinator's signals go out from two functions only (`_signal_job` and
-  `_throttle_signal`, enforced by a test that walks the source). A target must be a process group the
+- **Which processes can it signal?** The coordinator's signals go out from two functions only (`_signal_job` and
+  `_throttle_signal`, enforced by a test that walks the source). For queued jobs the target is a process group the
   coordinator launched, or a pid or process group a job reported as its own (`self_pid` / `self_pgid`:
   the training client and `loadcap run` do this), and is bound to its exact start time, so a reused pid
   is never hit. If the coordinator dies while something is frozen, a tiny watchdog process continues it.
-  The one exception is yours to ask for: `loadcap leftovers --stop` ends processes loadcap did not start, after a question.
+  If you enable [`throttle_agent_duty`](docs/faq.md#does-loadcap-throttle-applications-it-did-not-launch),
+  loadcap can also pause and continue busy agent children outside the queue.
+  `loadcap leftovers --stop` asks before ending processes outside the queue.
 - **What that does and does not protect against.** The API has no authentication: any program running as
   you can call it, and the pid binding is a safety invariant against mistakes (a stale pid, a reused pid,
   a job that ended), not proof of who is calling. A local process that lies in a report can get loadcap to
@@ -243,8 +245,8 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
   service's environment, or `"allow_relaunch": true` in `~/.loadcap/config.json`, then restart);
   `PUT /settings` cannot change it. While it is off, Resume of such a job asks the agent session that owns
   it to start it again. If you run agents in a sandbox, also see [SECURITY.md](SECURITY.md).
-- **No telemetry, no account, no cloud.** Nothing leaves the machine unless you deploy the optional relay
-  ([docs/relay.md](docs/relay.md)) and press Publish.
+- **No telemetry or account.** With an [optional relay](docs/relay.md), cloud jobs exchange control
+  and progress updates automatically. Sharing a dashboard snapshot requires pressing Publish.
 - **Scope.** Only jobs using `loadcap run`, the HTTP API or the client enter the queue.
   [Background priority on macOS](#faq) can also affect unwrapped agent commands.
 
@@ -315,9 +317,7 @@ run `loadcap start`. [Check jobs that finished during the outage](docs/faq.md#wh
 
 ## Roadmap
 
-cgroup v2 limits on Linux, GPU monitoring off macOS,
-editor status-bar integrations, the rest of Windows. The list, with the issues that track it:
-[docs/ROADMAP.md](docs/ROADMAP.md).
+See [planned work](docs/ROADMAP.md) on Linux CPU limits, GPU monitoring, Windows and editor integrations.
 
 ## Contributing
 
