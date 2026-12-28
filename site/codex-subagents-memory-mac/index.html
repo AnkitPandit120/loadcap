@@ -80,6 +80,7 @@ codex 7716: node x4, 398 MB
 codex 7716: sh x1, 2 MB
 codex 7716: sleep x1, 1 MB</code></pre>
 <ul>
+<li><strong><code>swift-frontend</code></strong> compiles Swift. With <a href="/loadcap/xcodebuild-parallel-agents/#tests">several Xcode builds</a>, limit build jobs and test runners separately.</li>
 <li><strong><code>rustc</code>, <code>ld</code>, <code>clang</code>, <code>python</code> or many <code>node</code> workers</strong>: builds and tests. <a href="#builds">Make them take turns</a>.</li>
 <li><strong>The same helper many times</strong>, such as <code>node</code>, <code>npx</code> or <code>uvx</code>: probably <a href="#mcp">MCP servers</a>. To be sure, look at one with <code>ps -o command= -p 12345</code>.</li>
 <li><strong><code>codex</code> itself is the large one</strong>: quit it and continue with <code>codex resume</code>.</li>
