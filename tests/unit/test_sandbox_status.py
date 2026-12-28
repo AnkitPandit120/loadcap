@@ -252,7 +252,8 @@ def test_a_wrong_or_old_file(server, change, words):
     refused(words)
 
 
-@pytest.mark.parametrize("raw", [b"", b"{", b"\xff\xfe", b"[]", b"[" * 100000, b'{"v": 1, "x": "' + b"a" * ss.MAX_BYTES + b'"}'])
+@pytest.mark.parametrize("raw", [b"", b"{", b"\xff\xfe", b"[]", b"[" * 100000, b'{"v": 1, "x": "' + b"a" * ss.MAX_BYTES + b'"}'],
+                         ids=["empty", "cut off", "no text", "a list", "very deep", "very long"])       # (pytest hands the name to `status`)
 def test_garbage(server, raw):
     write(server, raw)
     refused("cannot be read")
