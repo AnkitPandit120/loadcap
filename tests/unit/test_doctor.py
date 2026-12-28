@@ -256,3 +256,13 @@ def test_the_last_line_claims_no_more_than_was_tried(monkeypatch, capsys):
         for queue, more in ((OK, ""), (NOTE, " (the queue was not tried)")):
             monkeypatch.setattr(check, "queue_line", lambda say: (queue, "words"))
             assert doctor.run() == 0 and capsys.readouterr().out.splitlines()[-1] == words[:-1] + more + "."
+
+
+@pytest.mark.parametrize("person, state, asked", [(True, OK, 1), (False, OK, 0), (True, TODO, 0)])
+def test_only_a_person_whose_loadcap_works_is_asked_what_they_use_it_for(monkeypatch, capsys, person, state, asked):
+    monkeypatch.setattr(check, "agent_lines", lambda up: [])
+    monkeypatch.setattr(check, "queue_line", lambda say: (OK, "works"))
+    monkeypatch.setattr(doctor, "installed", lambda: [(state, "coordinator", "words")])
+    monkeypatch.setattr(doctor.sys.stdout, "isatty", lambda: person, raising=False)
+    doctor.run()
+    assert capsys.readouterr().out.count(doctor.TELL_US) == asked
