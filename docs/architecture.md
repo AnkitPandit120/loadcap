@@ -52,6 +52,11 @@ folder. A client is there as long as its process is (pid and start time). With n
 kernel one question every 0.5 s, which costs about a microsecond; an idle coordinator with and without it uses the same
 CPU time within the precision of the measurement (0.15 % of a core).
 
+`loadcap status` in there reads `status.json` in the same folder (`loadcap/sandbox_status.py`). The coordinator writes
+it when something in it has changed, at most once a second, and otherwise every 20 s, and removes it when it stops.
+The reader first checks the coordinator's lock on `box`, and shows nothing that is older than 60 s. Only when the
+request to `127.0.0.1` has failed inside a sandbox is the file read at all.
+
 Other commands: `status`, `cap`, `fan`, `pause`, `resume`, `stop`, `stop-after-save`, `leftovers`, `awake`, `doctor`, `init`,
 `install`, `uninstall`, `agents`, `start`, `shutdown`, `serve`. Run `loadcap <command> --help`.
 

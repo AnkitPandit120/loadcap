@@ -78,7 +78,8 @@ job's reason; `loadcap status` and the dashboard show that reason.
 echo '{"sandbox_queue": false}' > ~/.loadcap/config.json    # then restart: loadcap shutdown; loadcap start
 ```
 
-Sandboxed commands then run directly, without a lease. (`config.json` is one JSON object: if you also use
+Sandboxed commands then run directly, without a lease, and `loadcap status` has no answer in there.
+(`config.json` is one JSON object: if you also use
 `allow_relaunch`, put both in it.) Like `allow_relaunch`, it cannot be changed over the API.
 
 ### A memory limit for every run (`job_max_ram_gb`)
@@ -197,7 +198,7 @@ In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
 | `logs/job_<job_id>.log` | Output of a job the coordinator relaunched from its `resume_cmd`. |
 | `run/coordinator.pid` | Pid of a coordinator started without a service. |
 | `run/start.lock/` | Short-lived lock while a coordinator is being started without a service. |
-| `run/sandbox-<port>/` | The way in for `loadcap run` inside an agent's sandbox: `box`, an empty file whose locks carry the messages, and a short-lived answer file per client. |
+| `run/sandbox-<port>/` | The way in for `loadcap run` inside an agent's sandbox: `box`, an empty file whose locks carry the messages, a short-lived answer file per client, and `status.json`, the short view that `loadcap status` shows in there. |
 | `run/endings-<port>/` | How commands ended while the coordinator was away: one short-lived file per job, written by `loadcap run`. |
 | `run/awake.json` | State of `loadcap awake` (the process that keeps the machine awake, and until when). |
 | `run/external_cap.json` | Tier 2 external cap (see below). Present only while something is throttled. |

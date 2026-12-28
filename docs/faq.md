@@ -196,8 +196,8 @@ on Linux than signal slicing and is on the roadmap.
 - **"LOADCAP_PORT=... needs its own data folder"**: the same line fixes it.
 - **"cannot write to loadcap's data folder"**: the disk is full or the folder is not yours.
 - **"cannot be started from inside this agent's sandbox"**: start it in a terminal. `loadcap run` then queues inside the
-  sandbox of Codex or Claude Code too; the other commands work in a terminal only
-  ([details](agent-integration.md#codex-and-its-sandbox)).
+  sandbox of Codex or Claude Code too, and `loadcap status` gives a short view; the other commands work
+  in a terminal only ([details](agent-integration.md#codex-and-its-sandbox)).
 - **"it stopped right after starting: ..."**: the line after it is the coordinator's own last message; the log is in
   `~/.loadcap/logs/coordinator.log`.
 

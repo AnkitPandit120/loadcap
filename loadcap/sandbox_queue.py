@@ -180,12 +180,17 @@ def folder():
     return os.path.join(service.home(), "run", "sandbox-%d" % service.port())
 
 
+def usable():
+    """In a sandbox that blocks the network, and asked for the coordinator that this home and port belong to?"""
+    given = os.environ.get("LOADCAP_URL", "").rstrip("/")
+    own = ("", "http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port())
+    return fcntl is not None and service.sandboxed() and given in own
+
+
 def connect():
     """A Client whose coordinator has answered, or None (service.problem says why): not in a sandbox, no coordinator,
     switched off, full."""
-    given = os.environ.get("LOADCAP_URL", "").rstrip("/")
-    own = ("", "http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port())
-    if fcntl is None or not service.sandboxed() or given not in own:
+    if not usable():
         return None
     c = Client(folder())
     try:
@@ -235,6 +240,7 @@ class Client(object):
         self.placed = False         # it has said which place in the queue is its own
         self.over = False           # the command runs without the queue: nothing more to say
         self.strict = False         # (or not at all: --strict)
+        self.named = False          # its label was given (--label), and is not just the command line
 
     # One fd for the whole life of the process: closing any fd of a file drops all the process's locks on it.
     def open(self):
@@ -396,7 +402,8 @@ class Client(object):
         return self._open(b.get("name"), b.get("task"), b.get("priority"))
 
     def _open(self, name, label, priority):
-        return self.call("job", CALL_WAIT_S, name=printable(name or "", 60) or "loadcap-run",
+        named = {"named": True} if self.named and self._can("named") else {}
+        return self.call("job", CALL_WAIT_S, **named, name=printable(name or "", 60) or "loadcap-run",
                          label=printable(label or "", 200) or "loadcap run", priority=priority or 2)
 
     def _job(self, b):
@@ -476,7 +483,7 @@ def _list(most, ok):
 # what a client is told about its lease (as in GET /leases; see run_wait.py)
 LEASE = ("status", "reason", "position", "cpu_cores", "ram_gb", "waiting_since", "free", "held_by")
 # ...and which messages this coordinator takes that older ones did not
-CAN = ["place", "leave", "unknown"]
+CAN = ["place", "leave", "unknown", "named"]
 
 # everything a sandboxed process can say: exactly these messages, with exactly these fields
 WITH_REASON = ("not_started", "failed", "cancelled")        # ends that `loadcap run` says why of
@@ -493,12 +500,14 @@ FIELDS = {
     "finished": {"how": lambda v: v in ("done", "failed", "cancelled", "refused", "unknown")},
     "ended": {"how": lambda v: v in WITH_REASON, "why": _text(200)},
 }
+# ...and what may be left out of one
+OPTIONAL = {"job": {"named": lambda v: isinstance(v, bool)}}
 
 
 def valid(msg):
     if not isinstance(msg, dict) or not isinstance(msg.get("op"), str) or msg["op"] not in FIELDS:
         return False
-    want = FIELDS[msg["op"]]
+    want = dict(FIELDS[msg["op"]], **{k: ok for k, ok in OPTIONAL.get(msg["op"], {}).items() if k in msg})
     return set(msg) == set(want) | {"op", "q"} and _int(1, 1 << 30)(msg["q"]) and all(ok(msg[k]) for k, ok in want.items())
 
 
@@ -545,6 +554,7 @@ class Server(object):
         self.heard = {}                 # number -> [messages it may still say now, when it was heard last]
         self.flooded = False
         self.said = None
+        self.opened = 0                 # how often the folder was opened, which empties it
 
     # ------------------------------------------------------------------ files
     def open(self):
@@ -563,6 +573,7 @@ class Server(object):
                 os.close(self.fd)
                 self.fd = None
             self._new_box()
+        self.opened += 1
         for name in os.listdir(self.dir):
             if name != "box" and name not in {"%05x.json" % n for n in self.clients}:
                 self._remove(name)
@@ -609,14 +620,18 @@ class Server(object):
         r = {k: c.get(k) for k in ("n", "who", "ack", "error", "session_id", "job_id", "job", "learned", "outer", "lease_id",
                                     "asked_at", "left") + LEASE}
         r["can"] = CAN
-        name = "%05x.json" % n
+        self.put("%05x.json" % n, r)
+
+    def put(self, name, r):
+        if self.dir is None:
+            return
         try:
             self._remove("." + name)
             with os.fdopen(open_plain("." + name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, self.dir), "w") as f:
                 json.dump(r, f)
             os.rename("." + name, name, src_dir_fd=self.dir, dst_dir_fd=self.dir)
         except OSError as e:
-            self._say("cannot answer a sandboxed loadcap run: %s" % e)
+            self._say("cannot write for sandboxed commands: %s" % e)
 
     def _say(self, what):
         if what != self.said:
@@ -826,7 +841,7 @@ class Server(object):
             c["outer"] = self._outer(c["pid"])
             return None if m["v"] == VERSION else "another version of loadcap runs outside the sandbox: restart it"
         if op == "job" and not jid:
-            c["label"] = printable(m["label"], 200) or "loadcap run"
+            c["label"], c["named"] = printable(m["label"], 200) or "loadcap run", m.get("named") is True
             # (private: its text is not to get out of the sandbox through a published snapshot)
             r, why = self._try(core.register_session, {"name": printable(m["name"], 60) or "loadcap-run", "private": True,
                                                        "task": c["label"], "priority": m["priority"]})
@@ -994,12 +1009,16 @@ async def serve(core, path):
     """The coordinator's loop. With no sandboxed client it asks the kernel one question every TICK_S."""
     if fcntl is None:
         return
+    from . import sandbox_status
     s = Server(core, path)
     s.load()
+    status = sandbox_status.Writer(s)
     while True:
         try:
-            if s.ready() and not s.quiet():
-                s.step(*await asyncio.to_thread(s.scan))
+            if s.ready():
+                status.tick()
+                if not s.quiet():
+                    s.step(*await asyncio.to_thread(s.scan))
         except Exception:
             LOG.exception("sandbox queue")
             await asyncio.sleep(5)

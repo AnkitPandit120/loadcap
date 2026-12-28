@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 
 from . import (__version__, process_id, run_endings, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait,
-               run_workers, sandbox_queue, service, system, usual_sizes)
+               run_workers, sandbox_queue, sandbox_status, service, system, usual_sizes)
 
 
 def base_url():
@@ -97,6 +97,8 @@ def status_json():
         if not isinstance(st, dict) or not isinstance(st.get("jobs"), list):
             raise ValueError("what answers at %s is not loadcap" % base_url())
     except (OSError, http.client.HTTPException, ValueError) as e:       # (ValueError: no JSON)
+        if isinstance(e, OSError) and sandbox_status.applies(e):
+            return sandbox_status.show_json()
         print(json.dumps({"schema": 1, "snapshot_status": "unavailable", "observed_at": None, "age_seconds": None,
                           "error": connection_error_text(e)}, indent=2))
         return 1
@@ -113,7 +115,12 @@ def status_json():
 def cmd_status(args):
     if getattr(args, "json", False):
         return status_json()
-    st = api("GET", "/state")
+    try:
+        st = api("GET", "/state")
+    except OSError as e:
+        if not sandbox_status.applies(e):
+            raise
+        return sandbox_status.show()
     mac = st.get("mac") or {}
     heat = st.get("heat") or {}
     cap = st.get("cpu_cap") or {}
@@ -293,6 +300,7 @@ def cmd_run(args):
     _box = None if up else sandbox_queue.connect()
     if _box is not None:
         _box.strict = limit.strict
+        _box.named = bool(args.label)
     if not up and _box is None:
         return _run_directly(cmd, service.problem, limit, memory)
 
@@ -1082,7 +1090,7 @@ def connection_error_text(e):
     if isinstance(e, urllib.error.URLError):
         if service.sandboxed():
             return ("cannot reach the coordinator at %s from inside this agent's sandbox, which blocks 127.0.0.1: only "
-                    "`loadcap run` works in here: %s" % (base_url(), service.SANDBOX_DOC))
+                    "`loadcap run` and `loadcap status` work in here: %s" % (base_url(), service.SANDBOX_DOC))
         return "cannot reach the coordinator at %s (%s); start it with `loadcap start`" % (base_url(), e.reason)
     return str(e)
 

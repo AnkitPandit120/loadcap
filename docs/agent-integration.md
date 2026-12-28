@@ -315,8 +315,13 @@ there. It works in Codex's `read-only` mode too. Checked with Codex CLI 0.180.0 
 
 What is different inside the sandbox:
 
-- Only `loadcap run` works this way. `loadcap status`, `cap`, `pause` and the rest, and the training client, need the
-  network connection and do not get through.
+- `loadcap status` gives a short view: the running and waiting jobs with their label, state, place in the queue and
+  what they wait for. Its first line says how old it is, usually less than 20 seconds. Of a private job it says only
+  that there is one. A job started without `--label` shows a well-known command's name, such as `cargo build`, or "a
+  job without a label". If the coordinator is not running, or the view is more than a minute old, it says so, shows no
+  jobs and exits with 1.
+- Nothing else works this way: `loadcap cap`, `pause` and the rest, and the training client, need the network
+  connection and do not get through.
 - The coordinator must already be running. Run `loadcap start` in a regular terminal first, or install the service with `loadcap init`.
   After an upgrade from 0.2.1 or older, restart it once: `loadcap shutdown`, `loadcap start`.
 - If the coordinator does not answer, or the sandbox may not read `~/.loadcap`, `loadcap run` prints `coordinator

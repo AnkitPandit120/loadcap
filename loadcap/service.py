@@ -204,7 +204,7 @@ def _cannot_start():
     """What makes a start pointless, known without trying. -> a message, or None."""
     if sandboxed():
         return ("it cannot be started from inside this agent's sandbox, which blocks 127.0.0.1. Start it in a terminal; "
-                "if it already runs, `loadcap run` works in here, and only that: %s" % SANDBOX_DOC)
+                "if it already runs, `loadcap run` and `loadcap status` work in here, and only they: %s" % SANDBOX_DOC)
     if (port() != DEFAULT_PORT and not os.environ.get("LOADCAP_DB") and os.environ.get("LOADCAP_ISOLATED") != "0"
             and os.path.realpath(home()) == os.path.realpath(os.path.expanduser("~/.loadcap"))):
         return ("LOADCAP_PORT=%d needs its own data folder (~/.loadcap belongs to port %d); set both\n%s"

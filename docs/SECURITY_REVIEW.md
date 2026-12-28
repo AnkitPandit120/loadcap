@@ -61,7 +61,7 @@ itself is a caller.
 | Making loadcap signal a foreign process | The process to signal must be a direct child of the caller (the kernel's parent pid) that leads a session of its own; only its own descendants can be in its group. It is checked again after it is recorded. From there the usual rules hold (`_authority`, `_signal_job`). On Linux the pid of the sandbox's own namespace is looked up among the caller's children only. |
 | Posing as the coordinator | Only a write lock with a process id counts (macOS: see above), and answers come from a folder the sandbox cannot write. |
 | Keeping a command from running | A failure before the command has started, whatever it is (all numbers look taken, messages are hidden, a refusal, no answer for 10 s to the first message or 30 s to a later one, a coordinator gone for a minute), ends in running it directly. What it had asked for is withdrawn. |
-| Reading about other jobs | A client learns about its own job only. Whether it runs inside another loadcap job, and in which lease, the coordinator works out from the process tree (`Server._outer`); the client cannot name one. |
+| Reading about other jobs | Through its answers a client learns about its own job only; what `loadcap status` shows of the others is [below](#the-short-status). Whether it runs inside another loadcap job, and in which lease, the coordinator works out from the process tree (`Server._outer`); the client cannot name one. |
 | Teaching wrong sizes | Learned sizes are read only: a client names keys (hashes that anyone can work out for any project's commands) and gets a size; its run is not measured. A size that the client says is a guess is only ever cut. |
 | Getting data out through a published snapshot | The session, job and lease of a sandboxed client are private: name and label are text of its choice, and the snapshot that Publish sends leaves them out. |
 | Another command's place in the queue | A place that is kept for `--max-wait` goes back to a sandboxed client only if the kernel's process tree says that it descends from the same agent or shell as the one that gave it up (`core/places.py`); the hash it sends is not enough. At most 20 places of sandboxed clients are kept, so they cannot push out others. |
@@ -80,6 +80,37 @@ file; they then run without a lease. Each job leaves a few rows in the database.
 through `loadcap status` or the MCP server, is text of its choice. The answers tell it whether the machine is busy, what a
 command it can name needed before, and while it waits the label of the job that holds the most memory.
 None of this was possible from a sandbox before; `"sandbox_queue": false` in `config.json` takes it all away.
+
+### The short status
+
+`loadcap status` inside such a sandbox reads `status.json`, a file in the same folder (`loadcap/sandbox_status.py`,
+tests in `tests/unit/test_sandbox_status.py`). The coordinator writes it for everyone who can read the folder; nobody
+asks for it, so it takes no message and gives a sandboxed process no new way to make the coordinator do something.
+
+**What a sandboxed command may learn.** These are the kinds of things that `loadcap run` tells it while it waits, now
+for all current jobs:
+
+- for each job that has not finished: its label, its state, its place in the queue, and why it waits or is paused
+- how many private jobs there are, and how many jobs did not fit in the list of 50
+- when the file was written
+
+Nothing else is in the file: no command, folder, path, process id, environment, token, or id of a job, session or lease.
+
+| Threat | What prevents it |
+|---|---|
+| A private job shows | A job is only counted if it, its lease, its session or its tab is private. The gap that it leaves in the places can be seen, as in `loadcap run`'s own place. Jobs of the sandbox queue are the exception: loadcap marks them all private to keep them out of a published snapshot, and here they are shown. |
+| A command line shows | Without `--label`, `loadcap run` uses the command line as the label. The coordinator compares the two, and a client of the sandbox queue says whether its label was given. Such a job gets a name from loadcap's own table (`cargo build`), or "a job without a label". |
+| A path or token in a label or reason | Labels go through the scrubber of the public snapshot (best effort). Of a job's reason only loadcap's own fixed words are used, since a job can report text of its own. What a lease waits for is given for this machine only, not for cloud accounts. |
+| Other users | The folder has mode 700, the file 600. |
+| Old data taken for current | The reader needs the coordinator's write lock on `box` (see above) and a time of writing in the last 60 s. The coordinator removes the file when it stops. |
+| A false file | The sandbox cannot write to the folder. In case it can, the reader opens the file without following a link or waiting, only if it is a regular file of the user, reads at most 128 KB, checks every field, and prints no control characters. |
+| Writing through a planted link | The file is made new and renamed into place, like the answers. |
+
+**What remains.** A label is the choice of whoever started the job, and other sandboxed commands can now read it at
+any time, not only while they wait behind that job. The file is not what keeps the rest secret: Codex's default
+sandbox can read the user's files, so also `state.db` in the loadcap home, which has everything. The limits above
+count where a sandbox may read only this folder, and for what an agent gets to see without looking for it.
+`"sandbox_queue": false` turns the file off too, and removes it.
 
 ## Regression checks
 
