@@ -142,7 +142,7 @@ loadcap agents install --gemini         # ~/.gemini/GEMINI.md
 loadcap agents install --cursor .       # .cursor/rules/loadcap.mdc in this project
 ```
 
-The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`, backs up existing files and prints
+The installer respects `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `GEMINI_CLI_HOME`, backs up existing files and prints
 what changed. The [rules](loadcap/agents/rules.md) cover jobs that use more than 2 cores or 2 GB,
 need a GPU or take over a minute. Agents are asked to pass them on to subagents. [Remove the rules](#uninstall).
 

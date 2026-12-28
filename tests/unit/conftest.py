@@ -100,7 +100,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(h))
     monkeypatch.setenv("USERPROFILE", str(h))       # (what ~ is on Windows)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(h / ".config"))
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME"):
         monkeypatch.delenv(k, raising=False)
     return h
 

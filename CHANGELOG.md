@@ -52,11 +52,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A command you cancel while it waits stays cancelled when the answer to its first request got lost, or when its `loadcap run` was asleep in between: it says so and exits with status 1. A `--max-wait` that ran out during sleep counts too. Before, such a command could still start.
 - Stop on a job that is still waiting leaves it paused. Before, its `loadcap run` turned that into a cancelled job a moment later.
 - `loadcap run` no longer leaves a second entry in the history when the answer to its first request got lost, and time spent telling a slow coordinator no longer counts as run time.
-- `loadcap agents install`, `uninstall` and `loadcap init` write through a linked `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` to your dotfiles. They used to replace the link with a separate file.
-- `loadcap agents install` and `uninstall` leave a Claude skill named `loadcap` alone when it is your own or has your changes, and the files next to it too.
+- `loadcap agents install`, `uninstall` and `loadcap init` write through a linked `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` to your dotfiles. They used to replace the link with a separate file. The file keeps its permissions, and a private one no longer becomes readable for others.
+- `loadcap agents install` and `uninstall` leave a Claude skill named `loadcap` alone when it is your own, has your changes or is a link, and the files next to it too. A linked Cursor rule stays as it is as well.
+- `loadcap agents install --gemini` and `loadcap doctor` follow `GEMINI_CLI_HOME`, as Gemini CLI does.
 - The agent hook now waits up to 3 seconds for the coordinator instead of 1, so heavy commands still queue when the machine is overloaded and slow to answer (#53).
 - The agent hook now looks through `cross-env` (also with `npx` and in `package.json` scripts), `caffeinate`, `env` options such as `-u` and `-i`, and `nice -10`. Thanks to @Alexander683 (#99).
-- The agent hook leaves `nx run-many -t serve` alone, and package scripts that also start a server, such as `next build && next start`. They kept their place in the queue for as long as the server ran. The build in such a script isn't queued either.
+- The agent hook leaves `nx run-many -t serve` alone, and package scripts that also start a server, such as `next build && next start`. They kept their place in the queue for as long as the server ran. The build in such a script isn't queued either. The same goes for a watcher (`--watch`), and for a server in a script that it calls or in its `pre` or `post` script.
+- The agent hook no longer queues one end of a pipeline when the other end is already behind `loadcap run`, or when the pipeline goes on in the next line: the two could wait for each other. It also leaves commands with `PYTHONPATH=… NAME+=…` in front alone.
 - A plain `loadcap run` command is paused at once before the machine sleeps. Before, it ran on, and closing the lid of a Mac had to wait up to 20 seconds for it.
 - `loadcap doctor` and `loadcap init` recognize the plugin when it comes from another marketplace than loadcap's own. They used to offer a second hook.
 - The package now contains the license of React, which the dashboard uses.

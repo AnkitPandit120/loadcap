@@ -25,7 +25,7 @@ SETTINGS = {"backends": {"mac": True}, "max_cpu_cores": 0, "max_ram_gb": 0, "ram
 @pytest.fixture
 def env(tmp_path, home, monkeypatch):
     """A PATH with fake tools and a fake loadcap, no permission rules, and a coordinator that answers."""
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "LOADCAP_JOB_ID", "LOADCAP_HOOK", "CLAUDE_CODE_SESSION_ATTENDED",
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "LOADCAP_JOB_ID", "LOADCAP_HOOK", "CLAUDE_CODE_SESSION_ATTENDED",
               "CLAUDE_CODE_ENTRYPOINT"):
         monkeypatch.delenv(k, raising=False)
     bin_ = tmp_path / "bin"
@@ -469,3 +469,39 @@ def test_heavy_queues_ctest_and_meson_compile(command, want):
 ])
 def test_heavy_leaves_light_ctest_and_other_meson_commands_alone(command):
     assert hook.heavy(command.split(), None) is None
+
+
+@pytest.mark.parametrize("command", [
+    "ffmpeg -i a.mp4 -f mpegts - |\n ffmpeg -i - b.mp4",
+    "loadcap run -- ffmpeg -i a.mp4 -f mpegts - | ffmpeg -i - b.mp4",
+])
+def test_a_pipeline_never_gets_two_leases(env, command):
+    assert wrapped(command, env) is None
+
+
+def test_env_cannot_append_to_a_shell_variable(env):
+    assert wrapped("PYTHONPATH=lib FOO+=bar pytest -n 3", env) is None
+
+
+@pytest.mark.parametrize("scripts", [
+    {"bundle": "next build && npm run local", "local": "next start"},
+    {"bundle": "next build", "postbundle": "next start"},
+    {"bundle": "next build && vite build --watch"},
+])
+def test_a_script_with_a_long_running_step_keeps_no_place(env, scripts):
+    (env / "package.json").write_text(json.dumps({"scripts": scripts}))
+    assert wrapped("npm run bundle", env) is None
+
+
+def test_what_stays_queued_next_to_pipelines_and_long_running_scripts(env):
+    """The other side of the three tests above: only the part that cannot be queued is left alone."""
+    assert wrapped("cat a.mp4 |\n ffmpeg -i - b.mp4\nls", env).startswith("cat a.mp4 |\n <")
+    assert wrapped("loadcap run -- make -j8\ncargo build", env).startswith("loadcap run -- make -j8\n<")
+    assert wrapped("cat loadcap.log | ffmpeg -i - b.mp4", env)
+    assert wrapped("FOO+=bar cargo build", env).startswith("FOO+=bar <")
+    (env / "package.json").write_text(json.dumps({"scripts": {
+        "bundle": "next build", "prebundle": "node -e \"$(cat x)\"", "postbundle": "node scripts/start.js", "t": "next build && jest --watchAll=false",
+        "again": "npm run bundle", "serve2": "npm run serve1", "serve1": "next build && next start"}}))
+    for name in ("bundle", "t", "again"):
+        assert wrapped("npm run " + name, env) == "<npm run {0}>npm run {0}".format(name)
+    assert wrapped("npm run serve2 && cargo build", env) == "npm run serve2 && <cargo build>cargo build"

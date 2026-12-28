@@ -14,7 +14,7 @@ quiet = {"say": lambda *_: None}
 
 @pytest.fixture(autouse=True)
 def _env(home, monkeypatch):
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME"):
         monkeypatch.delenv(k, raising=False)
 
 

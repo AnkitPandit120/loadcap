@@ -243,3 +243,73 @@ def test_without_a_name_the_line_for_the_agents_here_is_shown(home, capsys, acti
     with pytest.raises(SystemExit):
         cli.main(["agents", action])
     assert "for those: loadcap agents %s --codex --claude\n" % action in capsys.readouterr().err
+
+
+def test_uninstall_leaves_the_source_of_a_linked_claude_skill(home):
+    source = home / "shared" / "loadcap"
+    source.mkdir(parents=True)
+    skill = source / "SKILL.md"
+    with open(os.path.join(agents.SKILL_SRC, "SKILL.md"), encoding="utf-8") as f:
+        original = f.read()
+    skill.write_text(original, encoding="utf-8")
+    link = home / ".claude" / "skills" / "loadcap"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(source, target_is_directory=True)
+    agents.uninstall(["claude"])
+    assert skill.read_text(encoding="utf-8") == original
+
+
+def test_cursor_undo_keeps_the_source_of_a_linked_rule(home):
+    source = home / "shared.mdc"
+    source.write_text("My project rule\n")
+    link = home / agents.CURSOR_RULE
+    link.parent.mkdir(parents=True)
+    link.symlink_to(source)
+    agents.install([], cursor_dir=str(home))
+    agents.uninstall([], cursor_dir=str(home))
+    assert source.read_text() == "My project rule\n"
+    assert link.is_symlink()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes")
+def test_install_preserves_private_dotfile_mode(home):
+    source = home / "private.md"
+    source.write_text("My notes\n")
+    source.chmod(0o600)
+    link = home / ".codex" / "AGENTS.md"
+    link.parent.mkdir()
+    link.symlink_to(source)
+    previous = os.umask(0o022)
+    try:
+        agents.install(["codex"])
+    finally:
+        os.umask(previous)
+    assert source.stat().st_mode & 0o777 == 0o600
+
+
+def test_gemini_rules_use_the_same_home_as_the_extension(home, monkeypatch):
+    custom = home / "second"
+    monkeypatch.setenv("GEMINI_CLI_HOME", str(custom))
+    agents.install(["gemini"])
+    assert (custom / ".gemini" / "GEMINI.md").is_file()
+    assert not (home / ".gemini" / "GEMINI.md").exists()
+
+
+def test_a_linked_skill_or_rule_is_neither_written_nor_removed(home, capsys):
+    """Who made the link, and who else uses the file behind it, nobody can tell (`npx skills add` links skills like that)."""
+    old = home / "shared" / "loadcap"
+    old.mkdir(parents=True)
+    with open(os.path.join(agents.SKILL_SRC, "SKILL.md"), encoding="utf-8") as f:
+        text = f.read()
+    (old / "SKILL.md").write_text(text.replace(":7777", ":7001"), encoding="utf-8")      # (ours, for another port)
+    (home / ".claude" / "skills").mkdir(parents=True)
+    (home / ".claude" / "skills" / "loadcap").symlink_to(old, target_is_directory=True)
+    agents.install(["claude"])
+    assert "skills/loadcap is a link to %s" % os.path.realpath(str(old)) in capsys.readouterr().out
+    agents.uninstall(["claude"])
+    assert (old / "SKILL.md").read_text(encoding="utf-8") == text.replace(":7777", ":7001")
+    rule = home / agents.CURSOR_RULE
+    rule.parent.mkdir(parents=True)
+    rule.symlink_to(home / "gone.mdc")
+    agents.install([], cursor_dir=str(home))
+    assert rule.is_symlink() and not (home / "gone.mdc").exists() and "is a link to" in capsys.readouterr().out

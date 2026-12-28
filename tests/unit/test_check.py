@@ -19,7 +19,7 @@ quiet = {"say": lambda *_: None}
 
 @pytest.fixture(autouse=True)
 def _env(home, monkeypatch):
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "LOADCAP_HOOK") + check.NOT_OURS:
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "LOADCAP_HOOK") + check.NOT_OURS:
         monkeypatch.delenv(k, raising=False)
 
 
@@ -389,3 +389,10 @@ def test_the_whole_command(inst, home, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "ok     queue        works" in out and "TO DO  Codex        the hook works, but Codex skips it" in out
     assert "coordinator  " not in out.split("Does it work?")[1]                     # (the short part)
+
+
+def test_gemini_extension_with_old_rules_gets_actionable_advice(home, monkeypatch):
+    monkeypatch.delenv("GEMINI_CLI_HOME", raising=False)
+    os.makedirs(agents.extension_dir())
+    (home / ".gemini" / "GEMINI.md").write_text(agents.block().replace("loadcap run", "old text", 1))
+    assert "loadcap agents uninstall --gemini" in check.agent("gemini")[1]

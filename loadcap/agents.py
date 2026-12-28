@@ -28,7 +28,7 @@ SKILL_SRC = os.path.join(HERE, "agents", "skill", "loadcap")
 TARGETS = {
     "codex": (".codex", "CODEX_HOME", "AGENTS.md"),
     "claude": (".claude", "CLAUDE_CONFIG_DIR", "CLAUDE.md"),
-    "gemini": (".gemini", None, "GEMINI.md"),
+    "gemini": (".gemini", "GEMINI_CLI_HOME", "GEMINI.md"),
 }
 CURSOR_RULE = os.path.join(".cursor", "rules", "loadcap.mdc")
 _BLOCK_RE = re.compile(
@@ -54,7 +54,9 @@ def block():
 def config_dir(name):
     """The agent's config folder: where its variable points (as the agent itself does), or the one in ~."""
     folder, var, _ = TARGETS[name]
-    return (var and os.environ.get(var)) or os.path.join(os.path.expanduser("~"), folder)
+    if name == "gemini":        # (its variable names the home folder that .gemini is in)
+        return os.path.join(os.environ.get(var) or os.path.expanduser("~"), folder)
+    return os.environ.get(var) or os.path.join(os.path.expanduser("~"), folder)
 
 
 def target_path(name):
@@ -92,11 +94,15 @@ def _read(path):
 
 
 def _write(path, text):
-    path = os.path.realpath(path)       # (through a link, to the user's dotfiles)
+    """Through a link (to the user's dotfiles), and with the old file's permissions."""
+    path = os.path.realpath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".loadcap-tmp"
-    with open(tmp, "w", encoding="utf-8", newline=system.newline_of(path)) as f:
+    tmp, existed = path + ".loadcap-tmp", os.path.exists(path)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if existed else 0o666)
+    with os.fdopen(fd, "w", encoding="utf-8", newline=system.newline_of(path)) as f:
         f.write(text)
+    if existed:
+        shutil.copymode(path, tmp)
     os.replace(tmp, path)
 
 
@@ -189,6 +195,16 @@ def skill_is_taken():
     return os.path.lexists(dst) and (not os.path.isdir(dst) or os.path.lexists(os.path.join(dst, "SKILL.md"))) and not skill_is_ours()
 
 
+def _linked(*paths):
+    """The first of these that is a link. Who made it, and who else uses the file behind it, nobody can tell: a file of
+    loadcap's own is neither written nor removed through one."""
+    return next((p for p in paths if os.path.islink(p)), None)
+
+
+def _skill_link():
+    return _linked(skill_dir(), os.path.join(skill_dir(), "SKILL.md"))
+
+
 def _backup_skill(say):
     # not next to it: every folder in skills/ is a skill of its own
     bak = os.path.join(config_dir("claude"), "loadcap-skill.loadcap-backup-%s" % time.strftime("%Y%m%d-%H%M%S"))
@@ -205,10 +221,13 @@ def install_skill(say=print):
         say("claude: %s is not loadcap's own skill, or was changed, so it was left as it is" % dst)
         return
     existed = skill_is_ours()
+    if existed and _read(os.path.join(dst, "SKILL.md")) == text:
+        say("claude: %s already has the current loadcap skill (unchanged)" % dst)
+        return
+    if _skill_link():
+        say("claude: %s is a link to %s, so the skill there was left as it is" % (_skill_link(), os.path.realpath(_skill_link())))
+        return
     if existed:
-        if _read(os.path.join(dst, "SKILL.md")) == text:
-            say("claude: %s already has the current loadcap skill (unchanged)" % dst)
-            return
         _backup_skill(say)
     _write(os.path.join(dst, "SKILL.md"), text)
     say("claude: %s the loadcap skill in %s" % ("updated" if existed else "installed", dst))
@@ -218,9 +237,12 @@ def remove_skill(say=print):
     dst = skill_dir()
     if skill_is_taken():
         say("claude: %s is not loadcap's own skill, or was changed, so it was left as it is" % dst)
+    elif skill_is_ours() and _skill_link():
+        say("claude: %s is a link to %s, so the skill there was left as it is; without the link Claude Code doesn't see it"
+            % (_skill_link(), os.path.realpath(_skill_link())))
     elif skill_is_ours():
         os.remove(os.path.join(dst, "SKILL.md"))
-        if not os.path.islink(dst) and not os.listdir(dst):         # (files the user has put there stay)
+        if not os.listdir(dst):         # (files the user has put there stay)
             os.rmdir(dst)
         say("claude: removed the loadcap skill from %s" % dst)
 
@@ -253,9 +275,12 @@ def install(names, say=print, skill=True, cursor_dir=None):
         _note_other_folder(n, say)
     if cursor_root:
         path = os.path.join(cursor_root, CURSOR_RULE)
-        old = _read(path)
         text = cursor_rule_text()
-        if old == text:
+        link = _linked(path)
+        old = None if link else _read(path)
+        if link:
+            say("cursor: %s is a link to %s, so it was left as it is" % (path, os.path.realpath(path)))
+        elif old == text:
             say("cursor: %s is up to date (unchanged)" % path)
         else:
             say("cursor: %s %s" % ("updated" if old is not None else "wrote", path))
@@ -278,7 +303,9 @@ def uninstall(names, say=print, cursor_dir=None):
         _note_other_folder(n, say)
     if cursor_dir:
         path = os.path.join(os.path.abspath(cursor_dir), CURSOR_RULE)
-        if os.path.exists(path):
+        if _linked(path):
+            say("cursor: %s is a link to %s, so it was left as it is" % (path, os.path.realpath(path)))
+        elif os.path.exists(path):
             _backup(path, say)
             os.remove(path)
             say("cursor: removed %s" % path)

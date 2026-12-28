@@ -30,6 +30,7 @@ SYNTAX = {"if", "then", "elif", "else", "fi", "for", "foreach", "while", "until"
 CHANGES_PATH = {"source", ".", "export", "eval", "conda", "mamba", "micromamba", "nvm", "workon", "module"}
 # Variables that would change loadcap itself (a Python program), not only the command behind it.
 OURS_TOO = ("PYTHON", "LOADCAP_", "LD_", "DYLD_")
+QUEUED = re.compile(r"(^|[\s/])loadcap(\.exe)?\s+run(\s|$)")        # `loadcap run`, also behind `time` or in `bash -c "..."`
 ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 # $(nproc), $(sysctl -n hw.ncpu): plain words only, so the first ")" is the end
 SIMPLE_SUBST = re.compile(r"\$\([A-Za-z0-9_ ./=:-]*\)")
@@ -38,6 +39,10 @@ SIMPLE_VAR = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\}
 
 class Unsure(Exception):
     """Something this small parser does not handle: leave the whole command alone."""
+
+
+class RunsOn(Unsure):
+    """A package script that starts a server or a watcher: it would keep its lease for as long as that runs."""
 
 
 class NotInstalled(Unsure):
@@ -122,7 +127,7 @@ def _read_word(s, i):
 def parse(s):
     """The simple commands of a shell command line, in order. Raises Unsure (or ValueError/IndexError)
     for anything but simple commands joined by && || ; | and newlines, with ordinary redirections."""
-    pipeline = 0
+    pipeline, piped = 0, False
     cmds = [Command(pipeline)]
     i = 0
     while i < len(s):
@@ -134,13 +139,17 @@ def parse(s):
         elif c == "#":
             while i < len(s) and s[i] != "\n":
                 i += 1
+        elif c == "\n" and piped and not cmds[-1].words and not cmds[-1].redirected:
+            i += 1                          # (after `|` the pipeline goes on in the next line)
         elif two in ("&&", "||") or c in ";\n":
             if two == ";;":
                 raise Unsure("case")
             pipeline += 1
+            piped = False
             cmds.append(Command(pipeline))
             i += 2 if two in ("&&", "||") else 1
         elif c == "|":
+            piped = True
             cmds.append(Command(pipeline))
             i += 2 if two == "|&" else 1
         elif c in "<>" or two == "&>":
@@ -364,7 +373,7 @@ RUNNERS = {
 RUNNERS["gtimeout"] = RUNNERS["timeout"]
 UV_RUN = (("--frozen", "--locked", "--no-sync", "--isolated", "--all-extras", "--all-groups", "--dev", "--no-dev", "--"),
           ("--with", "--extra", "--group", "-p", "--python", "--package"))
-# In a package script: `next build && next start` would keep its lease for as long as the server runs
+# Subcommands and programs that run until somebody ends them (see RunsOn)
 SERVES = ("start", "dev", "develop", "serve", "preview")
 SERVE_TOOLS = {"next", "vite", "nuxt", "nuxi", "astro", "gatsby", "ng", "webpack", "turbo", "nx"}
 SERVERS = {"nodemon", "serve", "http-server", "webpack-dev-server"}
@@ -430,17 +439,34 @@ def unwrap(argv):
     return argv
 
 
-def _serves(words):
-    """Does this command of a package script start a server, which runs until somebody ends it?"""
+def _runs_on(words):
+    """Does this command of a package script start a server or a watcher, which runs until somebody ends it?"""
     argv = unwrap(words)
     if not argv:
         return False
     prog, args = re.sub(r"(?<=.)@.*$", "", os.path.basename(argv[0])), argv[1:]
     if prog in SERVERS or (prog == "vite" and not _sub(args, "build", "optimize")):
         return True
+    if any(a in ("--watch", "--watchAll", "--watch=true", "--watchAll=true") for a in args):
+        return True
     if prog in PM_EXEC or prog in ("turbo", "nx"):
         args = args[1:] if args[:1] in (["run"], ["run-script"]) else args
     return (prog in PM_EXEC or prog in SERVE_TOOLS) and bool(_sub(args, *SERVES))
+
+
+def _steps(script, cwd, depth):
+    """What heavy() says about each command of a package script that is heavy."""
+    hits = []
+    for c in parse(script):
+        words = [w.text for w in c.words]
+        while words and ASSIGN.match(words[0]):
+            words = words[1:]
+        if _runs_on(words):
+            raise RunsOn()
+        hit = heavy(words, cwd, depth + 1)
+        if hit:
+            hits.append(hit)
+    return hits
 
 
 def _package_script(argv, cwd, depth):
@@ -466,22 +492,25 @@ def _package_script(argv, cwd, depth):
         if os.path.dirname(d) == d:
             break
         d = os.path.dirname(d)
-    script = None
+    scripts = {}
     if os.path.isfile(os.path.join(d, "package.json")):
         with open(os.path.join(d, "package.json"), encoding="utf-8") as f:
-            script = (json.load(f).get("scripts") or {}).get(name)
-    if not script:
+            scripts = json.load(f).get("scripts") or {}
+    if not scripts.get(name):
         return None if ran else heavy(args, cwd, depth + 1)       # `yarn next build`: a program, not a script
-    hits = []
-    for c in parse(script):
-        words = [w.text for w in c.words]
-        while words and ASSIGN.match(words[0]):
-            words = words[1:]
-        if _serves(words):
-            return None
-        hit = heavy(words, d, depth + 1)
-        if hit:
-            hits.append(hit)
+    try:
+        hits = _steps(scripts[name], d, depth)
+        for around in ("pre" + name, "post" + name):              # (run with it; only a server in them matters here)
+            try:
+                _steps(scripts.get(around) or "", d, depth)
+            except RunsOn:
+                raise
+            except (Unsure, ValueError, IndexError):
+                pass
+    except RunsOn:
+        if depth:
+            raise                           # (the script that runs this one must not be queued either)
+        return None
     if not hits:
         return None
     return ("%s %s%s" % (prog, "run " if ran else "", name),
@@ -661,8 +690,8 @@ def _insertion(cmd, cwd, path_changed, agent):
         return None
     if any(n.startswith("PYTHON") for n in names):
         # PYTHONPATH=src pytest: meant for the command, not for loadcap, which is a Python program too
-        if not all(w.static for w in words[first:k]):
-            return None
+        if not all(w.static for w in words[first:k]) or any(n.endswith("+") for n in names):
+            return None                     # (`A+=x` adds to the shell's variable; for env it is a variable named `A+`)
         return (words[first].start, "env ") + hit
     return (words[k].start, "") + hit
 
@@ -688,6 +717,7 @@ def rewrite(command, cwd, agent, env=os.environ):
             return None
         path_changed = path_changed or name in CHANGES_PATH or name.startswith(("PATH=", "PATH+="))
     pipelines = [c.pipeline for c, _ in found]
+    pipelines += {c.pipeline for c in cmds if QUEUED.search(" ".join(w.text for w in c.words))} & set(pipelines)
     if not found or len(set(pipelines)) < len(pipelines):
         return None     # (two leases in one pipeline could wait for each other for ever)
     exe = find_loadcap()

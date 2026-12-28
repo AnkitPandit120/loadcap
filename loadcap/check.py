@@ -321,6 +321,8 @@ def agent(name, up=True):
         return NOTE, "does not know about loadcap yet: loadcap agents install --%s%s" % (name, " --hooks" if has_hooks else "")
     again = "loadcap agents install --%s%s" % (name, " --hooks" if hook else "")
     if has_rules and agents.block().strip() not in rules:
+        if name == "gemini" and os.path.isdir(agents.extension_dir()):      # (install adds nothing next to the extension)
+            again = "loadcap agents uninstall --gemini (the loadcap extension has them too)"
         return TODO, "has the rules of another loadcap version or port: %s" % again
     if hook is None:
         return OK, "its instructions have loadcap's rules%s" % ("; the hook, which catches builds the agent forgets to queue, is not installed (%s --hooks)"

@@ -65,7 +65,8 @@ loadcap agents show
 | `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json`. Gemini CLI's hook comes with [its extension](#gemini-clis-extension) |
 
 When `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set, everything goes to that folder instead of `~/.codex` or `~/.claude`, as
-the agents themselves do. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
+the agents themselves do. `GEMINI_CLI_HOME` moves the folder that `.gemini` is in. A Claude skill or Cursor rule named loadcap that is a
+link stays as it is, on install and on uninstall. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
 other folder.) The rules and the skill name the coordinator's address as it is in this shell (`LOADCAP_PORT`).
 
 How it edits files (`loadcap/agents.py`):

@@ -211,7 +211,7 @@ Outside the home folder:
 |---|---|
 | `~/Library/LaunchAgents/dev.loadcap.coordinator.plist` | macOS launchd user agent (`loadcap install`). |
 | `~/.config/systemd/user/loadcap.service` | Linux systemd user unit (`loadcap install`). |
-| `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.claude/skills/loadcap/`, `~/.gemini/GEMINI.md`, `<project>/.cursor/rules/loadcap.mdc` | Agent rules, only if you run `loadcap agents install` (`$CODEX_HOME` and `$CLAUDE_CONFIG_DIR` instead of `~/.codex` and `~/.claude` when they are set). Backups are written next to each changed file. |
+| `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.claude/skills/loadcap/`, `~/.gemini/GEMINI.md`, `<project>/.cursor/rules/loadcap.mdc` | Agent rules, only if you run `loadcap agents install` (`$CODEX_HOME`, `$CLAUDE_CONFIG_DIR` and `$GEMINI_CLI_HOME/.gemini` instead of `~/.codex`, `~/.claude` and `~/.gemini` when they are set). Backups are written next to each changed file. |
 
 `loadcap uninstall` removes the service and keeps the home folder; `loadcap uninstall --purge` also
 deletes the home folder. If removal is incomplete or cannot be verified, the command reports the

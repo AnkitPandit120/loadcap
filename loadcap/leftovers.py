@@ -394,7 +394,7 @@ def _weigh(item, agents, now, min_age):
             doubts.append("it has a window")
     hup = [p.ignores_hangup() for p in item.tree]
     if any(hup):
-        doubts.append("it was told to outlive its terminal (nohup)")
+        doubts.append("it ignores the end of its terminal, as after nohup")
     elif None in hup:
         doubts.append("can't tell whether it was started with nohup")
     script = kinds.shell_script(item.root.argv)
