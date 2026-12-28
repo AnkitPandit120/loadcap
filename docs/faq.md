@@ -139,7 +139,7 @@ What does not work yet. Each of these is refused with a message, except where no
 - the training client (`loadcap.client`),
 - `loadcap run` inside an agent's sandbox that blocks `127.0.0.1`: the command runs without the queue, and says so,
 - pausing jobs before sleep, slowing agent processes that are not behind `loadcap run`, and GPU utilisation: these do not
-  happen, as on Linux.
+  happen, without a message.
 
 `loadcap init` does not ask about agents there. Add the rules with `loadcap agents install`.
 

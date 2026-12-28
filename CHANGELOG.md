@@ -7,7 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-**After upgrading, run `loadcap init` again.** This restarts the coordinator so the changes take effect.
+**After upgrading, restart the coordinator**: run `loadcap init` again if it starts at login, or else `loadcap shutdown` and then `loadcap start`.
 
 ### Added
 
@@ -21,7 +21,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On Linux with systemd, loadcap pauses jobs before the machine sleeps and resumes them on wake, as on macOS. logind waits 5 s for them unless you allow more ([details](docs/faq.md#what-happens-to-my-job-when-the-laptop-sleeps)). Thanks to @Nitjsefnie (#98).
 - On Linux, loadcap reads fan speeds and the CPU temperature from `hwmon`, so `loadcap fan` works there too, on machines whose fans the kernel can read ([thermal states](docs/faq.md)). Thanks to @Nitjsefnie (#86).
 - `loadcap status` now shows each waiting job's place in the queue and what it is waiting for, for example `build 2 [number 1 in the queue, waiting for CPU cores (16 of 18 in use)]`. Thanks to @gravion-ux (#62).
-- `loadcap status --json` prints the jobs, their places in the queue and what they wait for, for other tools ([fields](docs/agent-integration.md#the-queue-for-other-tools-loadcap-status---json)). When the coordinator doesn't answer, it says so instead of showing an empty queue. The idea and the fields come from @joinwell52-AI (#88).
+- `loadcap status --json` gives other tools the jobs, their places in the queue and what they wait for ([fields](docs/agent-integration.md#the-queue-for-other-tools-loadcap-status---json)). When the coordinator doesn't answer, it says so instead of showing an empty queue. The idea and the fields come from @joinwell52-AI (#88).
 - `loadcap status` works in Codex's default sandbox: a short view of the running and waiting jobs with their place and reason. When the coordinator isn't running or the view is old, it says so instead of showing an empty queue. `"sandbox_queue": false` turns it off ([details](docs/agent-integration.md#codex-and-its-sandbox)) (#61).
 - The MCP `list_jobs` tool now includes `queue_position` for waiting jobs when the coordinator provides it. Thanks to @YousufJumani (#67).
 - The plugin for Claude Code and Codex helps when loadcap isn't installed yet: `/loadcap:setup` (`$loadcap:setup` in Codex) shows the line to run, starts loadcap after your yes, and proves that the queue works. When a heavy command runs without loadcap, one line tells you about it, at most once per session and three times in all.
@@ -32,7 +32,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- When `loadcap run` or `would_fit` refuses a size that can never fit, the message now names the machine's core count or the largest memory request that is possible, so that the next try works. Thanks to @Alexander683 (#114).
+- When `loadcap run` or `would_fit` refuses a size that can never fit, the message now names the machine's core count or the largest memory request that is possible. Thanks to @Alexander683 (#114).
 - `loadcap sizes` and `loadcap run` show durations of at least 24 hours in days and hours. Thanks to @Aditya27-02 (#85).
 - `loadcap init` in a terminal asks whether to set up the agents it finds too (rules and hook), and names the files first. Enter means no. Scripts without a terminal, pipes, CI, coding agents and `--agents` see no question. At the end it tries the queue and your agents' hooks and says what is left to do.
 - `loadcap start` names the dashboard and what to do next, `loadcap agents install` says how to undo it, and `loadcap uninstall` says that it stopped the coordinator and how to remove the package. Before anything is set up, `loadcap doctor` suggests `loadcap start` instead of the login service.
@@ -52,10 +52,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Stop on a job that is still waiting leaves it paused. Before, its `loadcap run` turned that into a cancelled job a moment later.
 - `loadcap run` no longer leaves a second entry in the history when the answer to its first request got lost, and time spent telling a slow coordinator no longer counts as run time.
 - `loadcap agents install`, `uninstall` and `loadcap init` write through a linked `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` to your dotfiles. They used to replace the link with a separate file.
-- `loadcap agents install` and `uninstall` leave a Claude skill named `loadcap` alone when it is your own or has your changes, and so are files next to it.
+- `loadcap agents install` and `uninstall` leave a Claude skill named `loadcap` alone when it is your own or has your changes, and the files next to it too.
 - The agent hook now waits up to 3 seconds for the coordinator instead of 1, so heavy commands still queue when the machine is overloaded and slow to answer (#53).
 - The agent hook now looks through `cross-env` (also with `npx` and in `package.json` scripts), `caffeinate`, `env` options such as `-u` and `-i`, and `nice -10`. Thanks to @Alexander683 (#99).
-- The agent hook leaves `nx run-many -t serve` alone, and package scripts that also start a server, such as `next build && next start`. They kept their place in the queue for as long as the server ran.
+- The agent hook leaves `nx run-many -t serve` alone, and package scripts that also start a server, such as `next build && next start`. They kept their place in the queue for as long as the server ran. The build in such a script isn't queued either.
 - A plain `loadcap run` command is paused at once before the machine sleeps. Before, it ran on, and closing the lid of a Mac had to wait up to 20 seconds for it.
 - `loadcap doctor` and `loadcap init` recognize the plugin when it comes from another marketplace than loadcap's own. They used to offer a second hook.
 - The package now contains the license of React, which the dashboard uses.

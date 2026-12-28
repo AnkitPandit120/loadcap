@@ -27,7 +27,7 @@ except ImportError:         # the MCP bundle has no dependencies: it asks the co
     psutil = None
 
 UNSUPPORTED = {
-    "fan": "the fan limit needs fan readings, which loadcap only has on macOS",
+    "fan": "the fan limit needs fan readings, which loadcap does not have on Windows",
     "awake": "`loadcap awake` is not supported on Windows yet",
     "relaunch": "loadcap cannot start a command again by itself on Windows yet: start it again yourself, or let its agent do it",
     "hooks": "the agents' hook is not supported on Windows yet; the rules work: leave out --hooks",
