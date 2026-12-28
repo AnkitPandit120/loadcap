@@ -308,7 +308,10 @@ run `loadcap start`. [Check jobs that finished during the outage](docs/faq.md#wh
 [FAQ](docs/faq.md) · [Configuration](docs/configuration.md) · [Website and guides](https://ibrahem-al.github.io/loadcap/) ·
 [Diagnose a slow Mac](https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/) ·
 [Limit CPU](https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/) ·
-[Limit memory](https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/)
+[Limit memory](https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/) ·
+[Codex and memory](https://ibrahem-al.github.io/loadcap/codex-subagents-memory-mac/) ·
+[Cargo in Codex worktrees](https://ibrahem-al.github.io/loadcap/codex-worktrees-cargo-target/) ·
+[Exit code 137 in Codex](https://ibrahem-al.github.io/loadcap/codex-exit-code-137/)
 
 ## Roadmap
 

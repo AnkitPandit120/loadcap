@@ -151,14 +151,17 @@ Queued leases: 1</span><span data-t="9.7" data-s="b"></span><span data-t="10" da
   <section class="sec split" id="install" aria-labelledby="inst-h">
     <div>
       <h2 id="inst-h">Install</h2>
-      <p>Want to see a job wait first? <a href="https://github.com/Ibrahem-al/loadcap#quickstart">Try the queue</a> without installing a login service or editing agent files.</p>
+      <p>Try the queue first. The login service and the lines in your agents’ files come later, if you want them.</p>
     </div>
     <div class="steps">
       <div>
-        <h3>1. Install loadcap and start its service</h3>
+        <h3>1. Install loadcap and see a job wait</h3>
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap
-loadcap init</code></pre></div>
-        <p>Without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>, then <code>loadcap init</code>. To upgrade later: <code>brew upgrade loadcap</code> (or <code>pipx upgrade loadcap</code>, <code>uv tool upgrade loadcap</code>), then <code>loadcap init</code> again.</p>
+loadcap start
+loadcap doctor</code></pre></div>
+        <p>On Linux, or without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
+        <p><code>loadcap doctor</code> starts two short jobs, and the second waits for the first. <code>loadcap shutdown</code> ends the trial.</p>
+        <p>To keep it, run <code>loadcap init</code>: it starts loadcap at every login. Run it again after an upgrade (<code>brew upgrade loadcap</code>, <code>pipx upgrade loadcap</code> or <code>uv tool upgrade loadcap</code>).</p>
       </div>
       <div>
         <h3>2. Run something heavy through it</h3>

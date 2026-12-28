@@ -232,5 +232,5 @@ def run(say=print, quick=False):
             "could be checked" if any(ln[2].startswith(check.UNCHECKED) for ln in lines) else "is set up",
             "" if any(ln[:2] == (OK, "queue") for ln in lines) else " (the queue was not tried)"))
         if sys.stdout.isatty():         # (for a person: an agent could take it for something to do)
-            say("Do you use loadcap? Tell us what you run through it: " + TELL_US)
+            say("Tell us what you run through loadcap: " + TELL_US)
     return 1 if n else 0
