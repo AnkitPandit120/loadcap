@@ -240,12 +240,14 @@ def test_no_file_yet(server):
 
 
 @pytest.mark.parametrize("change, words", [
-    ({"at": time.time() - 600}, "is 10 min old, so it is not shown"), ({"at": time.time() + 9000}, "in the future"),
+    ({"age": 600}, "is 10 min old, so it is not shown"), ({"age": -9000}, "in the future"),
     ({"at": "now"}, "cannot be read"), ({"at": float("nan")}, "cannot be read"), ({"v": 2}, "another version"),
     ({"jobs": {}}, "cannot be read"), ({"jobs": [1]}, "cannot be read"), ({"jobs": [{"label": 1, "state": "x"}]}, "cannot be read"),
     ({"jobs": [{"label": "a", "state": "x", "position": "1"}]}, "cannot be read"), ({"private": -1}, "cannot be read"),
     ({"jobs": [{"label": "a", "state": "x"}] * 51}, "cannot be read")])
 def test_a_wrong_or_old_file(server, change, words):
+    if "age" in change:             # (counted from now: the tests are loaded minutes before the last one runs)
+        change = {"at": time.time() - change["age"]}
     write(server, change)
     refused(words)
 
