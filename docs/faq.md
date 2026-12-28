@@ -43,13 +43,13 @@ Use `loadcap shutdown` to stop that instance, or `loadcap init` to restore the l
 
 ### Why is my fan still loud after `loadcap fan quiet`?
 
-On macOS, loadcap slows jobs when the fastest fan stays above 2,000 RPM for six seconds.
-macOS controls fan speed. Other programs can still keep the machine busy.
+loadcap slows jobs when the fastest fan stays above 2,000 RPM for six seconds.
+The system controls fan speed. Other programs can still keep the machine busy.
 
 Run `loadcap status` and check again after a few seconds.
 
-- **`Fans: n/a` and `status=no_readings`** mean loadcap has no usable reading. Linux has no fan
-  monitoring. On a Mac with fans, check for `~/.loadcap/bin/fanwatch`. If it is missing, install the
+- **`Fans: n/a` and `status=no_readings`** mean loadcap has no usable reading. On Linux that is a
+  machine whose fans [the kernel does not show](#does-it-run-on-linux). On a Mac with fans, check for `~/.loadcap/bin/fanwatch`. If it is missing, install the
   Xcode Command Line Tools and rerun `loadcap init` to build it. This also installs the login service.
   [Isolated instances](configuration.md#another-port) skip fan monitoring by default.
 - **`level=0`** means the fan limit is not slowing jobs. A higher level means it is.
@@ -181,7 +181,7 @@ Those set how the kernel schedules processes you point them at. loadcap works on
 - **Pause, resume and checkpoints.** Jobs can be frozen, stopped with their memory freed and relaunched,
   and training jobs save and restore their exact state.
 - **Live caps.** `loadcap cap 30` holds the CPU use of loadcap jobs near a target; `loadcap fan quiet`
-  slows them to keep the fans down (macOS).
+  slows them to keep the fans down (macOS, and Linux where the kernel shows the fans).
 
 loadcap uses `taskpolicy` itself on macOS for background priority. cgroups v2 would be a better backend
 on Linux than signal slicing and is on the roadmap.
