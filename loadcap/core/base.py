@@ -297,7 +297,7 @@ class CoreBase(object):
                 rpm < self.fan_min + HEAT_LIMIT_OVER_MIN_RPM:
             # (the fans never spin slower than their minimum: under a limit this close to it they would count as
             # "over" or "not quiet yet" for good, and jobs would stay slowed or paused)
-            raise ApiError(400, "fan_max_rpm %d is too low: this Mac's fans never spin slower than %d RPM, and a limit "
+            raise ApiError(400, "fan_max_rpm %d is too low: the fans never spin slower than %d RPM, and a limit "
                                 "under %d RPM (their minimum + %d) could never be met, so jobs would stay slowed or "
                                 "paused. Choose %d or more" % (rpm, self.fan_min, self.fan_min + HEAT_LIMIT_OVER_MIN_RPM,
                                                               HEAT_LIMIT_OVER_MIN_RPM, self.fan_min + HEAT_LIMIT_OVER_MIN_RPM))

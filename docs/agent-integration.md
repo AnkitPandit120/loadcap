@@ -743,7 +743,8 @@ last column is what the dashboard's history shows, and the `end_reason` and `rea
 | It could not be started | 127 (not found) or 126 | Failed to start, with the reason |
 | It went over its [memory limit](#a-hard-memory-limit) | **122** | Failed, “ended at its memory limit” |
 | You cancelled it | 143, or **1** when it was still waiting | Cancelled |
-| You stopped it (`loadcap stop`), or [the guard](architecture.md#the-swapram-guard) did | 143, or **1** when it was still waiting | not over: Paused, until you resume or cancel it |
+| You stopped it (`loadcap stop`) | 143, or **1** when it was still waiting | not over: Paused, until you resume or cancel it |
+| [The guard](architecture.md#the-swapram-guard) stopped it because memory ran short | 143 | Failed. In the API the `reason` is `guard` |
 | It [gave up waiting](#giving-up-after-a-while---max-wait) and never ran | **75** | Cancelled, “gave up waiting” |
 | You left the queue with Ctrl-C, so it never ran | 130 | Cancelled |
 | The request can never fit, so it never ran | **1** | Refused, with the reason |
