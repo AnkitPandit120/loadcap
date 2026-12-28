@@ -378,6 +378,8 @@ loadcap sizes forget     # forget all of it
 loadcap sizes off        # stop learning and using it (on: start again)
 ```
 
+`loadcap sizes` shows the last run in days and hours once 24 hours have passed (for example, `21 d 0 h ago`).
+
 The [hook](#the-hook-wrapping-heavy-commands-automatically) estimates sizes from the command. An estimate counts less than a
 learned size and more than the plain default (`estimated from the command` in the line above), and it is cut to fit in the
 same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the

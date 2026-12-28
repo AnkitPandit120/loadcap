@@ -14,7 +14,9 @@ def ago(seconds):
         return "%d s" % s
     if s < 3600:
         return "%d min" % (s // 60)
-    return "%d h %d min" % (s // 3600, s % 3600 // 60)
+    if s < 86400:
+        return "%d h %d min" % (s // 3600, s % 3600 // 60)
+    return "%d d %d h" % (s // 86400, s % 86400 // 3600)
 
 
 def plain(text, limit=40):

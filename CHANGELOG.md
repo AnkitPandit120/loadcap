@@ -7,6 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- `loadcap sizes` and `loadcap run` show durations of at least 24 hours in days and hours.
+
 ### Added
 
 - A second Claude plugin with instructions only, no hook and no script, in `packaging/claude-directory`: Claude's plugin directory takes hooks only from verified organizations. The full plugin is still the one in this repository's own marketplace.

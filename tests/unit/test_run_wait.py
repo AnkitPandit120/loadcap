@@ -61,3 +61,12 @@ def test_get_leases_names_the_place_the_free_room_and_the_holder(tmp_path):
     held = rows[waiting[0]]["held_by"]
     assert len(held) == 1 and held[0]["label"] == "big build" and held[0]["since"] and held[0]["ram_gb"] == 20
     assert all("free" not in l for l in rows.values() if l["status"] == "granted")
+
+
+def test_ago_switches_to_days_at_24_hours():
+    assert run_wait.ago(59) == "59 s"
+    assert run_wait.ago(3600) == "1 h 0 min"
+    assert run_wait.ago(86400 - 1) == "23 h 59 min"
+    assert run_wait.ago(86400) == "1 d 0 h"
+    assert run_wait.ago(21 * 86400 + 600) == "21 d 0 h"
+    assert run_wait.ago(21 * 86400 + 7200) == "21 d 2 h"
