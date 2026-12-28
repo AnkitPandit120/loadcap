@@ -275,6 +275,9 @@ def _not_started(cmd, e):
     return 127 if missing else 126
 
 
+CANCELLED = "loadcap run: the job was cancelled before its command had started; the command was not run"
+
+
 def cmd_run(args):
     global _box
     cmd = args.cmd
@@ -411,6 +414,9 @@ def cmd_run(args):
         workers = run_workers.Workers(args.cpu, cmd, cwd, off=args.no_worker_limits)
         about = run_sizes.job_fields(cmd, cwd, workers.size_word())
         jr = open_job()
+        if jr.get("state") == "finished":       # (the first answer got lost, and somebody cancelled the job meanwhile)
+            print(CANCELLED, file=sys.stderr)
+            return 1
         sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
                                  {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""),
                                  usual_sizes.usual(cmd))
@@ -452,6 +458,10 @@ def cmd_run(args):
                 never_ran = {"end_reason": "refused"}
                 return 1
 
+        limit.check()           # (exits: the answers took so long that the time is well over)
+        if run_retry.cancelled(api, jid):
+            print(CANCELLED, file=sys.stderr)
+            return 1
         if not args.quiet and run_wait.alone(cur):
             print(run_wait.alone(cur), file=sys.stderr, flush=True)
         if workers.line() and not args.quiet:
@@ -536,7 +546,8 @@ def cmd_sizes(args):
         api("PUT", "/settings", {"learn_sizes": args.action == "on"})
     st = api("GET", "/sizes")
     if not st["on"]:
-        print("learning is off: `loadcap run` without --cpu/--ram asks for 2 cores and 2 GB (`loadcap sizes on` turns it on)")
+        print("learning is off: `loadcap run` without --cpu/--ram asks for the usual size of a well-known command, or 2 cores and 2 GB "
+              "(`loadcap sizes on` turns it on)")
     elif not st["sizes"]:
         print("nothing learned yet")
     else:

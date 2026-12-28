@@ -85,6 +85,14 @@ def ended_by_user(job):
     return job.get("state") == "finished" or (job.get("desired") == "paused" and job.get("reason") == "user")
 
 
+def cancelled(api, jid):
+    """Asked once, right before the command starts: a Cancel that came after the grant has given its lease back. No answer is a no."""
+    try:
+        return api("GET", "/jobs/%s" % jid, timeout=2).get("state") == "finished"
+    except Exception:
+        return False
+
+
 class Tidy(object):
     """What `loadcap run` leaves behind in a coordinator that does not answer now: a job, a lease, a session. When it
     is back they must not hold the machine for a command that runs without them. runs: the command does run (directly),

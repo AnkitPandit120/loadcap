@@ -358,3 +358,16 @@ def test_with_a_running_coordinator(tmp_path):
         r = go("run", "--cpu", "1", "--ram", "0", "--", "echo", "ran")
         assert (r.returncode, r.stdout) == (0, "ran\n") and "took its place in the queue back" in r.stderr
         assert "Kept places" not in go("status").stdout
+
+
+def test_a_slow_job_reply_does_not_start_a_command_past_its_deadline(world, run):
+    world.free()
+    create = world.core.create_job
+
+    def slow_reply(body):
+        reply = create(body)
+        world.sleep(7)  # longer than the deadline and the five seconds allowed for a restart
+        return reply
+
+    world.core.create_job = slow_reply
+    assert gave_up(run("--max-wait", "1"))

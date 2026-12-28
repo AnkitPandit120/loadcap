@@ -27,7 +27,10 @@ class JobsMixin(object):
         if waiter[0] and not b.get("pid"):
             # `loadcap run` got no answer and asks again: one command is one job
             j = self.db.one("SELECT * FROM jobs WHERE session_id IS ? AND waiter_pid=? AND waiter_birth=? AND pid IS NULL AND "
-                            "state='running' AND label=?", (sid, waiter[0], waiter[1], text(b.get("label") or "", 200)))
+                            "(state='running' OR state='finished' AND cancel_requested=1) AND label=? ORDER BY created_at DESC",
+                            (sid, waiter[0], waiter[1], text(b.get("label") or "", 200)))
+            if j and j["state"] == "finished":      # (cancelled before it could hear of its job: it must not start)
+                return {"job_id": j["id"], "state": "finished"}
             if j:
                 learned = self.learn_start(j["id"], b)
                 return dict({"job_id": j["id"], "state": "running"}, **({"learned": learned} if learned else {}))
