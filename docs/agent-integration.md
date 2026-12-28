@@ -166,7 +166,7 @@ claude plugin marketplace add Ibrahem-al/loadcap
 claude plugin install loadcap@loadcap
 ```
 
-For Gemini CLI the extension is the only way to get the hook (in releases after 0.4.0):
+For Gemini CLI the extension is the only way to get the hook (since 0.5.0):
 
 ```bash
 gemini extensions install https://github.com/Ibrahem-al/loadcap
