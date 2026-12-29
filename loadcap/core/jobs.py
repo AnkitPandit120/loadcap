@@ -262,13 +262,15 @@ class JobsMixin(object):
         this coordinator's memory (see _authority)."""
         pid = int(fnum(b.get("pid"), 0) or 0) or None
         is_self = bool(pid) and b.get("self_pid") is True and j["backend"] == "mac"
-        is_pgid = False
+        is_pgid = over = False
         if is_self and b.get("self_pgid") is True:
             try:
                 is_pgid = (os.getpgid(pid) == pid and pid != os.getpgrp() and pid not in (os.getpid(), os.getppid()))
+            except ProcessLookupError:
+                over = True         # a command of `loadcap run` that has ended already: no process that reports by itself (plain_run)
             except OSError:
-                is_pgid = False
-        f = {"pid": pid, "pid_self": is_self and not is_pgid}
+                pass
+        f = {"pid": pid, "pid_self": is_self and not is_pgid and not over}
         if pid is None:
             f["pid_started"] = None
         elif is_self or pid != j["pid"] or j.get("pid_started") is None or j["exited"]:

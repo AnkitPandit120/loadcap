@@ -211,6 +211,17 @@ def test_the_end_is_awaited_while_loadcap_run_is_there(world):
     assert (j["state"], j["end_reason"], j["reason"], j["run_s"]) == ("finished", "done", None, 3)
 
 
+def test_a_command_that_is_over_before_we_hear_of_it_has_not_crashed(world):
+    jid, _ = world.job(started=False)
+    p = world.sleeper()
+    world.kill(p)
+    world.core.progress(jid, {"pid": p.pid, "self_pid": True, "self_pgid": True, "step": 0})
+    world.core.check_jobs()                                 # just now, before its `loadcap run` says how it ended
+    assert world.ends(jid) == ("running", None)
+    world.core.report_state(jid, {"state": "finished", "exited": True, "wrapper": True, "end_reason": "done"})
+    assert world.ends(jid) == ("finished", "done") and world.lease_status() == "released"
+
+
 def test_a_paused_command_that_goes_on_and_ends_while_we_are_away(world):
     jid, p = world.job()
     world.core.request_pause(jid)
