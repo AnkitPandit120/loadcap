@@ -51,6 +51,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - `loadcap awake` on Linux no longer says the machine is kept awake when `systemd-inhibit` is refused, as it is over SSH by default: it now says the machine is not kept awake, shows the refusal, and exits with status 1. Thanks to @zhuzihao0912-ui (#118).
+- A build under `loadcap cap` or `loadcap fan`, or resumed after a pause, could hang for good on macOS and Linux with tools that give each command a process group of its own, such as Ninja and Turborepo. A command that was stopped at the moment it got its group was never continued.
 - When memory runs short, the guard first asks the job to stop that uses far more memory than it asked for, and says so (`it asked for 4 GB, uses 65 GB`). Before, it took the newest job of the lowest priority, however small, one after another ([details](docs/architecture.md#whom-the-guard-asks-first)).
 - The plugins for Claude Code and Codex and the Gemini CLI extension start their hook with the system's `python3`. Before, they took the first one in `PATH`, which can be in a project's own `.venv/bin`, where a command inside the agent's sandbox can write, while the hook runs outside of it. Hooks from `loadcap agents install --hooks` were not affected.
 - `loadcap agents install` and `uninstall` now only replace or remove a complete marker block, so your own notes stay when a marker is missing. Thanks to @Alexander683 (#105).

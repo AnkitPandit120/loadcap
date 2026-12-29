@@ -10,8 +10,8 @@ from .. import system
 from ..system import os, signal
 from .config import (DESC_SCAN_S, HEAT_SLICE_S, LOG, PEER_STALE_S, PID_START_TOLERANCE_S, PS, TASKPOLICY,
     TIER3_BG_CPU_PCT, TIER3_DUTY_FLOOR, TIER3_HOT_CPU_PCT, TIER3_HOT_HOLD_S)
-from .procs import (_is_interactive_tty_child, discover_agent_children, group_members, has_terminal, job_descendants,
-    now, proc_backgrounded, proc_started, proc_state, ps_lstart, write_external_cap)
+from .procs import (_is_interactive_tty_child, discover_agent_children, group_members, group_others, has_terminal,
+    job_descendants, now, proc_backgrounded, proc_started, proc_state, ps_lstart, write_external_cap)
 
 
 class ThrottleMixin(object):
@@ -44,10 +44,12 @@ class ThrottleMixin(object):
         with self._throttle_lock:
             if self._wd_note("s", kind, int(pid)):
                 self._stopped_now[(kind, int(pid))] = started
+                self._note_outside(kind, int(pid))
                 if self._throttle_signal(kind, int(pid), started, signal.SIGSTOP):
                     stopped_ok = True
                 elif not system.still_held(int(pid)):       # (else _continue_leftovers continues the rest)
                     self._stopped_now.pop((kind, int(pid)), None)
+                    self._outside.pop(int(pid), None)
                     self._wd_note("c", kind, int(pid))
             if stopped_ok:
                 for cp, cs in extras:
@@ -380,6 +382,25 @@ class ThrottleMixin(object):
                     if self._pid_reused(key[1], started) or self._throttle_signal(key[0], key[1], None, signal.SIGCONT) or self._stop_target_gone(key, started):
                         self._stopped_now.pop(key, None)
                         self._wd_note("c", key[0], key[1])
+                        if key[0] == "group":
+                            self._continue_strays(key[1])
+
+    def _note_outside(self, kind, pid):
+        """Right before the SIGSTOP for a group (see _continue_strays)."""
+        if kind == "group" and pid not in self._outside:
+            self._outside[pid] = group_others(pid)
+
+    def _continue_strays(self, pgid):
+        """ninja, turbo and others give every command a group of its own, right after the fork. If the SIGSTOP for their group comes at
+        that moment, the command takes it along, and the SIGCONT for the group misses it: the build would hang for good. What was
+        outside before the SIGSTOP was not hit by it: if it is stopped, somebody else did that. Under _throttle_lock."""
+        before = self._outside.pop(pgid, ())
+        for pid in group_others(pgid):
+            try:
+                if pid not in before and not {("pid", pid), ("group", os.getpgid(pid))} & set(self._stopped_now):
+                    self._throttle_signal("pid", pid, None, signal.SIGCONT)
+            except OSError:         # (it has ended)
+                pass
 
     @staticmethod
     def _pid_reused(pid, started):
@@ -624,8 +645,10 @@ class ThrottleMixin(object):
                     if not self._peer_fresh() or self._stopped_by_other(kind, pid) or not self._wd_note("s", kind, pid):
                         continue
                     self._stopped_now[(kind, pid)] = started
+                    self._note_outside(kind, pid)
                     if not self._throttle_signal(kind, pid, started, signal.SIGSTOP):
                         self._stopped_now.pop((kind, pid), None)
+                        self._outside.pop(pid, None)
                         self._wd_note("c", kind, pid)
             if t3_targets and t3_duty > duty:
                 t3_stop = HEAT_SLICE_S * (1.0 - t3_duty)

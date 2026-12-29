@@ -152,6 +152,8 @@ class CoreBase(object):
         # and an entry stays until its SIGCONT has gone out or the process has verifiably exited (a failed SIGCONT
         # is tried again with every tick, see _continue_leftovers). The watchdog is told of every entry (_wd_note).
         self._stopped_now = {}
+        # A process group that we have stopped -> what its processes had started outside it by then (_continue_strays)
+        self._outside = {}
         # Another throttler on this machine, which must not be fought. peer_pgids: process groups the peer
         # throttler controls (PEER_PIDS_CMD); peer_seq: answers it has given so far; peer_on: this instance asks
         # it at all (a test instance does not); peer_wanted: a job was seen for the first time and waits for a
