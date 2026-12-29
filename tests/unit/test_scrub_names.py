@@ -42,3 +42,23 @@ def test_names_and_tokens_outside_a_path(snapshot):
         "[user] on [host], [path] and roots, token [secret]"
     assert s.scrub("mail root@studio.example.com") == "mail [email]"
     assert s.scrub("https://studio:7777/x?token=publish-token") == "https://[host]:7777/x?token=[secret]"
+
+
+@pytest.mark.parametrize("command, public", [
+    ("psql postgres://app:S3cretPw@localhost:5432/app", "psql postgres://[secret]@localhost:5432/app"),
+    ("redis-cli -u redis://:S3cretPw@redis:6379/0", "redis-cli -u redis://[secret]@redis:6379/0"),
+    ("deploy --db-password S3cretPw --token 'S3cret Pw' --fast", "deploy --db-password [secret] --token [secret] --fast"),
+    ("curl -u admin:S3cretPw https://example.com", "curl -u admin:[secret] https://example.com"),
+    ("env AWS_SECRET_ACCESS_KEY=S3cret/Pw DB_PASS=S3cretPw make", "env AWS_SECRET_ACCESS_KEY=[secret] DB_PASS=[secret] make"),
+    ("x glpat-S3cretPwS3cretPw12", "x [secret]"), ("x npm_" + "S3cretPw12" * 4, "x [secret]"),
+    ("x pypi-" + "S3cret-Pw1" * 6, "x [secret]")])
+def test_credentials_in_a_command(snapshot, command, public):
+    assert snapshot().scrub(command) == public
+
+
+@pytest.mark.parametrize("command", [
+    "docker run -u 1000:1000 --rm app", "python -u train.py --max-tokens 512 --tokenizer gpt2", "make test pass=3 fail=0",
+    "first pass: loss 0.3", "npm_config_registry_of_the_company=x npm run build", "pypi-publish-of-the-package",
+    "git clone https://github.com/a/b", "deploy --token --fast"])
+def test_what_only_looks_like_a_credential_stays(snapshot, command):
+    assert snapshot().scrub(command) == command

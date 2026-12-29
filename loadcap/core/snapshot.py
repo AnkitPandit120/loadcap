@@ -7,9 +7,9 @@ import socket
 from .config import (ALLOW_RELAUNCH, DETACHED, DETACHED_REASON, JOB_STATES, LOWER_IS_BETTER, RELAUNCH_SOURCE, VERSION,
     WAITING)
 from .scrub import (SECRET_KEYS, _APP_RE, _AUTH_HEADER_RE, _BEARER_RE, _COOKIE_HEADER_RE, _EMAIL_RE, _HEX_RE,
-    _IP4_RE, _IP6_RE, _JWT_RE, _KEYQUOTE_RE, _KEYVAL_RE, _OPAQUE_RE, _PATH_RE, _PREFIX_RE, _QPATH_RE, _URL_ANY_RE,
-    _URL_RE, _WEBHOOK_RE, _WPATH_RE, _ip4, _ip6, _opaque, _path_sub, _try, _url_sub, machine_names, redact_json_text,
-    redact_repr_text)
+    _IP4_RE, _IP6_RE, _JWT_RE, _KEYQUOTE_RE, _KEYVAL_RE, _OPAQUE_RE, _OPTION_RE, _PATH_RE, _PREFIX_RE, _QPATH_RE,
+    _URL_ANY_RE, _URL_RE, _USERINFO_RE, _USER_OPTION_RE, _WEBHOOK_RE, _WPATH_RE, _ip4, _ip6, _opaque, _path_sub,
+    _try, _url_sub, machine_names, redact_json_text, redact_repr_text)
 from .procs import now
 from .validate import (ApiError, clean_baseline, clean_health_item, clean_idea, clean_plan_item, public_spec, scalar,
     text)
@@ -338,11 +338,13 @@ class SnapshotMixin(object):
             if secrets is not None:
                 v = secrets.sub("[secret]", v)
             v = _WEBHOOK_RE.sub("[secret]", v)
+            v = _USERINFO_RE.sub(r"\1[secret]@", v)
             v = _URL_ANY_RE.sub(_url_sub, v)    # (before the rules below, which would take the rest of a link for a value)
             v = redact_json_text(v)
             v = redact_repr_text(v)
             v = _AUTH_HEADER_RE.sub(r"\1: [secret]", v)
             v = _COOKIE_HEADER_RE.sub(r"\1: [secret]", v)
+            v = _USER_OPTION_RE.sub(r"\1[secret]", _OPTION_RE.sub(r"\1[secret]", v))
             v = _QPATH_RE.sub(r"\1[path]\1", v)
             v = _WPATH_RE.sub(_path_sub, v)     # (before the next rule, which would take "/Users/…" out of "C:/Users/…")
             v = _APP_RE.sub(r"\1_.app", v)

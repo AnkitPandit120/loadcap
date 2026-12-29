@@ -465,7 +465,6 @@ def measure(items, wait=0.3):
 _SECRET_NAME = r"[\w-]*(?:token|secret|passw(?:or)?d|passphrase|api[_-]?key|access[_-]?key|private[_-]?key|credentials?|auth)[\w-]*"
 _SECRET_OPTION = re.compile(r"(?i)--?%s$" % _SECRET_NAME)
 _SECRET_VALUE = re.compile(r"(?i)((?:^|\s|--?)%s=)\S+" % _SECRET_NAME)
-_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/?#@\s]+@")
 
 
 def command(argv):
@@ -476,7 +475,7 @@ def command(argv):
         out.append("[secret]" if secret and not w.startswith("-") else w)
         secret = bool(_SECRET_OPTION.match(w))
     text = _SECRET_VALUE.sub(r"\1[secret]", " ".join(w if w == "[secret]" else shlex.quote(w) for w in out))
-    text = scrub._URL_ANY_RE.sub(scrub._url_sub, scrub._WEBHOOK_RE.sub("[secret]", _USERINFO.sub(r"\1[secret]@", text)))
+    text = scrub._URL_ANY_RE.sub(scrub._url_sub, scrub._WEBHOOK_RE.sub("[secret]", scrub._USERINFO_RE.sub(r"\1[secret]@", text)))
     text = scrub._AUTH_HEADER_RE.sub(r"\1: [secret]", text)
     text = scrub._COOKIE_HEADER_RE.sub(r"\1: [secret]", text)
     text = scrub._BEARER_RE.sub(r"\1 [secret]", text)

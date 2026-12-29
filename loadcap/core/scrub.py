@@ -64,11 +64,19 @@ _NETS4 = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.
 _NETS6 = [ipaddress.ip_network(n) for n in ("fc00::/7", "fe80::/10", "::1/128")]
 _BEARER_RE = re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)?")
-_PREFIX_RE = re.compile(r"\b(?:sk|pk|ghp|gho|ghs|ghu|ghr|github_pat|hf|xox[abprs]|AKIA|AIza)[-_A-Za-z0-9]{12,}")
-_KEYVAL_RE = re.compile(r"(?i)(token|secret|password|passwd|api[_-]?key)[\"']?\s*[=:]\s*(?!\[secret\])(?:\"[^\"]*\"|'[^']*'|\S+)")
+# (npm_ and pypi- stricter than the others: npm_config_registry and pypi-publish-… are ordinary names)
+_PREFIX_RE = re.compile(r"\b(?:(?:sk|pk|ghp|gho|ghs|ghu|ghr|github_pat|glpat|hf|xox[abprs]|AKIA|AIza)[-_A-Za-z0-9]{12,}"
+                        r"|npm_[A-Za-z0-9]{30,}|pypi-[-_A-Za-z0-9]{40,})")
+_KEYVAL_RE = re.compile(r"(?i)(token|secret|password|passwd|passphrase|(?:api|access|private)[_-]?key|[_-]pass(?==))[\"']?\s*[=:]\s*(?!\[secret\])(?:\"[^\"]*\"|'[^']*'|\S+)")
 # the same without a sign in between, when the value is quoted: password "x", secret 'y'
 # (not token: 'the token "[CLS]"' is ordinary text here)
 _KEYQUOTE_RE = re.compile(r"(?i)\b(secret|password|passwd)\s+(?:\"[^\"\n]*\"|'[^'\n]*')")
+# credentials as they stand in a command: --db-password x, -u name:x (not the numbers of `docker run -u 1000:1000`), and
+# postgres://name:x@host, any scheme (its length is limited, or a long word would be tried from each of its parts)
+_OPTION_RE = re.compile(r"(?i)((?:^|\s)--?[\w-]*(?:token|secret|password|passwd|passphrase|(?:api|access|private)[_-]?key|-pass)\s+)"
+                        r"(?!-|\[secret\])(?:\"[^\"\n]*\"|'[^'\n]*'|\S+)")
+_USER_OPTION_RE = re.compile(r"((?:^|\s)(?:-u|--user|--proxy-user)[\s=]+[\"']?(?!\d+:\d)[^\s:\"'/]+:)(?!//)[^\s\"']+")
+_USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,30}://)[^/?#@\s]+@")
 _HEX_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])")
 _names = {}
 
