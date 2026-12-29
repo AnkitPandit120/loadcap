@@ -74,6 +74,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The package now contains the license of React, which the dashboard uses.
 - The dashboard's header no longer covers itself in windows between 721 and 1399 px wide: the counts and the guard get a row of their own.
 - `loadcap awake --` now reports a missing command instead of silently starting a timed keep-awake session. Thanks to @YousufJumani (#66).
+- `loadcap awake 30` starts nothing and shows the right command, `loadcap awake -m 30`. Thanks to @Leonidas328 (#116).
 - `loadcap awake -m` now rejects 0, negative, NaN and infinite minutes. `-m 0` kept a Mac awake until the process was ended by hand, and so did times under a second, which are now rounded up to one second. Thanks to @imanhaikal (#97).
 - `loadcap run` now rejects negative, NaN and infinite values for `--cpu`, `--ram`, `--vram` and `--est` before starting a coordinator or command. Thanks to @jql039103-glitch (#75).
 - `loadcap uninstall --purge` now reports incomplete data folder removal and exits with status 1 if files remain. Thanks to @YousufJumani (#76).
