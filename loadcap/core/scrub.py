@@ -54,7 +54,7 @@ _URL_SECRET_PARAMS = {"sig", "signature", "token", "access_token", "key", "apike
                       "key-pair-id", "se", "sp", "sv", "sr", "skoid", "sktid", "code", "password", "secret"}
 _URL_SECRET_PREFIXES = ("x-amz-", "x-goog-")
 _URL_ANY_RE = re.compile(r"(?i)\bhttps?://[^\s'\"<>)]+")
-_URL_USERINFO_RE = re.compile(r"(?i)^(https?://)[^/?#@\s]+@")
+_URL_USERINFO_RE = re.compile(r"(?i)^(https?://)[^/?#\s]+@")
 # an opaque token: 32 or more letters, digits, "-" and "_" in one piece (see _opaque)
 _OPAQUE_RE = re.compile(r"(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]{32,}(?![A-Za-z0-9_\-])")
 _WORDY_RE = re.compile(r"[a-z]{6}")
@@ -77,7 +77,7 @@ _KEYQUOTE_RE = re.compile(r"(?i)\b(secret|password|passwd)\s+(?:\"[^\"\n]*\"|'[^
 _OPTION_RE = re.compile(r"(?i)((?:^|\s)--?[\w-]*(?:token|secret|password|passwd|passphrase|(?:api|access|private)[_-]?key|-pass)\s+)"
                         r"(?!-|\[secret\])(?:\"[^\"\n]*\"|'[^'\n]*'|\S+)")
 _USER_OPTION_RE = re.compile(r"((?:^|\s)(?:-u|--user|--proxy-user)[\s=]+[\"']?(?!\d+:\d)[^\s:\"'/]+:)(?!//)[^\s\"']+")
-_USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,30}://)[^/?#@\s]+@")
+_USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,30}://)[^/?#\s]+@")          # (a password can hold an @)
 _HEX_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])")
 _names = {}
 

@@ -387,6 +387,7 @@ class SnapshotMixin(object):
     def _public_snapshot(self, state):
         s = state or self.build_state()
         db = self.rdb
+        from ..sandbox_status import command_name
         self.scrub_literals()
         pick = lambda d, keys: {k: self.scrub(d.get(k)) for k in keys if k in d}  # noqa
         # A record is hidden if it is private itself or if its session, tab or job is private or no
@@ -395,7 +396,7 @@ class SnapshotMixin(object):
         # change afterwards), and not from the state, which lists only recent sessions and jobs.
         pub_s = {r["id"] for r in db.q(_PUB_S)}
         pub_t = {r["id"] for r in db.q(_PUB_T)}
-        all_jobs = db.q("SELECT id, label FROM jobs")
+        all_jobs = db.q("SELECT id, label, resume_cmd FROM jobs")
         pub_j = {r["id"] for r in db.q(_PUB_J)}
 
         def hidden(r):
@@ -468,6 +469,17 @@ class SnapshotMixin(object):
         # (`loadcap run` reports the label of its job as what the session holds)
         private_labels = {j["label"] for j in all_jobs if j["id"] not in pub_j and j["label"]}
         held = lambda x: "" if (x.get("holding") or "")[:200] in private_labels else x.get("holding")  # noqa
+        # A command can hold a password in a shape that scrub() doesn't know (`mysql -pSECRET`), so a job whose label is only
+        # its command is published as "cargo build" or "a job without a label", in the texts that quote its label too
+        commands = {j["label"]: name for j in all_jobs for name in (command_name(j),) if name and j["label"]}
+
+        def unquoted(msg):
+            for label, name in commands.items():
+                if isinstance(msg, str) and label in msg:
+                    msg = name if msg == label else msg.replace("'%s'" % label, "'%s'" % name)
+                    if msg.endswith("' joined: " + label):
+                        msg = msg[:-len(label)] + name
+            return msg
         rec_keys = ("msg", "source", "created_at")
         snap = {
             "generated_at": now(),
@@ -481,11 +493,11 @@ class SnapshotMixin(object):
                                    "weekly_quota_left_h", "weekly_quota_total_h", "reported_at"))
                           if c and not hidden({"session_id": c.get("session_id"), "private": c.get("private")}) else None)
                       for b, c in s["cloud"].items()},
-            "sessions": [pick(dict(x, holding=held(x)), ("id", "name", "task", "priority", "status", "last_heartbeat", "created_at",
+            "sessions": [pick(dict(x, holding=unquoted(held(x)), task=unquoted(x["task"])), ("id", "name", "task", "priority", "status", "last_heartbeat", "created_at",
                                   "holding", "leases", "jobs", "tab_ids")) for x in ok(s["sessions"])],
             "tabs": [],
             # (a pause for the fan limit is published as a pause, without its reason; see _public_reason)
-            "jobs": [pick(dict(j, reason=self._public_reason(j)),
+            "jobs": [pick(dict(j, reason=self._public_reason(j), label=commands.get(j["label"], j["label"])),
                           ("id", "session_id", "tab_id", "backend", "label", "state", "reason", "end_reason",
                            "needs_mac", "step", "total_steps", "epoch", "progress", "last_checkpoint_at",
                            "last_progress_at", "compute_s", "run_s", "wait_s", "vram_pct", "created_at", "updated_at"))
@@ -495,8 +507,9 @@ class SnapshotMixin(object):
             "queue": [pick(l, ("id", "session_id", "session_name", "job_id", "backend", "cpu_cores", "ram_gb", "gpu",
                                "vram_gb", "est_minutes", "status", "reason", "position", "priority", "created_at"))
                       for l in queue],
-            "events": [pick(e, ("id", "session_id", "tab_id", "msg", "level", "source", "created_at")) for e in events],
-            "flags": [pick(f, ("id", "session_id", "job_id", "tab_id", "rule", "msg", "created_at")) for f in ok(s["flags"])
+            # (job_id: jobs without a label share a name, and the page would otherwise tell by it whose line this is)
+            "events": [pick(dict(e, msg=unquoted(e["msg"])), ("id", "session_id", "job_id", "tab_id", "msg", "level", "source", "created_at")) for e in events],
+            "flags": [pick(dict(f, msg=unquoted(f["msg"])), ("id", "session_id", "job_id", "tab_id", "rule", "msg", "created_at")) for f in ok(s["flags"])
                       if f["id"] not in hidden_flags and (f.get("rule") not in METRIC_RULES or made_public(f.get("inputs_from")))],
             "versions": [pick(v, ("id", "artifact", "version", "kind", "session_id", "tab_id", "metric", "change",
                                   "source", "created_at")) for v in ok(s["versions"])],

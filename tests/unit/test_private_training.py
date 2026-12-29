@@ -3,9 +3,10 @@ import json
 
 import pytest
 
-from loadcap import client
+from loadcap import client, run_memory, system
 from loadcap.core import Core
 from loadcap.db import DB
+from loadcap.sandbox_status import UNNAMED
 
 LABEL = "acme-nightly " + "x" * 200         # (a job keeps 200 characters of it, a session more)
 
@@ -52,3 +53,37 @@ def test_without_private_it_stays_public(core, tmp_path):
     sid = core.register_session({"name": "project", "task": LABEL})["session_id"]
     snap = train(core, tmp_path, sid)
     assert snap["sessions"] and snap["jobs"] and "acme-model|merger_loss" in snap["metrics"]
+
+
+@pytest.mark.parametrize("cmd, public", [
+    (["mysql", "-pSECRET", "shop"], UNNAMED), (["deploy", "--password", "one SECRET"], UNNAMED),
+    (["docker", "build", "--build-arg", "KEY=SECRET", "."], "docker build"),
+    (["x", "https://user:" + "SECRET" * 30 + "@host"], UNNAMED)])        # (the label ends before the @)
+def test_a_command_is_published_as_its_program(core, cmd, public):
+    """As `loadcap run` registers it. Without --label its label is the command line."""
+    label = " ".join(cmd)[:120]
+    sid = core.register_session({"name": "project", "task": label})["session_id"]
+    jid = core.create_job(dict(resume_cmd=system.command_line(run_memory.Limit(None, None, cmd).again(cmd)), session_id=sid, backend="mac", label=label))["job_id"]
+    core.heartbeat(sid, {"keepalive": True, "holding": label})
+    core.flag("over_ram", "k", "'%s' uses more memory" % label, session_id=sid, job_id=jid)
+    snap = core.public_snapshot()
+    assert "SECRET" not in json.dumps(snap)
+    assert snap["jobs"][0]["label"] == snap["sessions"][0]["task"] == snap["sessions"][0]["holding"] == public
+    said = [e["msg"] for e in snap["events"]] + [snap["flags"][0]["msg"]]
+    assert "Job '%s' started on mac" % public in said and "Session 'project' joined: " + public in said
+    assert "'%s' uses more memory" % public in said
+    assert core.build_state()["jobs"][0]["label"] == label      # (your own dashboard shows the command)
+
+
+def test_lines_about_jobs_that_share_a_name_say_whose_they_are(core):
+    """Two different commands are both "a job without a label": the page can't tell by that."""
+    ids = [core.create_job({"backend": "mac", "label": c, "resume_cmd": c})["job_id"] for c in ("mysql -pSECRET", "deploy SECRET")]
+    snap = core.public_snapshot()
+    assert {j["label"] for j in snap["jobs"]} == {UNNAMED}
+    assert {e["job_id"] for e in snap["events"] if UNNAMED in e["msg"]} == set(ids)
+
+
+def test_a_given_label_is_published(core):
+    cmd = ["mysql", "-pSECRET"]
+    core.create_job(dict(resume_cmd=system.command_line(run_memory.Limit(None, None, cmd).again(cmd)), backend="mac", label="nightly import"))
+    assert core.public_snapshot()["jobs"][0]["label"] == "nightly import"

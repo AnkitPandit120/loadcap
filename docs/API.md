@@ -312,7 +312,8 @@ local-only fields (`cwd`, `resume_cmd`, `checkpoint_dir`, `pid`, `job_token`, `w
 marked `private` and nothing owned by a private or deleted session, tab or job. Text is scrubbed (best
 effort) of paths, host and user names, e-mail addresses, private IP addresses, tokens and
 credential-bearing URL parameters, which are replaced by placeholders such as `[path]`, `[email]`,
-`[ip]`, `[secret]`, `[host]` and `[user]`. A pause for the fan limit is published without its reason.
+`[ip]`, `[secret]`, `[host]` and `[user]`. A job whose label is only its command line is published as what loadcap knows it as
+("cargo build"), or as "a job without a label". A pause for the fan limit is published without its reason.
 Records written by older versions before the visibility boundary are withheld unless the
 `publish_pre_2026_11_30` setting is on.
 

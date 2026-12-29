@@ -10,12 +10,11 @@ docs/SECURITY_REVIEW.md. The reading side takes every value for untrusted text a
 import json
 import logging
 import os
-import shlex
 import sys
 import time
 import urllib.error
 
-from . import run_endings, run_wait, sandbox_queue as sq, service, status_json
+from . import run_endings, run_wait, sandbox_queue as sq, service, status_json, system
 
 LOG = logging.getLogger("loadcap")
 FILE = "status.json"
@@ -38,21 +37,25 @@ def _known(words):
     return " ".join(key) if key else UNNAMED
 
 
-def _label(core, j, boxed):
-    """The job's label. Without --label `loadcap run` takes the command line for one: that is not shown.
-    boxed: None, or for a job of the sandbox queue whether its client says that the label was given."""
+def command_name(j):
+    """What a job is called where its command is not shown, or None if its label was given: without --label `loadcap run`
+    takes the command line for one."""
     label = j["label"] or ""
-    if boxed is None:
-        try:
-            words = shlex.split(j["resume_cmd"] or "")
-        except ValueError:
-            words = []
-        inner = words[words.index("--") + 1:] if "--" in words else words       # (run_memory.Limit.again)
-        if label in ("", j["id"]) or label in (" ".join(words)[:120], " ".join(inner)[:120]):
-            return _known(inner if label == " ".join(inner)[:120] else words)
-    elif not boxed:
-        return _known(label.split())
-    return run_wait.plain(core.scrub(label), LABEL) or UNNAMED
+    try:
+        words = system.split_line(j["resume_cmd"] or "")
+    except ValueError:
+        words = []
+    inner = words[words.index("--") + 1:] if "--" in words else words       # (run_memory.Limit.again)
+    if label in ("", j["id"]) or label in (" ".join(words)[:120], " ".join(inner)[:120]):
+        return _known(inner if label == " ".join(inner)[:120] else words)
+    return None
+
+
+def _label(core, j, boxed):
+    """boxed: None, or for a job of the sandbox queue whether its client says that the label was given."""
+    label = j["label"] or ""
+    name = command_name(j) if boxed is None else None if boxed else _known(label.split())
+    return name or run_wait.plain(core.scrub(label), LABEL) or UNNAMED
 
 
 def _job_reason(r):

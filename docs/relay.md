@@ -132,6 +132,10 @@ reads it (see `LOADCAP_ALLOW_RELAY_TOKEN` in [configuration.md](configuration.md
 To publish, press Publish on the dashboard or call `POST /publish`. To check first what would be sent,
 open `GET /publish/preview`.
 
+The page shows the name of each project folder (the session's name) and the `--label` of each job. A job without one
+is shown by what loadcap knows its command as, such as "cargo build", or as "a job without a label", never with its command line.
+Paths, credentials and addresses in a label or a message are replaced where they have a usual shape, which is no guarantee.
+
 To turn the relay off, set `public_site_url` back to `""`. Nothing is pushed or drained after that.
 
 ## What the relay can see

@@ -1,6 +1,9 @@
 """Paths in public text when the account or the machine is called like a folder that paths begin with."""
+import subprocess
+
 import pytest
 
+from loadcap import system
 from loadcap.core import scrub
 from loadcap.core.snapshot import SnapshotMixin
 
@@ -46,6 +49,8 @@ def test_names_and_tokens_outside_a_path(snapshot):
 
 @pytest.mark.parametrize("command, public", [
     ("psql postgres://app:S3cretPw@localhost:5432/app", "psql postgres://[secret]@localhost:5432/app"),
+    ("mysqlsh mysql://app:p@S3cretPw@db/shop a@b", "mysqlsh mysql://[secret]@db/shop a@b"),
+    ("curl https://app:p@S3cretPw@example.com/a@b", "curl https://[secret]@example.com/a@b"),
     ("redis-cli -u redis://:S3cretPw@redis:6379/0", "redis-cli -u redis://[secret]@redis:6379/0"),
     ("deploy --db-password S3cretPw --token 'S3cret Pw' --fast", "deploy --db-password [secret] --token [secret] --fast"),
     ("curl -u admin:S3cretPw https://example.com", "curl -u admin:[secret] https://example.com"),
@@ -67,3 +72,9 @@ def test_what_only_looks_like_a_credential_stays(snapshot, command):
 def test_a_path_right_after_chinese_text(snapshot):
     assert snapshot().scrub("日志保存到/data/客户/a.csv") == "日志保存到[path]"
     assert snapshot().scrub("https://site.org/content/x and a/data/x") == "https://site.org/content/x and a/data/x"
+
+
+def test_a_windows_command_is_split_as_it_was_joined():
+    """Else its label isn't recognized as the command line, and would be published."""
+    for cmd in (["a"], [r"C:\Program Files\x.exe", r"--dir=C:\a b" + "\\", 'say "hi"', "", "\\\\"], ["mysql", "-pSECRET", r"\\host\share"]):
+        assert system._windows_words(subprocess.list2cmdline(cmd)) == cmd

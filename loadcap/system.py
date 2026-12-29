@@ -146,3 +146,27 @@ else:
 def refuse(feature):
     """The message when this system cannot do `feature`, else None."""
     return UNSUPPORTED.get(feature)
+
+
+def split_line(line):
+    """The words that command_line() put together. ValueError when they can't be told."""
+    import shlex
+    return _windows_words(line) if WINDOWS else shlex.split(line)
+
+
+def _windows_words(line):
+    """By Windows' rules: a backslash means something only in front of a double quote. (Here, so that it is tested everywhere.)"""
+    import re
+    out, word, quoted = [], None, False
+    for slashes, c in re.findall(r"(\\*)([^\\]|$)", line):
+        if c == '"':
+            word = (word or "") + slashes[:len(slashes) // 2] + (c if len(slashes) % 2 else "")
+            quoted ^= not len(slashes) % 2
+            continue
+        if slashes:
+            word = (word or "") + slashes
+        if c and (quoted or c not in " \t"):
+            word = (word or "") + c
+        elif c and word is not None:
+            out, word = out + [word], None
+    return out if word is None else out + [word]
