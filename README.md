@@ -14,11 +14,16 @@ In a [public Linux benchmark](docs/benchmark.md), the kernel killed 21 of 88 job
 
 ## Install
 
-On macOS, use Homebrew. On Linux, use [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html) with Python 3.9 or newer.
+On macOS, use Homebrew:
 
 ```bash
-brew install ibrahem-al/tap/loadcap                       # macOS
-pipx install git+https://github.com/Ibrahem-al/loadcap    # Linux
+brew install ibrahem-al/tap/loadcap
+```
+
+On Linux, use [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html) with Python 3.9 or newer:
+
+```bash
+pipx install git+https://github.com/Ibrahem-al/loadcap
 ```
 
 The examples below use 0.5.0 or newer. Check with `loadcap --version`. No root, account or telemetry.
@@ -141,12 +146,12 @@ Then run `loadcap doctor`: it says whether your agents' rules or hooks need an u
 On macOS and Linux, `loadcap init` can offer to [set up your agents](docs/agent-integration.md#what-loadcap-agents-changes).
 It names the files first. Enter declines. To choose an agent yourself, run its line below, then open a new session.
 
-```bash
-loadcap agents install --codex          # ~/.codex/AGENTS.md
-loadcap agents install --claude         # ~/.claude/CLAUDE.md and the skill in ~/.claude/skills/loadcap
-loadcap agents install --gemini         # ~/.gemini/GEMINI.md
-loadcap agents install --cursor .       # .cursor/rules/loadcap.mdc in this project
-```
+| Command | Writes to |
+|---|---|
+| `loadcap agents install --codex` | `~/.codex/AGENTS.md` |
+| `loadcap agents install --claude` | `~/.claude/CLAUDE.md` and the skill in `~/.claude/skills/loadcap` |
+| `loadcap agents install --gemini` | `~/.gemini/GEMINI.md` |
+| `loadcap agents install --cursor .` | `.cursor/rules/loadcap.mdc` in this project |
 
 The installer respects `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `GEMINI_CLI_HOME`, backs up existing files and prints
 what changed. The [rules](loadcap/agents/rules.md) cover jobs that use more than 2 cores or 2 GB,

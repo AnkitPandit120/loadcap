@@ -44,9 +44,11 @@ root after cloning.
 git clone https://github.com/Ibrahem-al/loadcap
 cd loadcap
 git switch -c my-change
-python3 -m venv .venv && .venv/bin/pip install --upgrade pip   # pip >= 21.3 is needed for editable installs
+python3 -m venv .venv && .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -e '.[dev]'
 ```
+
+(Editable installs need pip 21.3 or newer.)
 
 Try one small test first. You should see one passing test. Replace the path after `-q` with
 the test file or test from your issue.
@@ -71,8 +73,10 @@ Use `.venv\Scripts\python.exe` in place of `.venv/bin/python` for the other Pyth
 In one terminal start a temporary coordinator. Leave it running while you try the CLI.
 
 ```bash
-.venv/bin/python tests/instance.py --port 7801    # temporary home, prints its URL; Ctrl-C stops it
+.venv/bin/python tests/instance.py --port 7801
 ```
+
+It has a temporary home and prints its URL. Ctrl-C stops it.
 
 In a second terminal in the repository root, replace the sample path with the path after
 `home` in the first terminal's output. If 7801 is busy, choose another free port in both commands.
@@ -91,21 +95,23 @@ For the full Linux or macOS run, have Node.js on your PATH (CI uses Node 20). Wi
 the runner skips `relay-compat` and can still report success.
 
 ```bash
-make test   # pytest unit tests + every regression suite (tests/run_all.py)
-make lint   # ruff
+make test
+make lint
 ```
+
+`make test` runs the pytest unit tests and every regression suite (`tests/run_all.py`), `make lint` runs ruff.
 
 Without Make, run `.venv/bin/python -m pytest -q`, `.venv/bin/python tests/run_all.py` and
 `.venv/bin/python -m ruff check .`. Windows runs the applicable unit tests and the smoke suite.
 
 `tests/run_all.py` runs each suite against its own isolated coordinator on a free port. Useful options:
 
-```bash
-.venv/bin/python tests/run_all.py --list          # the suites
-.venv/bin/python tests/run_all.py smoke e2e       # names containing smoke or e2e: smoke, smoke-leak and e2e
-.venv/bin/python tests/run_all.py -j 5            # five suites at a time, as in CI on a Mac
-LOADCAP_TEST_LOGS=build/loadcap-logs .venv/bin/python tests/run_all.py   # keep each suite's full output
-```
+| Command | What it does |
+|---|---|
+| `.venv/bin/python tests/run_all.py --list` | lists the suites |
+| `.venv/bin/python tests/run_all.py smoke e2e` | runs those with smoke or e2e in the name: smoke, smoke-leak and e2e |
+| `.venv/bin/python tests/run_all.py -j 5` | five suites at a time, as in CI on a Mac |
+| `LOADCAP_TEST_LOGS=build/loadcap-logs .venv/bin/python tests/run_all.py` | keeps each suite's full output |
 
 Each filter must match at least one suite name, even if that suite is skipped on your platform.
 An unknown filter exits with code 2 before any suite starts. Use `--list` to check the names.
