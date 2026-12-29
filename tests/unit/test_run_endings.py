@@ -125,11 +125,13 @@ def test_refused_missing_waiting_and_plain(real):
     assert j["can_stop_after_save"] is False and real.refuses("/jobs/%s/stop-after-save" % j["id"]) == 409
     instant = real.run("instant", "true")
     real.until(lambda: any(l["status"] == "queued" for l in real.ask("GET", "/leases")))
-    time.sleep(1.6)  # The assertion below distinguishes at least 1.5 seconds of waiting from running.
+    time.sleep(2.6)  # The assertion below distinguishes at least 1.5 seconds of waiting from running.
     holder.stdin.close()
     assert instant.wait(40) == 0 and holder.wait(30) == 0
     j = real.job("instant")
-    assert j["run_s"] < 1.5 < j["wait_s"] and abs(j["ended_at"] - j["started_at"] - j["run_s"]) < 0.5, j
+    # (Linux says when it was booted in whole seconds, so there the start of a process can be up to a second early)
+    early = 1.0 if sys.platform.startswith("linux") else 0.0
+    assert j["run_s"] < 1.5 < j["wait_s"] and -0.5 < j["ended_at"] - j["started_at"] - j["run_s"] < 0.5 + early, j
 
 
 # --------------------------------------------------------------------------- the coordinator's side, step by step
