@@ -467,3 +467,79 @@ def test_non_memory_flags_still_reject_units(flag):
     with pytest.raises(SystemExit) as e:
         cli.build_parser().parse_args(["run", flag, "4GB", "--", "x"])
     assert e.value.code == 2
+
+
+@pytest.mark.parametrize(("cmd", "expected_cpu", "expected_ram"), [
+    (["cargo", "build"], 6.0, 8.0),
+    (["pnpm", "build"], 4.0, 4.0),
+    (["pnpm", "run", "build"], 4.0, 4.0),
+    (["yarn", "build"], 4.0, 4.0),
+    (["yarn", "run", "build"], 4.0, 4.0),
+    (["uv", "run", "pytest"], 4.0, 4.0),
+    (["uv", "run", "pytest", "-n", "6"], 6.0, 4.0),
+    (["make", "-j19"], 19.0, 4.0),
+    (["python3", "-m", "pytest", "-n4"], 4.0, 4.0),
+    (["echo", "hello"], 2.0, 2.0),
+])
+def test_run_sizes_command_defaults_and_parallel_flags(cmd, expected_cpu, expected_ram):
+    from loadcap import run_sizes
+    s = run_sizes.choose(None, None, None, cmd=cmd)
+    assert (s.cpu, s.ram) == (expected_cpu, expected_ram)
+    if cmd[0] != "echo":
+        assert "cpu_cores" in s.guessed and "ram_gb" in s.guessed
+
+
+def test_run_sizes_explicit_flags_not_marked_guessed():
+    from loadcap import run_sizes
+    s = run_sizes.choose(6.0, None, None, cmd=["cargo", "build"])
+    assert s.cpu == 6.0 and s.ram == 8.0
+    assert "cpu_cores" not in s.guessed and "ram_gb" in s.guessed
+
+
+def test_guessed_command_sizes_clamped_to_small_machine_and_caps(tmp_path):
+    from loadcap import run_sizes
+    from loadcap.core import Core
+    from loadcap.db import DB
+    core = Core(DB(str(tmp_path / "lc.db")))
+    core.mac.update({"cores": 4, "ram_total_gb": 8.0, "ram_available_gb": 8.0})
+    core.update_settings({"ram_headroom_gb": 4.0})
+    sid = core.register_session({"name": "s", "task": "t", "priority": 1})["session_id"]
+
+    s_make = run_sizes.choose(None, None, None, cmd=["make", "-j19"])
+    j1 = core.create_job({"session_id": sid, "backend": "mac", "label": "make"})["job_id"]
+    l1 = core.request_lease({"session_id": sid, "job_id": j1, "backend": "mac",
+                             "cpu_cores": s_make.cpu, "ram_gb": s_make.ram, "guessed": s_make.guessed})
+    assert l1["status"] == "granted" and l1["cpu_cores"] == 4.0 and l1["ram_gb"] == 4.0
+    core.release_lease(l1["lease_id"])
+
+    s_cargo = run_sizes.choose(None, None, None, cmd=["cargo", "build"])
+    j2 = core.create_job({"session_id": sid, "backend": "mac", "label": "cargo"})["job_id"]
+    l2 = core.request_lease({"session_id": sid, "job_id": j2, "backend": "mac",
+                             "cpu_cores": s_cargo.cpu, "ram_gb": s_cargo.ram, "guessed": s_cargo.guessed})
+    assert l2["status"] == "granted" and l2["cpu_cores"] == 4.0 and l2["ram_gb"] == 4.0
+    core.release_lease(l2["lease_id"])
+
+    core.mac.update({"cores": 18, "ram_total_gb": 36.0, "ram_available_gb": 30.0})
+    core.update_settings({"max_cpu_cores": 2, "max_ram_gb": 3.0})
+    j3 = core.create_job({"session_id": sid, "backend": "mac", "label": "cargo-cap"})["job_id"]
+    l3 = core.request_lease({"session_id": sid, "job_id": j3, "backend": "mac",
+                             "cpu_cores": s_cargo.cpu, "ram_gb": s_cargo.ram, "guessed": s_cargo.guessed})
+    assert l3["status"] == "granted" and l3["cpu_cores"] == 2.0 and l3["ram_gb"] == 3.0
+    core.release_lease(l3["lease_id"])
+
+    s_explicit = run_sizes.choose(6.0, 2.0, None, cmd=["cargo", "build"])
+    j4 = core.create_job({"session_id": sid, "backend": "mac", "label": "cargo-explicit"})["job_id"]
+    l4 = core.request_lease({"session_id": sid, "job_id": j4, "backend": "mac",
+                             "cpu_cores": s_explicit.cpu, "ram_gb": s_explicit.ram, "guessed": s_explicit.guessed})
+    assert l4["status"] == "refused"
+
+
+def test_cmd_run_does_not_print_leasing_line_when_coordinator_unavailable(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "ensure_up", lambda: False)
+    monkeypatch.setattr(cli.sandbox_queue, "connect", lambda: None)
+    monkeypatch.setattr(cli.run_retry, "call", lambda cmd, popen: 0)
+    args = cli.build_parser().parse_args(["run", "--", "cargo", "build"])
+    rc = cli.cmd_run(args)
+    assert rc == 0
+    err = capsys.readouterr().err
+    assert "leasing" not in err.lower()

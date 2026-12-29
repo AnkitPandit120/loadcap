@@ -36,7 +36,121 @@ class Sizes(object):
 DAEMONS = {"docker", "podman", "gradle", "gradlew", "mvnd", "bazel", "bazelisk", "buck2", "dotnet", "flutter"}
 
 
-def choose(cpu, ram, learned, estimate=None, program=""):
+# Default (cpu_cores, ram_gb) for well-known heavy commands when --cpu/--ram are not given
+# and no earlier runs have been learned yet. Matched after unwrap() by program name plus up
+# to two leading non-flag subcommand words (longest match wins).
+COMMAND_DEFAULTS = {
+    ("cargo", "build"): (6.0, 8.0),
+    ("cargo", "test"): (4.0, 4.0),
+    ("cargo", "check"): (4.0, 4.0),
+    ("xcodebuild",): (6.0, 8.0),
+    ("next", "build"): (4.0, 6.0),
+    ("vite", "build"): (4.0, 4.0),
+    ("npm", "run", "build"): (4.0, 4.0),
+    ("yarn", "build"): (4.0, 4.0),
+    ("yarn", "run", "build"): (4.0, 4.0),
+    ("pnpm", "build"): (4.0, 4.0),
+    ("pnpm", "run", "build"): (4.0, 4.0),
+    ("make",): (4.0, 4.0),
+    ("gmake",): (4.0, 4.0),
+    ("ninja",): (4.0, 4.0),
+    ("cmake",): (4.0, 4.0),
+    ("pytest",): (4.0, 4.0),
+    ("playwright", "test"): (4.0, 4.0),
+    ("go", "build"): (4.0, 4.0),
+    ("go", "test"): (4.0, 4.0),
+    ("gradle",): (4.0, 6.0),
+    ("gradlew",): (4.0, 6.0),
+    ("ffmpeg",): (4.0, 4.0),
+}
+
+_JOBS_PROG_FLAGS = {
+    "make": ("-j", "--jobs"),
+    "gmake": ("-j", "--jobs"),
+    "ninja": ("-j", "--jobs"),
+    "cargo": ("-j", "--jobs"),
+    "cmake": ("-j", "--jobs"),
+    "pytest": ("-n", "--numprocesses"),
+}
+
+
+def _jobs_from(text):
+    try:
+        n = int(text)
+    except (TypeError, ValueError):
+        return None
+    return float(n) if n > 0 else None
+
+
+def command_default_sizes(cmd):
+    """Return (cpu_cores, ram_gb) from COMMAND_DEFAULTS for cmd, or None if not listed."""
+    argv = unwrap(list(cmd or []))
+    if not argv:
+        return None
+    words = [program(argv[0])] + argv[1:]
+    subs = []
+    for w in words[1:]:
+        if w == "--":
+            continue
+        if not w.startswith("-"):
+            subs.append(w)
+        if len(subs) == 2:
+            break
+    keys = []
+    if len(subs) == 2:
+        keys.append((words[0], subs[0], subs[1]))
+    if subs:
+        keys.append((words[0], subs[0]))
+    keys.append((words[0],))
+    for key in keys:
+        if key in COMMAND_DEFAULTS:
+            return COMMAND_DEFAULTS[key]
+    return None
+
+
+def parallel_jobs(cmd):
+    """CPU count explicitly requested inside the command (`make -j4`, `pytest -n 4`), or None."""
+    argv = unwrap(list(cmd or []))
+    if not argv:
+        return None
+    words = [program(argv[0])] + argv[1:]
+    flags = _JOBS_PROG_FLAGS.get(words[0])
+    if not flags:
+        return None
+    short, long_ = flags
+    short_ch = short[1:]
+    jobs = None
+    i = 1
+    while i < len(words):
+        w = words[i]
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        if w == short or w == long_:
+            n = _jobs_from(nxt)
+            if n is not None:
+                jobs = n
+            i += 2 if nxt is not None else 1
+            continue
+        if w.startswith(long_ + "="):
+            n = _jobs_from(w[len(long_) + 1:])
+            if n is not None:
+                jobs = n
+        elif w.startswith("-") and not w.startswith("--") and short_ch in w[1:]:
+            pos = w.index(short_ch, 1)
+            rest = w[pos + 1:]
+            if rest:
+                n = _jobs_from(rest)
+                if n is not None:
+                    jobs = n
+            elif nxt is not None:
+                n = _jobs_from(nxt)
+                if n is not None:
+                    jobs = n
+                i += 1
+        i += 1
+    return jobs
+
+
+def choose(cpu, ram, learned, estimate=None, program="", cmd=None):
     """The one place that decides. Per size: the explicit flag (cpu, ram: None when not given), then the first source
     below that knows it. A source is (sizes, why). To add one (a table of well-known commands), add a line.
     estimate: {cpu_cores, ram_gb} from the agents' hook (--approx-cpu/--approx-ram)."""
@@ -49,6 +163,12 @@ def choose(cpu, ram, learned, estimate=None, program=""):
         sources.append((learned, "learned from %d %s run%s" % (
             n, "similar" if learned.get("similar") else "earlier", "" if n == 1 else "s")))
     sources.append((estimate, "estimated from the command"))
+    jobs = parallel_jobs(cmd)
+    if jobs is not None:
+        sources.append(({"cpu_cores": jobs}, "from command flags"))
+    known = command_default_sizes(cmd)
+    if known is not None:
+        sources.append(({"cpu_cores": known[0], "ram_gb": known[1]}, "default for known command"))
     sources.append(({"cpu_cores": DEFAULT_CPU, "ram_gb": DEFAULT_RAM}, "the default; no earlier runs known"))
     given, out, whys, guessed = {"cpu_cores": cpu, "ram_gb": ram}, {}, [], []
     for name in ("cpu_cores", "ram_gb"):

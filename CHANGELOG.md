@@ -13,6 +13,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `loadcap run` now chooses default sizes for well-known build and test commands (`cargo build`, `pnpm build`, `yarn run build`, `uv run pytest`, `make`, etc.) and `-j`/`-n` parallelism flags when no flags or learned sizes exist; guessed sizes are clamped by the coordinator to machine capacity and user caps.
 - The agent hook now queues `ctest -j` / `--parallel` (more than 2 workers) and `meson compile`.
 - `loadcap leftovers` recognizes Rspack, Rsbuild, Docusaurus and Gunicorn dev servers. Thanks to @polatoglucem (#74).
 - `--ram`, `--vram` and `--max-ram` accept a unit: `4GB`, `4G`, `512MB` or `512M`, in capital or small letters. A number alone still means GB. Thanks to @Leonidas328 (#115).

@@ -402,7 +402,7 @@ def cmd_run(args):
         about = run_sizes.job_fields(cmd, cwd, workers.size_word())
         jr = open_job()
         sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
-                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
+                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""), cmd=cmd)
         if memory.gb and sizes.ram > memory.gb:       # (a size loadcap chose: it cannot use more)
             sizes.ram = memory.gb
         lr = open_lease()
