@@ -7,7 +7,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-**After upgrading, restart the coordinator**: run `loadcap init` again if it starts at login, or else `loadcap shutdown` and then `loadcap start`.
+**After upgrading, restart the coordinator**: run `loadcap init` again if it starts at login, or else `loadcap shutdown` and then `loadcap start`. Until then the old version keeps running; `loadcap start` alone doesn't replace it.
+
+- Running and waiting jobs survive the restart. A paused job runs on until the coordinator is back, so don't leave it stopped for long: after about a minute, waiting commands start without the queue.
+- If you added loadcap's rules or hooks to your agents, run `loadcap doctor`. It names the line that updates them.
+- The plugin is updated separately: `claude plugin update loadcap@loadcap`, or `codex plugin marketplace upgrade loadcap` and then `codex plugin add loadcap@loadcap`.
 
 ### Added
 
@@ -38,6 +42,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap start` names the dashboard and what to do next, `loadcap agents install` says how to undo it, and `loadcap uninstall` says that it stopped the coordinator and how to remove the package. Before anything is set up, `loadcap doctor` suggests `loadcap start` instead of the login service.
 - The rules for agents say what "queued" and exit code 75 mean, so an agent waits instead of starting the command again.
 - The rules tell agents to give the memory as a guess, `--approx-ram 6`, instead of a fixed `--ram 6`. A fixed size that doesn't fit beside your open programs waited until somebody closed them; a guess is cut to what fits, and later runs use what the command really needed. The option is now in `loadcap run --help`.
+- After an upgrade, `loadcap start` says that the old version is still running and what to type. `loadcap doctor` names `loadcap init` only if loadcap starts at login; it used to suggest it to everybody.
 - `loadcap doctor` says that nothing is queued after a restart of the computer until loadcap runs again, when the start at login isn't set up.
 - The first run of a well-known command such as `cargo build`, `next build` or `pytest` no longer starts from 2 cores and 2 GB: without `--cpu` or `--ram`, `loadcap run` asks for its [usual size](docs/agent-integration.md#usual-sizes), cut to the machine and your caps. `-j N` or `-n N` in the command sets the cores. Thanks to @flaviomartil (#20).
 - The agents' hook uses the same usual sizes. For some commands it now asks for more memory than before: 8 GB for `cargo build` and `xcodebuild`, 6 GB for `next build` and Gradle.

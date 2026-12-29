@@ -64,6 +64,23 @@ def test_the_running_version_is_compared(monkeypatch, version, state):
     assert got == state and version in words and doctor.__version__ in words
 
 
+def test_after_an_upgrade_the_right_restart_is_named(monkeypatch, capsys):
+    """`loadcap init` also installs the login service: it is not for those who did without. And `loadcap start` leaves the
+    old coordinator running, so it says so."""
+    monkeypatch.setattr(service, "healthy", lambda **kw: True)
+    monkeypatch.setattr(service, "start", lambda **kw: True)
+    monkeypatch.setattr(doctor, "_server_version", lambda: "0.0.1")
+    monkeypatch.setattr(system, "login_there", None)
+    for owner, words in ((None, "loadcap shutdown, then loadcap start"), ("launchd", "loadcap init")):
+        monkeypatch.setattr(service, "_service_owns_default", lambda: owner)
+        assert doctor.check_coordinator()[2].endswith("is installed: " + words)
+        assert cli.cmd_start(None) == 0
+        assert capsys.readouterr().out == "  But loadcap 0.0.1 is still running, and %s is installed. To switch: %s\n" % (
+            doctor.__version__, words)
+    monkeypatch.setattr(doctor, "_server_version", lambda: doctor.__version__)
+    assert cli.cmd_start(None) == 0 and not capsys.readouterr().out
+
+
 @pytest.mark.parametrize("body, state", [
     ("ok", TODO), ("{}", TODO), ('{"server": {"version": null}}', TODO),
     ('{"server": {"version": "%s"}}' % doctor.__version__, OK)])

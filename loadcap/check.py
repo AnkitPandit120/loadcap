@@ -105,7 +105,7 @@ def queue(say=print):
     st = _get("/state")
     old = st["server"].get("version")
     if old != __version__:
-        return TODO, "loadcap %s is still running, and %s is installed: run `loadcap init`" % (old, __version__)
+        return TODO, "loadcap %s is still running, and %s is installed: %s" % (old, __version__, service.how_to_restart())
     busy = [l for l in _get("/leases") if l["backend"] == "mac"]
     if busy:        # (a job that asks for every core would hold up all that come after it)
         n = sum(l["status"] == "queued" for l in busy)

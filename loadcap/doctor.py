@@ -93,7 +93,7 @@ def check_coordinator():
         if version == __version__:
             return OK, name, "loadcap runs in the background (version %s, %s)" % (version, url)
         if version:
-            return TODO, name, "loadcap %s is still running, and %s is installed: loadcap init" % (version, __version__)
+            return TODO, name, "loadcap %s is still running, and %s is installed: %s" % (version, __version__, service.how_to_restart())
     elif service.sandboxed():
         return TODO, name, "can't be reached from inside this agent's sandbox: run `loadcap doctor` in a terminal"
     elif os.environ.get("LOADCAP_URL"):

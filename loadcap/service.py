@@ -129,6 +129,14 @@ def _service_owns_default():
     return None
 
 
+def how_to_restart():
+    """What to type so that an upgrade takes effect. `loadcap init` would also install the login service, so it is only
+    for those who have it."""
+    if (system.login_there(home()) if system.login_there is not None and is_default() else _service_owns_default()):
+        return "loadcap init"
+    return "loadcap shutdown, then loadcap start"
+
+
 def pid_file():
     return os.path.join(home(), "run", "coordinator.pid")
 

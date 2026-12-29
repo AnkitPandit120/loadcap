@@ -737,7 +737,13 @@ def cmd_serve(_args):
 
 
 def cmd_start(_args):
-    return 0 if service.start(wait=30) else 1
+    if not service.start(wait=30):
+        return 1
+    from . import doctor
+    old = doctor._server_version()
+    if old and old != __version__:      # (it was running already: an upgrade does not replace it)
+        print("  But loadcap %s is still running, and %s is installed. To switch: %s" % (old, __version__, service.how_to_restart()))
+    return 0
 
 
 def cmd_shutdown(_args):

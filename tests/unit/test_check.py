@@ -254,7 +254,7 @@ def test_two_jobs_take_turns_and_real_jobs_come_first(inst, monkeypatch):
         hold.wait(20)
     monkeypatch.setattr(check, "__version__", "99.0")
     level, words = check.queue(said.append)
-    assert level == check.TODO and "run `loadcap init`" in words
+    assert level == check.TODO and "loadcap shutdown, then loadcap start" in words
 
 
 def test_a_second_job_that_never_gets_its_turn(inst, monkeypatch):

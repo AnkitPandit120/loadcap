@@ -123,6 +123,7 @@ The built dashboard is committed in `loadcap/dashboard`. To change it, run `cd w
 **Upgrade** with `brew update` then `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.
 If the tap still has an older version, check the [latest release](https://github.com/Ibrahem-al/loadcap/releases/latest).
 Run `loadcap init` again if you installed the service. Otherwise restart with `loadcap shutdown` and `loadcap start`.
+Then run `loadcap doctor`: it says whether your agents' rules or hooks need an update too.
 
 ### Uninstall
 
