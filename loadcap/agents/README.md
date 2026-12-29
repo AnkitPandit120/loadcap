@@ -9,13 +9,13 @@ once. One that doesn't is queued and says what it is waiting for.
 The plugin needs the free command-line tool [loadcap](https://github.com/Ibrahem-al/loadcap) on macOS or Linux. If you have
 the plugin already, type `/loadcap:setup` in Claude Code or `$loadcap:setup` in Codex: the agent looks what is there, tells you which
 line to run, starts loadcap if you say yes, and shows that the queue works. Or do it without the agent, with one of the first three
-lines and then the last:
+lines (`brew` is for macOS) and then the last, which starts the coordinator, now and at login:
 
 ```bash
-brew install ibrahem-al/tap/loadcap        # macOS
+brew install ibrahem-al/tap/loadcap
 pipx install git+https://github.com/Ibrahem-al/loadcap
 uv tool install git+https://github.com/Ibrahem-al/loadcap
-loadcap init                               # starts the coordinator, now and at login
+loadcap init
 ```
 
 To add the plugin in Claude Code, in a shell:
