@@ -89,6 +89,7 @@ another process has the same session open.
 | someone is connected to its port | an open browser tab, for example |
 | an agent is open in the same folder, above or below it | it may have taken over |
 | a script file runs it, or the browser has a window | |
+| it holds a program loadcap doesn't know, beside a known one or as what `npm start` runs (without a port) | it would be ended too, so it is named |
 | it is younger than 10 minutes | |
 | any of this can't be read | |
 

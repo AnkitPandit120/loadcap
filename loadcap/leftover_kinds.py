@@ -29,6 +29,9 @@ MCP_WORD = re.compile(r"(?:.*[-_.@/])?mcp(?:[-_.@].*)?$", re.I)
 STARTERS = {"npm-cli", "npx-cli", "npm", "npx", "pnpm", "yarn", "corepack", "uvx", "make", "gmake", "just", "concurrently",
             "nodemon", "turbo", "nx", "lerna", "cross-env", "dotenv", "npm-run-all", "run-p", "run-s"}
 
+# programs that lose nothing when they are ended
+HARMLESS = {"sleep", "tail", "head", "tee", "cat", "grep", "sed", "awk", "caffeinate"}
+
 AGENTS = {"claude": "claude", "claude-code": "claude", "codex": "codex", "gemini": "gemini", "gemini-cli": "gemini",
           "opencode": "opencode", "cursor-agent": "cursor", "agy": "antigravity", "antigravity": "antigravity",
           "aider": "aider", "goose": "goose", "amp": "amp", "copilot": "copilot", "droid": "droid", "qwen": "qwen"}
@@ -95,11 +98,8 @@ def kind(argv, exe=""):
         return BROWSER if automated or "headless" in os.path.basename(exe or argv[0]).lower() else None
     if "(vitest" in argv[1:2] or any("/jest-worker/" in a for a in argv[1:2]):        # what a test runner's workers call themselves
         return TEST
-    runner = program(argv[0])
-    if runner in RUNNERS and len(argv) > 1:
-        rest = argv[2:] if argv[1] in ("run", "run-script") else argv[1:]
-        if rest and SCRIPT_NAMES.match(rest[0]):
-            return DEV
+    if runs_dev_script(argv):
+        return DEV
     name, rest = script(argv)
     low, watch = name.lower(), any(a in ("--watch", "-w", "--watchAll", "watch") for a in rest)
     if low.startswith(("agent-browser", "chromedriver", "geckodriver")):
@@ -117,6 +117,15 @@ def kind(argv, exe=""):
     if low in BUILDERS and any(a.startswith(("--watch", "--serve")) or a == "-w" for a in rest):
         return WATCH
     return None
+
+
+def runs_dev_script(argv):
+    """`npm run dev`, `yarn start`: only the script's name says what it is, and it can be anything."""
+    argv = words(argv)
+    if len(argv) < 2 or program(argv[0]) not in RUNNERS:
+        return False
+    rest = argv[2:] if argv[1] in ("run", "run-script") else argv[1:]
+    return bool(rest and SCRIPT_NAMES.match(rest[0]))
 
 
 def _is_mcp(name, rest):

@@ -88,6 +88,25 @@ def test_a_script_that_runs_it_makes_it_a_maybe():
     assert not i.certain and any("dev.sh" in d for d in i.doubts)
 
 
+IMPORT = ["python", "import_customers.py"]
+
+
+@pytest.mark.parametrize("below, named", [
+    ([VITE, IMPORT], "python import_customers.py"), ([IMPORT], "python import_customers.py"),
+    ([["node", "server.js"], ["postgres", "-D", "db"]], "node server.js, postgres -D db"),
+    ([["bash", "import.sh"]], "bash import.sh"),
+    ([VITE], None), ([["node", "server.js"]], None), ([VITE, ["tee", "dev.log"]], None)])
+def test_an_unknown_program_that_would_be_ended_too_is_named_and_makes_it_a_maybe(below, named):
+    port = dict(connections=({3000}, [])) if below[0] != IMPORT and below[0][0] != "bash" else {}
+    i = only(Fake(10, ["npm start"]), Fake(11, ["sh", "-c", "..."], ppid=10), *[Fake(12 + n, a, ppid=11, **port) for n, a in enumerate(below)])
+    assert i.doubts == (["this would be ended too: " + named] if named else [])
+
+
+def test_what_a_known_program_started_itself_is_no_sign():
+    assert only(Fake(10, VITE), Fake(11, ["node", "worker.js"], ppid=10)).certain
+    assert only(Fake(10, ["npx", "tsc"]), Fake(11, ["node", "/x/other.js"], ppid=10)).certain
+
+
 @pytest.mark.parametrize("folder, certain", [("/w/app", False), ("/w", False), ("/w/app/web", False), ("/w/other", True), ("/", True)])
 def test_an_agent_open_in_the_same_folder_may_have_taken_over(folder, certain):
     other = Fake(50, ["claude"], ppid=7, env={}, cwd=folder, age=60)

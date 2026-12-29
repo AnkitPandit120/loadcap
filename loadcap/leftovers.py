@@ -234,7 +234,7 @@ def find(table=None, own=None, jobs=(), now=None, min_age=None):
         if own & pids or set(jobs) & (pids | {_try(lambda p=p: os.getpgid(p.pid)) for p in tree}) or _on_purpose(root, tree):
             continue
         item = Leftover(root, got[0], got[1], tree)
-        if agents.judge(item) and _weigh(item, agents, now, min_age):
+        if agents.judge(item) and _weigh(item, agents, kids, now, min_age):
             out.append(item)
     return sorted(out, key=lambda i: (not i.certain, i.root.started or 0))
 
@@ -261,6 +261,24 @@ def _recognise(root, kids):
         if kinds.is_wrapper(p.argv) or (p is root and kinds.shell_script(p.argv)):
             todo.extend(kids.get(p.pid, []))
     return None
+
+
+def _unknown(root, main, kids, ports):
+    """The programs that would be ended too although we don't know them: beside a dev server, or instead of one in
+    `npm start`. What a known program has started itself is its own business."""
+    out, known, todo = [], False, [root]
+    while todo:
+        p = todo.pop(0)
+        if kinds.is_wrapper(p.argv) or kinds.runs_dev_script(p.argv) or (kinds.shell_script(p.argv) and kids.get(p.pid)):
+            todo.extend(kids.get(p.pid, []))
+        elif kinds.kind(p.argv, p.exe):
+            known = True
+        elif kinds.script(p.argv)[0] not in kinds.HARMLESS:
+            out.append(p)
+    # `npm run dev` -> `node server.js` with a port, `npx tsc` -> the program itself: that one is what is listed
+    if len(out) == 1 and not known and (ports or not kinds.runs_dev_script(main.argv)):
+        return []
+    return out
 
 
 def _on_purpose(root, tree):
@@ -360,7 +378,7 @@ class Agents(object):
         return True
 
 
-def _weigh(item, agents, now, min_age):
+def _weigh(item, agents, kids, now, min_age):
     """The facts for the listing, and everything that speaks against "certain". False: somebody still uses it."""
     main, doubts = item.main, item.doubts
     item.evidence.insert(0, "its parent has ended (now under %s)" % ("launchd" if MAC else "process %d" % item.root.ppid))
@@ -405,6 +423,9 @@ def _weigh(item, agents, now, min_age):
     script = kinds.shell_script(item.root.argv)
     if script:
         doubts.append("a script runs it (%s)" % os.path.basename(script))
+    others = [_line(p.argv, p.cwd(), 80) for p in _unknown(item.root, main, kids, ports)]
+    if others:
+        doubts.append("this would be ended too: " + ", ".join(others[:3]) + (" and %d more" % (len(others) - 3) if others[3:] else ""))
     if streams.get(0) != "closed pipe" and agents.in_same_folder(main.cwd()):
         doubts.append("an agent is open in the same folder")
     if item.root.started is None or now - item.root.started < min_age:
@@ -478,6 +499,11 @@ def _short(argv, folder):
     return [w[len(folder) + 1:] if folder and folder != "/" and w.startswith(folder + "/") else w for w in argv]
 
 
+def _line(argv, folder, width=150):
+    text = command(_short(argv, folder))
+    return text if len(text) <= width else text[:width - 3] + "..."
+
+
 def _age(seconds):
     m = int(seconds // 60)
     return "%d min" % m if m < 60 else "%d h %d min" % (m // 60, m % 60) if m < 1440 else "%d d %d h" % (m // 1440, m % 1440 // 60)
@@ -500,8 +526,7 @@ def lines(item):
         head.append("port " + ", ".join(str(p) for p in r["ports"][:6]))
     if len(r["pids"]) > 1:
         head.append("%d processes" % len(r["pids"]))
-    text = command(_short(item.main.argv, r["folder"]))
-    out = ["  " + "  ".join(head), "      " + (text if len(text) <= 150 else text[:147] + "...")]
+    out = ["  " + "  ".join(head), "      " + _line(item.main.argv, r["folder"])]
     if r["folder"]:
         out.append("      in " + _home(r["folder"]))
     out.append("      " + "; ".join(r["evidence"]))
