@@ -1105,13 +1105,15 @@ def test_with_a_running_coordinator():
             j = wait(lambda j: j.get("pid"))
             assert [x["job_id"] for x in api("GET", "/leases")] == [j["id"]]
             assert api("POST", "/jobs/%s/pause" % j["id"])["state"] == "paused"
-            assert psutil.Process(j["pid"]).status() == psutil.STATUS_STOPPED
+            wait(lambda _: psutil.Process(j["pid"]).status() == psutil.STATUS_STOPPED)      # (on a busy Linux a moment later)
             api("POST", "/jobs/%s/resume" % j["id"])
             out, err = p.communicate("through\n", timeout=60)
             assert (out, err, p.returncode) == ("through\n", "", 0)
             assert wait(lambda j: j.get("state") == "finished")["end_reason"] == "done"
         finally:
             if p.poll() is None:
+                for q in psutil.Process(p.pid).children():      # (one that is still stopped would hold the output open)
+                    q.kill()
                 p.kill()
             p.communicate()
 
