@@ -46,7 +46,7 @@ class Real(object):
     def run(self, label, *cmd, **kw):
         cpu, env = kw.pop("cpu", "0.5"), dict(self.inst.env(), **kw)
         p = subprocess.Popen([sys.executable, "-c", QUICK_RUN, "run", "--quiet", "--cpu", cpu, "--ram", "0", "--label", label,
-                              "--"] + list(cmd), env=env, stderr=subprocess.DEVNULL)
+                              "--"] + list(cmd), env=env, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.procs.append(p)
         return p
 
@@ -69,6 +69,8 @@ def real():
         r = Real(inst)
         yield r
         for p in r.procs:
+            if p.stdin and not p.stdin.closed:
+                p.stdin.close()
             if p.poll() is None:
                 p.kill()
             p.wait()
@@ -118,10 +120,14 @@ def test_refused_missing_waiting_and_plain(real):
     j = real.job("missing")
     assert (j["end_reason"], j["reason"], j["run_s"]) == ("not_started", "command not found: /no/such/program", None)
     # what it waited is not what it ran, and a plain command has no save to stop after
-    holder = real.run("holder", "sleep", "4", cpu="2")
+    holder = real.run("holder", "cat", cpu="2")
     j = real.until(lambda: next((j for j in [real.job("holder")] if j and j["pid"]), None))
     assert j["can_stop_after_save"] is False and real.refuses("/jobs/%s/stop-after-save" % j["id"]) == 409
-    assert real.run("instant", "true").wait(40) == 0 and holder.wait(30) == 0
+    instant = real.run("instant", "true")
+    real.until(lambda: any(l["status"] == "queued" for l in real.ask("GET", "/leases")))
+    time.sleep(1.6)  # The assertion below distinguishes at least 1.5 seconds of waiting from running.
+    holder.stdin.close()
+    assert instant.wait(40) == 0 and holder.wait(30) == 0
     j = real.job("instant")
     assert j["run_s"] < 1.5 < j["wait_s"] and abs(j["ended_at"] - j["started_at"] - j["run_s"]) < 0.5, j
 
@@ -373,14 +379,15 @@ cli.main(sys.argv[2:])
 
 def with_fault(real, fault, label, *cmd, **env):
     p = subprocess.Popen([sys.executable, "-c", FAULTS, fault, "run", "-q", "--cpu", "0.5", "--ram", "0", "--label", label, "--"] + list(cmd),
-                         env=dict(real.inst.env(), **env), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                         env=dict(real.inst.env(), **env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, text=True)
     real.procs.append(p)
     return p
 
 
 def test_a_queued_job_that_is_stopped_stays_paused_and_one_that_is_cancelled_ends(real):
     real.ask("PUT", "/settings", {"max_cpu_cores": 2})
-    real.run("holder", "sleep", "60", cpu="2")
+    real.run("holder", "cat", cpu="2")
     real.until(lambda: (real.job("holder") or {}).get("pid"))
     for label, what, state in (("stopped", "stop", ("paused", None, "user")), ("dropped", "cancel", ("finished", "cancelled", None))):
         p = real.run(label, "true", cpu="1")
@@ -429,10 +436,11 @@ def test_a_run_without_its_lease_ends_when_it_ends(real):
     j = real.job("gone")
     assert (j["end_reason"], j["reason"], j["run_s"]) == ("not_started", "command not found: /no/such/program", None)
     # killed, so nobody says how it ended
-    p = with_fault(real, "lease", "killed", "sleep", "3")
+    p = with_fault(real, "lease", "killed", "cat")
     real.until(lambda: "outside the queue" in ((real.job("killed") or {}).get("reason") or ""))
     p.kill()
     p.wait(10)
+    p.stdin.close()
     real.until(lambda: real.job("killed")["state"] == "finished")
     j = real.job("killed")
     assert (j["end_reason"], j["reason"]) == ("unknown", run_endings.DIRECT_UNKNOWN)
@@ -444,7 +452,7 @@ def test_nobody_hears_of_an_end_before_a_direct_run_has_ended(real):
     ended = lambda: [e["msg"] for e in real.ask("GET", "/state")["events"]  # noqa: E731
                      if "'direct'" in e["msg"] and re.search("finished|ended", e["msg"])]
     beat = lambda: [c["state"] for c in real.ask("POST", "/sessions/%s/heartbeat" % sid, {})["job_changes"]]  # noqa: E731
-    p = with_fault(real, "lease", "direct", "sleep", "3", LOADCAP_SESSION_ID=sid)
+    p = with_fault(real, "lease", "direct", "cat", LOADCAP_SESSION_ID=sid)
     real.until(lambda: "outside the queue" in ((real.job("direct") or {}).get("reason") or ""))
     jid = real.job("direct")["id"]
     assert [[j["id"] for j in real.ask("GET", "/jobs?state=" + s)] for s in ("running", "finished")] == [[jid], []]
@@ -452,22 +460,24 @@ def test_nobody_hears_of_an_end_before_a_direct_run_has_ended(real):
     assert real.ask("POST", "/pause-all", {}) == {"ok": True, "jobs": 0, "direct": 1}
     assert real.ask("POST", "/sessions/%s/pause" % sid, {})["ok"] and real.job("direct")["state"] == "running"
     assert beat() == [] and ended() == [] and p.poll() is None
+    p.stdin.close()
     assert p.wait(30) == 0
     assert beat() == ["finished"] and ended() == ["'direct' finished (done)"]
 
 
 def test_a_direct_run_keeps_its_own_session_until_it_ends(real):
-    p = with_fault(real, "lease", "alone", "sleep", "2")
+    p = with_fault(real, "lease", "alone", "cat")
     real.until(lambda: "outside the queue" in ((real.job("alone") or {}).get("reason") or ""))
     own = lambda: next(s for s in real.ask("GET", "/state")["sessions"] if s["id"] == real.job("alone")["session_id"])  # noqa: E731
     assert own()["status"] == "active" and p.poll() is None
+    p.stdin.close()
     assert p.wait(30) == 0 and own()["status"] == "ended"
 
 
 def queued(real, fault, label, *cmd, **env):
     """A run of an agent that waits because all cores are taken. -> its process, the job, the states the agent hears of"""
     real.ask("PUT", "/settings", {"max_cpu_cores": 1})
-    real.run("holder", "sleep", "60", cpu="1")
+    real.run("holder", "cat", cpu="1")
     real.until(lambda: (real.job("holder") or {}).get("pid"))
     sid = real.ask("POST", "/sessions", {"name": "agent"})["session_id"]
     p = with_fault(real, fault, label, *cmd, LOADCAP_SESSION_ID=sid, **env)
