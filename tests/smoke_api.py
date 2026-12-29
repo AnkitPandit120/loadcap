@@ -194,7 +194,7 @@ out = ""
 try:
     deadline, queued = time.time() + 20, False
     while not queued and time.time() < deadline:
-        time.sleep(0.25)
+        time.sleep(0.05)
         now = c("GET", "/state")
         mine = [j["id"] for j in now["jobs"] if j["label"] == "smoke-queued"]
         queued = any(q["job_id"] in mine for q in now["queue"])
@@ -207,8 +207,11 @@ finally:
         p.communicate()
 c("DELETE", f"/leases/{bl['lease_id']}")
 c("DELETE", f"/sessions/{bid}")
-time.sleep(0.5)
+deadline = time.time() + 5
 left = [j for j in c("GET", "/state")["jobs"] if j["label"] == "smoke-queued" and j["state"] != "finished"]
+while left and time.time() < deadline:
+    time.sleep(0.05)
+    left = [j for j in c("GET", "/state")["jobs"] if j["label"] == "smoke-queued" and j["state"] != "finished"]
 assert not left, (left, out)
 print("queued run interrupt ok")
 print("SMOKE PASS")

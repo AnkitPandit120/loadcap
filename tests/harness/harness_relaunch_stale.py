@@ -97,7 +97,7 @@ class Relay(object):
                 self._reply(200, {"ok": True, "buffered": min(20, len(items)),
                                   "control": dict(relay.ctl, mac_last_seen=time.time(), mac_asleep=False)})
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
 
     def take(self):
