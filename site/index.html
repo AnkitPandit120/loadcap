@@ -129,23 +129,13 @@
 
   <section class="sec split" aria-labelledby="rec-h">
     <div>
-      <h2 id="rec-h">Watch a job wait</h2>
-      <p>A real session, with loadcap’s jobs capped at 4 cores. Build A takes all four. Tests B needs two, so it waits, and starts by itself when build A ends.</p>
-      <div class="playhere"></div>
+      <h2 id="rec-h">Watch a build wait</h2>
+      <p>Real output, in real time. A script starts one command in each of three git worktrees, as three agents would. loadcap has 8 cores to share and each command asks for 4, so agent 3 waits, says why, and starts by itself when a job ends.</p>
     </div>
-    <div class="rec a q">
-      <div class="rail" aria-hidden="true"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
-      <div class="queue" aria-hidden="true"></div>
-      <!-- The text and timing come from docs/assets/demo.cast. data-s: which jobs hold (a, b) or wait for (q) cores. -->
-<pre><span class="cmd" data-t="0" data-s="">loadcap start</span><span data-t="1.12">loadcap coordinator started: http://127.0.0.1:7873</span><span class="cmd" data-t="1.13">loadcap run -- python3 -c "print('exit code is passed through')"; echo $?</span><span data-t="2">exit code is passed through
-0</span><span class="cmd" data-t="2">curl -s -X PUT localhost:7873/settings -d '{"max_cpu_cores": 4}'   # cap loadcap jobs at 4 cores</span><span data-t="2.82">ok</span><span class="cmd" data-t="2.82">loadcap run --cpu 4 --ram 2 --label 'build A' -- sleep 6 &amp;</span><span data-t="3.62" data-s="a"></span><span class="cmd" data-t="5.13">loadcap run --cpu 2 --ram 1 --label 'tests B' -- echo 'tests B ran after build A'</span><span class="hold" data-t="5.98" data-s="a q">loadcap run: queued (waiting for CPU cores (4 of your cap of 4 in use)); waiting for resources...</span><span class="cmd" data-t="7.44">loadcap status</span><span data-t="8.29">Machine: CPU 15.2% (18 cores) | RAM 26.08/64.0 GB free | Swap 4594.8 MB | Fans: n/a
-CPU cap: off | active=False | duty=100%
-Fan limit: full | status=ok | level=0
-Active jobs (2):
-  j_ee6372f93612  queued          pid=-       tests B
-  j_20ab3faacfc2  running         pid=27620   build A
-Queued leases: 1</span><span data-t="9.7" data-s="b"></span><span data-t="10" data-s="">tests B ran after build A</span><span class="cmd" data-t="10.01">loadcap shutdown</span><span data-t="11.11">stopped pid 27583</span></pre>
-    </div>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/readme-demo-dark.svg">
+      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="648" loading="lazy" alt="Agents 1 and 2 hold 4 cores each and run their tests. Agent 3 prints that it is queued, what it waits for and which job holds the cores. When a job ends, its build starts by itself.">
+    </picture>
   </section>
 
   <section class="sec split" id="install" aria-labelledby="inst-h">
