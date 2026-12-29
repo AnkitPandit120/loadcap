@@ -6,7 +6,7 @@ cancel requests from the coordinator at every step. It works locally (macOS or L
 optional relay, in Google Colab and Kaggle notebooks.
 
 It needs only the Python standard library; it uses `requests` if it is installed (`pip install
-'loadcap[client]'`), and it uses PyTorch and NumPy if they are already imported. It is a single file with
+requests`), and it uses PyTorch and NumPy if they are already imported. It is a single file with
 no package-internal imports, so it can be copied into a notebook as `loadcap_client.py`.
 
 You do not need the client to use loadcap: `loadcap run` governs any command. The client adds

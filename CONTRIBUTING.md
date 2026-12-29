@@ -98,7 +98,7 @@ coordinator and removes its temporary folder. The automated tests start their ow
 ## Tests and lint
 
 `make` picks up `.venv/bin/python` automatically when present, otherwise it uses `python3`.
-For the full Linux or macOS run, have Node.js on your PATH (CI uses Node 20). Without it,
+For the full Linux or macOS run, have Node.js on your PATH (CI uses Node 24). Without it,
 the runner skips `relay-compat` and can still report success.
 
 ```bash

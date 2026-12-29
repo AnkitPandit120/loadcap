@@ -129,6 +129,7 @@ The built dashboard is committed in `loadcap/dashboard`. To change it, run `cd w
 </details>
 
 **Upgrade** with `brew update` then `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.
+If `pipx upgrade` changes nothing, you installed one fixed version (`...@v0.4.0`): run `pipx install --force git+https://github.com/Ibrahem-al/loadcap` once.
 If the tap still has an older version, check the [latest release](https://github.com/Ibrahem-al/loadcap/releases/latest).
 Run `loadcap init` again if you installed the service. Otherwise restart with `loadcap shutdown` and `loadcap start`.
 Then run `loadcap doctor`: it says whether your agents' rules or hooks need an update too.
@@ -176,7 +177,7 @@ loadcap agents install --codex --claude --hooks
   alone. [Replace the rule](docs/agent-integration.md#what-it-leaves-alone) to have it queued. `loadcap doctor` doesn't notice this.
 - It doesn't catch `vitest`, `jest`, `tsc` or `pytest` without `-n`. The rules ask the agent to queue those itself.
 - In [Codex’s default sandbox](docs/agent-integration.md#codex-and-its-sandbox), `loadcap run` can queue
-  if the coordinator is already running. Use a regular terminal for `loadcap status` and other controls.
+  if the coordinator is already running. `loadcap status` shows a short view there. Use a regular terminal for the other controls.
 - Review and trust the hook when Codex next starts.
 - Time spent in the queue counts toward the agent's own command timeout.
 
