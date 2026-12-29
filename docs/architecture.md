@@ -79,7 +79,7 @@ another process has the same session open.
 | Proof | |
 |---|---|
 | `CLAUDE_PID` in its environment | that process is gone, or the pid now belongs to a younger one |
-| another agent's variable (`CODEX_THREAD_ID`, `GEMINI_CLI`, ...) | no such agent that is older than the process still runs |
+| another agent's variable (`CODEX_THREAD_ID`, `GEMINI_CLI`, ...) | no such agent that is older than the process still runs (for Cursor: neither the app nor its command) |
 | an MCP server | the pipe it reads from is closed at the other end (`lsof` on macOS, `/proc` and `ss` on Linux) |
 
 | Sign that makes it a "maybe" | |

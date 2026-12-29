@@ -301,7 +301,8 @@ class Agents(object):
 
     def __init__(self, table, kids):
         self.table = table
-        self.live = [(a, p) for p in table.values() for a in [kinds.agent(p.argv, p.exe)] if a]
+        self.live = [(a, p) for p in table.values() for a in [
+            kinds.agent(p.argv, p.exe) or ("cursor" if kinds.is_cursor_app(p.argv, p.exe) else None)] if a]
         below = [q for _, p in self.live for q in _tree(p, kids)]
         self.sessions = " ".join(w for _, p in self.live for w in p.argv)       # (claude --resume <session>)
         self.sessions += " ".join(q.read_env().get("CLAUDE_CODE_SESSION_ID", "") for q in below)

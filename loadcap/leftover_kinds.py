@@ -32,6 +32,8 @@ STARTERS = {"npm-cli", "npx-cli", "npm", "npx", "pnpm", "yarn", "corepack", "uvx
 AGENTS = {"claude": "claude", "claude-code": "claude", "codex": "codex", "gemini": "gemini", "gemini-cli": "gemini",
           "opencode": "opencode", "cursor-agent": "cursor", "agy": "antigravity", "antigravity": "antigravity",
           "aider": "aider", "goose": "goose", "amp": "amp", "copilot": "copilot", "droid": "droid", "qwen": "qwen"}
+# Cursor's own command is called `agent`, as other programs are too: it is known by the file that it runs
+CURSOR_CLI = re.compile(r"[/\\]cursor-agent[/\\]versions[/\\].*index\.js$")
 AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "opencode": "OpenCode", "cursor": "Cursor",
                "antigravity": "Antigravity"}
 # What an agent puts into the environment of the commands it runs. (Not CURSOR_TRACE_ID and the like: an editor's own
@@ -147,12 +149,19 @@ def shell_script(argv):
 def agent(argv, exe=""):
     """Which agent this process is ("claude", "codex", ...), or None."""
     argv = words(argv)
+    if any(CURSOR_CLI.search(a) for a in argv[1:6]):
+        return "cursor"
     name, _ = script(argv)
     package = name.rsplit("/", 1)[-1]
     for n in (package, program(argv[0]) if argv else "", os.path.basename(exe or "")):
         if n.lower() in AGENTS:
             return AGENTS[n.lower()]
     return None
+
+
+def is_cursor_app(argv, exe=""):
+    """The editor, which has an agent in it. Not in agent(): what runs in its terminals can also be the user's own."""
+    return any(os.path.basename(p or "").lower() == "cursor" for p in (exe, (argv or [""])[0]))
 
 
 def is_loadcap(argv):

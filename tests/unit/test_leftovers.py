@@ -107,6 +107,15 @@ def test_a_marker_without_a_process_is_certain_only_when_no_such_agent_from_then
     assert only(Fake(10, VITE, env=codex)).certain
 
 
+@pytest.mark.parametrize("argv, runs", [
+    (["/Applications/Cursor.app/Contents/MacOS/Cursor"], True), (["/usr/share/cursor/cursor", "--no-sandbox"], True),
+    (["/h/.local/bin/agent", "--use-system-ca", "/h/.local/share/cursor-agent/versions/2026.12.23-045d656/index.js"], True),
+    (["/h/.local/bin/agent", "--daemon"], False), (["vim", "cursor"], False)])
+def test_cursor_is_known_as_the_app_and_as_its_command_agent(argv, runs):
+    i = only(Fake(10, VITE, env={"CURSOR_AGENT": "1"}), Fake(50, argv, ppid=7, env={}, cwd="/", age=9000))
+    assert i.certain is not runs and any("Cursor" in d for d in i.doubts) is runs
+
+
 # ---------------------------------------------------------------------------------------------------- never listed
 def test_children_of_a_live_agent_session_are_not_listed():
     agent = Fake(50, ["claude"], ppid=7, env={}, cwd="/x", age=9000)
