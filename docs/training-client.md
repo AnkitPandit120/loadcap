@@ -73,7 +73,7 @@ stops and replaces the previous one). Keyword arguments:
 | `needs_mac` | `False` | Cloud jobs: pause while the local machine is asleep or has not been seen for 3 minutes. |
 | `offline` | `$LOADCAP_OFFLINE` | Do not talk to a coordinator or relay (checkpointing and restore still work). |
 | `run` | the label | Run name for metrics. |
-| `private` | `False` | Register the job as private (it never appears in a public snapshot). |
+| `private` | `False` | Register the job as private (it never appears in a public snapshot). Under `loadcap run`, its job is made private. |
 | `allow_foreign` | `False` | Allow writing into a checkpoint folder another live run owns. |
 | `kaggle_slug` | `$LOADCAP_KAGGLE_SLUG` | `user/notebook`, used to restore from the notebook's own previous output. |
 

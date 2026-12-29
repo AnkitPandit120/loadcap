@@ -465,6 +465,9 @@ class SnapshotMixin(object):
                     if l["backend"] in ("kaggle", "colab") else "waiting"
             ahead.add(l["backend"])
             queue.append(dict(l, reason=why))
+        # (`loadcap run` reports the label of its job as what the session holds)
+        private_labels = {j["label"] for j in all_jobs if j["id"] not in pub_j and j["label"]}
+        held = lambda x: "" if (x.get("holding") or "")[:200] in private_labels else x.get("holding")  # noqa
         rec_keys = ("msg", "source", "created_at")
         snap = {
             "generated_at": now(),
@@ -478,7 +481,7 @@ class SnapshotMixin(object):
                                    "weekly_quota_left_h", "weekly_quota_total_h", "reported_at"))
                           if c and not hidden({"session_id": c.get("session_id"), "private": c.get("private")}) else None)
                       for b, c in s["cloud"].items()},
-            "sessions": [pick(x, ("id", "name", "task", "priority", "status", "last_heartbeat", "created_at",
+            "sessions": [pick(dict(x, holding=held(x)), ("id", "name", "task", "priority", "status", "last_heartbeat", "created_at",
                                   "holding", "leases", "jobs", "tab_ids")) for x in ok(s["sessions"])],
             "tabs": [],
             # (a pause for the fan limit is published as a pause, without its reason; see _public_reason)

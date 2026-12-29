@@ -45,6 +45,14 @@ class ProgressMixin(object):
             self.release_job_leases(j["id"], "its command runs outside the queue")
         return j
 
+    def _made_private(self, j):
+        """A training script in `loadcap run` says private=True: the job is there already, as a public one. The session
+        that `loadcap run` made for this one command shows the same label and becomes private too; an agent's own doesn't."""
+        self.db.update("jobs", "id", j["id"], {"private": 1})
+        self.db.x("UPDATE sessions SET private=1 WHERE id=? AND substr(task,1,200)=? AND NOT EXISTS (SELECT 1 FROM jobs WHERE session_id=? "
+                  "AND id != ?)", (j["session_id"], j["label"], j["session_id"], j["id"]))
+        return self.job(j["id"])
+
     def report_state(self, jid, b, via_relay=False):
         j = self.job(jid)
         if isinstance(b, str):
@@ -54,6 +62,8 @@ class ProgressMixin(object):
         st = b.get("state")
         if st not in JOB_STATES:
             raise ApiError(400, "state must be one of %s" % sorted(JOB_STATES))
+        if b.get("private") is True and not j["private"]:
+            j = self._made_private(j)
         self.learn_report(jid, b)
         if b.get("direct") and not via_relay and j.get("waiter_pid") is not None:
             j = self._runs_without_us(j, b.get("child"))

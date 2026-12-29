@@ -1110,8 +1110,10 @@ class Controller(object):
         try:
             if self.job_id:
                 try:
-                    self._set_control(_http("POST", "%s/jobs/%s/state" % (self.url, self.job_id),
-                                            {"state": "running", "pid": os.getpid(), "self_pid": True, "cwd": _cwd()}))
+                    about = {"state": "running", "pid": os.getpid(), "self_pid": True, "cwd": _cwd()}
+                    if self.private_arg:
+                        about["private"] = True         # (`loadcap run` has registered it as a public one)
+                    self._set_control(_http("POST", "%s/jobs/%s/state" % (self.url, self.job_id), about))
                     self._reported_state = "running"
                 except Exception as e:
                     # the job file names a job this coordinator doesn't know (other instance, reset DB):
