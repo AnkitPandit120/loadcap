@@ -35,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INSTALL = os.path.dirname(HERE)
 CODE = os.path.abspath(os.environ.get("LOADCAP_TEST_CODE") or INSTALL)
 PY = sys.executable
+socket.getfqdn = lambda name="": name       # (HTTPServer asks for the name of 127.0.0.1 when it starts: 35 s on a Mac CI runner)
 
 
 def free_port():

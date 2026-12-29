@@ -54,7 +54,7 @@ def world(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("LOADCAP_HOME", str(home))
-    w = World(core, str(home), str(home / "run" / "sandbox-7809"))
+    w = World(core, str(home), sq.folder())
     yield w
     w.end()
 

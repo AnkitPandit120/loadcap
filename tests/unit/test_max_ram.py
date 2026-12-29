@@ -357,8 +357,8 @@ def test_a_count_while_processes_come_and_go_is_never_too_high():
         assert p.stdout.readline() == b"ready\n"
         job = Job(job_memory.Mac() if sys.platform == "darwin" else job_memory.Linux(), p.pid)
         rounds, wrong = 0, []
-        end = time.time() + 30
-        while rounds < 400 and time.time() < end:
+        start = time.time()
+        while rounds < 400 and time.time() < start + (30 if rounds > 100 else 55):      # (a slow machine gets longer; the job lives 60 s)
             job.twice = job.again = 0               # count exactly each time the quick sum is over the limit
             job.look()
             used, own = job.used(400 * MB)

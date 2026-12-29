@@ -1,14 +1,20 @@
 """Unit tests run with HOME and LOADCAP_HOME in temp folders: nothing here touches the real home folder,
 the real agent instruction files, launchd/systemd or a coordinator on port 7777."""
 import os
+import socket
 import sys
 import tempfile
 
 _TMP = tempfile.mkdtemp(prefix="loadcap-unit-")
 os.environ["LOADCAP_HOME"] = os.path.join(_TMP, "loadcap-home")
-os.environ["LOADCAP_PORT"] = "7809"
-for k in ("LOADCAP_URL", "LOADCAP_JOB_ID", "LOADCAP_SESSION_ID"):
+for k in ("LOADCAP_DB", "LOADCAP_URL", "LOADCAP_JOB_ID", "LOADCAP_SESSION_ID"):
     os.environ.pop(k, None)
+if "PYTEST_XDIST_WORKER" in os.environ:
+    os.environ.pop("LOADCAP_TEST_PORT", None)  # a pinned port would be shared by all workers' instances
+
+# A port where the tests expect no coordinator, for each pytest-xdist worker (gw0, gw1, ...) its own. Not just any free one: the
+# system could give that to a real instance of another worker a moment later. It gives nobody one of these by itself.
+os.environ["LOADCAP_PORT"] = str(7809 + int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:]))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import pytest  # noqa: E402
@@ -110,3 +116,9 @@ def plain_ram(monkeypatch):
     """A test that says how much RAM is free means exactly that: how this Mac's memory is divided up plays no part."""
     from loadcap import sysmon
     monkeypatch.setattr(sysmon, "_ram_kinds", lambda: {})
+
+
+@pytest.fixture(autouse=True)
+def no_name_lookup(monkeypatch):
+    """http.server.HTTPServer asks for the name of 127.0.0.1 when it starts, which takes 35 s on a Mac CI runner."""
+    monkeypatch.setattr(socket, "getfqdn", lambda name="": name)

@@ -568,7 +568,7 @@ def test_every_ending_gets_its_turn(world):
 # --------------------------------------------------------------------------- the side of `loadcap run`
 def test_an_end_is_left_only_when_nobody_answers(tmp_path, monkeypatch):
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path))
-    folder, body = run_endings.folder(str(tmp_path / "run"), 7809), {"end_reason": "failed", "run_s": 1.0, "state": "finished"}
+    folder, body = run_endings.folder(str(tmp_path / "run"), core_mod.PORT), {"end_reason": "failed", "run_s": 1.0, "state": "finished"}
 
     def api(answer):
         def call(*a, **k):
@@ -598,7 +598,7 @@ def test_an_end_is_left_only_when_nobody_answers(tmp_path, monkeypatch):
 def test_a_command_that_ran_directly_tells_how_it_ended(world, monkeypatch, back, over):
     """Gone for a minute while the command waited, so it ran without its lease: not "cancelled"."""
     monkeypatch.setenv("LOADCAP_HOME", str(world.path))
-    monkeypatch.setattr(core_mod, "ENDINGS_DIR", run_endings.folder(str(world.path / "run"), 7809))
+    monkeypatch.setattr(core_mod, "ENDINGS_DIR", run_endings.folder(str(world.path / "run"), core_mod.PORT))
     jid, _ = world.job(started=False)
     up = [back]
 

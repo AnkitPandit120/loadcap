@@ -29,12 +29,12 @@ MAC = platform.system() == "Darwin"
 # An instance has relaunch off, as a fresh install does, unless the suite is in RELAUNCH.
 SUITES = {
     # the two longest first: with -j, everything else is done while they run
+    "review-fixes": ([PY, os.path.join(HERE, "test_review_fixes.py")], False, True, False),
+    "e2e": ([PY, os.path.join(HERE, "e2e_local.py")], True, True, False),
     "client-items3": ([PY, os.path.join(HERE, "harness", "test_client_items3.py"), PKG], False, True, False),
     "client-items4": ([PY, os.path.join(HERE, "harness", "test_client_items4.py"), PKG], False, True, False),
-    "review-fixes": ([PY, os.path.join(HERE, "test_review_fixes.py")], False, True, False),
     "fast-throttle": ([PY, os.path.join(HERE, "test_fast_throttle.py")], False, True, False),
     "smoke": ([PY, os.path.join(HERE, "smoke_api.py")], True, True, False),
-    "e2e": ([PY, os.path.join(HERE, "e2e_local.py")], True, True, False),
     "selftest": ([PY, os.path.join(PKG, "selftest.py")], True, True, False),
     "client-items": ([PY, os.path.join(HERE, "harness", "test_client_items.py"), PKG], False, True, False),
     "client-items-urllib": ([PY, os.path.join(HERE, "harness", "test_client_items_urllib.py"), PKG], False, True, False),

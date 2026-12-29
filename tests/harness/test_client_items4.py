@@ -593,6 +593,7 @@ run("owner takeover and release", t_owner_takeover_and_release)
 
 # ---------------------------------------------------------------------------------------------- 86
 def t_no_path_fallback(d):
+    clock.sleep = lambda s: None                  # (the job asks again for two minutes before it trains)
     r = Relay(); r.header_routes = False
     c = cloud(r, d); c._stop.set()
     c.restore({"step": 0}); c.log(loss=1.0); c._send(); c._send()
