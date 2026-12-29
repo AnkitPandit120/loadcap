@@ -52,6 +52,7 @@ WINDOWS_SKIPS = {
     "test_install.py::test_no_unit_is_written_without_a_user_session": _SERVICE,
     "test_service.py::test_unloading_waits_until_the_old_coordinator_is_gone": _SERVICE,
     "test_procs.py": "finds what agents start, to slow it: not done on Windows",
+    "test_training_client.py": "the training client is not there yet on Windows",
     "test_relaunch_gate.py::test_only_config_json_or_the_environment_turn_it_on": _RELAUNCH,
     "test_relaunch_gate.py::test_a_fresh_coordinator_refuses_it_over_http_and_never_runs_resume_cmd": _RELAUNCH,
     "test_run_nested.py::test_a_nested_run_uses_the_lease_around_it": _SH,

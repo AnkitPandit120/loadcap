@@ -102,7 +102,7 @@ cloud jobs spill the excess to a spool file instead of dropping it.
 ### `ctl.epoch_end(state, metric=None, mode="min")`
 
 Increments `state["epoch"]`, resets `state["batch"]`, and always saves. With `metric`, the checkpoint
-is also copied to `best.pt` when it is the best so far (`mode="min"` or `"max"`).
+is also copied to `best.pt` when it is the best so far (`mode="min"` or `"max"`). A NaN never is.
 
 ### `ctl.checkpoint_if_due(state) -> bool`
 

@@ -2109,8 +2109,8 @@ class Controller(object):
         self._unit()
         best = False
         if metric is not None:
-            m = float(metric)
-            if self.best is None or (m < self.best if mode == "min" else m > self.best):
+            m, was = float(metric), self.best
+            if m == m and (was is None or was != was or (m < was if mode == "min" else m > was)):     # (NaN != NaN)
                 self.best, best = m, True
         self.save(state, best=best)     # (stop-after-save is honoured inside save())
         self._send()
