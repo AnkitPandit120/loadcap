@@ -91,6 +91,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap status` keeps each job on one line even when its label or reason contains line breaks or tabs. Thanks to @diosmentiras (#87).
 - `tests/run_all.py` reports unknown suite names and exits with code 2 instead of silently skipping them. Thanks to @k48561276-a11y (#78).
 - The public page also hides file paths when your account or computer is named like the folder they start with, such as `root` or `data`. Before, only the name was replaced and the rest of the path stayed visible.
+- The public page also hides passwords and keys in more places of a command: in a database address (`postgres://name:password@host`), after options such as `--password` and `--db-token`, in `curl -u name:password`, in `AWS_SECRET_ACCESS_KEY=` and `DB_PASS=`, and tokens of GitLab, npm and PyPI. File paths right after Chinese or other non-Latin text are hidden too.
+- `private=True` in a training script also counts under `loadcap run`: the job is then left out of the public page. Before, its name and metrics were on it.
 
 ## [0.4.0] - 2026-12-26
 
