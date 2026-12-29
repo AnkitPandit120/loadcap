@@ -19,6 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 import pytest  # noqa: E402
 
+import parts  # noqa: E402
+
 # What does not apply on Windows (experimental, docs/faq.md), by file or test, and why. test_windows.py has the
 # counterparts with real commands.
 _HOOK = "the agents' hook is refused on Windows"
@@ -95,7 +97,24 @@ if os.name == "nt":
     windows.LOGIN_NAME = "loadcap-unit-tests"       # (never the user's own entry under Startup apps)
 
 
-def pytest_collection_modifyitems(items):
+def pytest_addoption(parser):
+    parser.addoption("--part", metavar="K/N", help="run only part K of the tests, divided into N parts that take equally long")
+
+
+def pytest_configure(config):
+    part = config.getoption("--part")
+    try:
+        parts.which("1/1" if part is None else part)        # (an empty one is a mistake too)
+    except ValueError:
+        raise pytest.UsageError("--part: 1/3, 2/3 or 3/3, for example, not %r" % part)
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--part"):
+        k, n = parts.which(config.getoption("--part"))
+        mine = [part == k for part in parts.divide([item.name for item in items], n)]
+        config.hook.pytest_deselected(items=[item for item, yes in zip(items, mine) if not yes])
+        items[:] = [item for item, yes in zip(items, mine) if yes]
     for item in items if os.name == "nt" else ():
         file = os.path.basename(str(item.fspath))
         why = WINDOWS_SKIPS.get(file) or WINDOWS_SKIPS.get("%s::%s" % (file, getattr(item, "originalname", None) or item.name))
