@@ -3,11 +3,17 @@
 **A local queue for builds and tests across coding agents and terminals.**
 
 When several coding agents build at the same time, the machine can slow to a crawl or run out of memory.
-Put `loadcap run --` before a build or test command. Jobs can run together when their CPU and RAM
-requests fit. When the machine is busy, the next command waits and tells you why. Agents can [do this themselves](#how-agents-use-it).
+Put `loadcap run --` before a build or test command. Jobs run together when their CPU and RAM
+requests fit, and wait when they don't. Agents can [do this themselves](#how-agents-use-it).
 
 In a [public Linux benchmark](docs/benchmark.md), the kernel killed 21 of 88 jobs started all at once, and none of the
 88 run through loadcap. When jobs would have fit anyway, [waiting only costs time](#benchmark).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/readme-demo-dark.svg">
+  <img src="site/assets/readme-demo-light.svg" width="830" alt="Three commands start at once in three git worktrees. loadcap has 8 cores to share and each command asks for 4: agents 1 and 2 run, agent 3 prints that it is queued, what it waits for and which job holds the cores. When a job ends, agent 3's build starts by itself.">
+</picture>
+<sub>Real output in real time: `scripts/readme_demo.py` starts three commands of this repository in place of the agents.</sub>
 
 [![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -64,9 +70,6 @@ Look for `api` and `ui` running together, then `queued` and `waiting for CPU cor
 Once `api` finishes, `web` can start while `ui` is still running. If memory is short, it starts when both have ended,
 up to 30 seconds later.
 This works across separate terminals too.
-
-![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
-<sub>Recorded with `scripts/terminal_demo.sh` on a temporary instance.</sub>
 
 ### Size a job and set limits
 
