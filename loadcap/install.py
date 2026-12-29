@@ -232,6 +232,15 @@ def install(say=print, load=True, helpers=True):
     return True
 
 
+def not_ours():
+    """What else is in a data folder that LOADCAP_HOME names: with LOADCAP_HOME=~ it would be everything the user has."""
+    path = service.home()
+    if path == os.path.expanduser("~/.loadcap") or not os.path.isdir(path):
+        return []
+    return sorted(n for n in os.listdir(path) if not n.startswith("state.db") and n not in (
+        "logs", "run", "bin", "config.json", "relay.token", ".DS_Store"))
+
+
 def uninstall(say=print, purge=False):
     up = service.healthy()
     if not service.is_default():
@@ -258,7 +267,12 @@ def uninstall(say=print, purge=False):
     if up and not service.healthy():
         say("stopped the coordinator")
     ok = True
-    if purge:
+    others = not_ours() if purge else []
+    if others:                  # (its bin or logs may be the user's too, so nothing in there is deleted)
+        say("kept %s: loadcap did not make everything in it (%s%s). Delete what you don't need yourself" % (
+            service.home(), ", ".join(others[:3]), ", ..." if len(others) > 3 else ""))
+        ok = False
+    elif purge:
         path = service.home()
         shutil.rmtree(path, ignore_errors=True)
         try:
