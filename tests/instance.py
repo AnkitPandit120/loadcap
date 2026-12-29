@@ -78,12 +78,17 @@ class Instance(object):
                          LOADCAP_DB=os.path.join(self.home, "test.db"), LOADCAP_NO_SLEEPWATCH="1", **extra)
 
     def start(self, timeout=20):
-        s = socket.socket()
+        address = ("127.0.0.1", self.port)
+        # Windows can spend two seconds connecting to an unused loopback port.
+        # A successful bind proves it is free. After a restart TIME_WAIT may
+        # prevent a bind even without a listener, so still check in that case.
         try:
-            if s.connect_ex(("127.0.0.1", self.port)) == 0:
-                raise RuntimeError("port %d is already in use" % self.port)
-        finally:
-            s.close()
+            with socket.socket() as probe:
+                probe.bind(address)
+        except OSError:
+            with socket.socket() as probe:
+                if probe.connect_ex(address) == 0:
+                    raise RuntimeError("port %d is already in use" % self.port)
         self.log = open(os.path.join(self.home, "coordinator.log"), "ab")
         self.proc = subprocess.Popen([self.python] + self.server_args, cwd=ROOT, env=self.env(),
                                      stdout=self.log, stderr=subprocess.STDOUT)
