@@ -467,3 +467,86 @@ def test_non_memory_flags_still_reject_units(flag):
     with pytest.raises(SystemExit) as e:
         cli.build_parser().parse_args(["run", flag, "4GB", "--", "x"])
     assert e.value.code == 2
+
+
+def test_cmd_run_marks_job_refused_when_initial_lease_refused(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "ensure_up", lambda: True)
+    monkeypatch.setattr(cli.run_nested, "outer_lease", lambda ask: None)
+    def fake_api(method, path, body=None, timeout=None):
+        calls.append((method, path, body))
+        if (method, path) == ("POST", "/sessions"):
+            return {"session_id": "s1"}
+        if (method, path) == ("POST", "/jobs"):
+            return {"job_id": "j1"}
+        if (method, path) == ("POST", "/leases"):
+            return {"lease_id": "l1", "status": "refused", "reason": "asks for more cores than Mac has"}
+        return {}
+    monkeypatch.setattr(cli, "api", fake_api)
+    args = cli.build_parser().parse_args(["run", "--cpu", "99", "--ram", "1", "--", "true"])
+    rc = cli.cmd_run(args)
+    assert rc == 1
+    assert "lease refused" in capsys.readouterr().err
+    fin = [b for m, p, b in calls if m == "POST" and p == "/jobs/j1/state"]
+    assert fin and fin[-1]["state"] == "finished" and fin[-1]["end_reason"] == "refused"
+
+
+def test_cmd_run_marks_job_refused_when_queued_lease_refused_later(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "ensure_up", lambda: True)
+    monkeypatch.setattr(cli.run_nested, "outer_lease", lambda ask: None)
+    monkeypatch.setattr(cli.time, "sleep", lambda _: None)
+    lease_polls = {"n": 0}
+    def fake_api(method, path, body=None, timeout=None):
+        calls.append((method, path, body))
+        if (method, path) == ("POST", "/sessions"):
+            return {"session_id": "s1"}
+        if (method, path) == ("POST", "/jobs"):
+            return {"job_id": "j1"}
+        if (method, path) == ("POST", "/leases"):
+            return {"lease_id": "l1", "status": "queued", "reason": "machine busy"}
+        if (method, path) == ("GET", "/leases"):
+            lease_polls["n"] += 1
+            if lease_polls["n"] == 1:
+                return [{"id": "l1", "status": "queued", "reason": "machine busy"}]
+            return []   # refused leases disappear from GET /leases
+        if (method, path) == ("GET", "/state"):
+            return {"leases": [{"id": "l1", "status": "refused", "reason": "asks for 4 CPU cores, more than your cap of 2"}]}
+        return {}
+    monkeypatch.setattr(cli, "api", fake_api)
+    args = cli.build_parser().parse_args(["run", "--cpu", "4", "--ram", "1", "--", "true"])
+    rc = cli.cmd_run(args)
+    assert rc == 1
+    err = capsys.readouterr().err
+    assert "lease refused" in err and "cap of 2" in err
+    fin = [b for m, p, b in calls if m == "POST" and p == "/jobs/j1/state"]
+    assert fin and fin[-1]["state"] == "finished" and fin[-1]["end_reason"] == "refused"
+
+
+def test_core_progress_accepts_refused_and_lowered_cap_refuses_queued_lease(tmp_path):
+    from loadcap.core import Core
+    from loadcap.db import DB
+    core = Core(DB(str(tmp_path / "lc.db")))
+    core.mac.update({"cores": 8, "ram_total_gb": 32.0, "ram_available_gb": 24.0})
+    s1 = core.register_session({"name": "blocker", "task": "hold", "priority": 1})["session_id"]
+    j1 = core.create_job({"session_id": s1, "backend": "mac", "label": "blocker"})["job_id"]
+    l1 = core.request_lease({"session_id": s1, "job_id": j1, "backend": "mac", "cpu_cores": 8, "ram_gb": 1})
+    assert l1["status"] == "granted"
+
+    s2 = core.register_session({"name": "waiter", "task": "wait", "priority": 1})["session_id"]
+    j2 = core.create_job({"session_id": s2, "backend": "mac", "label": "waiter"})["job_id"]
+    l2 = core.request_lease({"session_id": s2, "job_id": j2, "backend": "mac", "cpu_cores": 4, "ram_gb": 1})
+    assert l2["status"] == "queued"
+
+    # Lowering max_cpu_cores below the queued lease's request turns it refused on the next schedule pass
+    core.update_settings({"max_cpu_cores": 2})
+    core.schedule()
+    assert not any(x["id"] == l2["lease_id"] for x in core.db.q("SELECT * FROM leases WHERE status IN ('granted', 'queued')"))
+    st = core.build_state()
+    ref = next((x for x in st["leases"] if x["id"] == l2["lease_id"]), None)
+    assert ref is not None and ref["status"] == "refused"
+
+    # Progress API stores end_reason="refused" rather than coercing to "done"
+    core.report_state(j2, {"state": "finished", "exited": True, "end_reason": "refused"})
+    job_row = core.db.one("SELECT state, end_reason FROM jobs WHERE id=?", (j2,))
+    assert job_row["state"] == "finished" and job_row["end_reason"] == "refused"

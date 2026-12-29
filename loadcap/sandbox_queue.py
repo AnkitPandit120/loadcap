@@ -482,7 +482,7 @@ FIELDS = {
               "agent": lambda v: isinstance(v, bool)},
     "leave": {},
     "started": {"pid": _int(1, 1 << 31)},
-    "finished": {"how": lambda v: v in ("done", "failed", "cancelled")},
+    "finished": {"how": lambda v: v in ("done", "failed", "cancelled", "refused")},
 }
 
 

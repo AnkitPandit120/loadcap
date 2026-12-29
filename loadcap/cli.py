@@ -320,6 +320,7 @@ def cmd_run(args):
     lid = None
     proc = None
     launched = False
+    end_reason = "cancelled"       # how a job that never ran is reported finished: refused or interrupted
     tidy = None
     stop_hb = threading.Event()
 
@@ -409,6 +410,7 @@ def cmd_run(args):
         status = lr.get("status")
         if status == "refused":
             print("loadcap run: lease refused: %s" % lr.get("reason", "unknown"), file=sys.stderr)
+            end_reason = "refused"
             return 1
         if sizes.line(lr) and not args.quiet:
             print(sizes.line(lr), file=sys.stderr, flush=True)
@@ -427,16 +429,31 @@ def cmd_run(args):
                 if cur["status"] != "granted":
                     continue
             if cur is None:
-                cur = open_lease_again()
-                if cur is None:
-                    print("loadcap run: the job was ended while it waited; the command was not run", file=sys.stderr)
-                    return 1
-                if cur.get("status") == "queued":
-                    time.sleep(2.0)
-                    continue
+                # GET /leases returns only granted and queued leases; a lease refused while queued
+                # (for example after lowering max_cpu_cores) is kept in GET /state with its reason.
+                refused = None
+                if _box is None:
+                    try:
+                        state = api("GET", "/state")
+                        if isinstance(state, dict):
+                            refused = next((x for x in state.get("leases", [])
+                                            if x.get("id") == lid and x.get("status") == "refused"), None)
+                    except Exception:
+                        refused = None
+                if refused is not None:
+                    cur = refused
+                else:
+                    cur = open_lease_again()
+                    if cur is None:
+                        print("loadcap run: the job was ended while it waited; the command was not run", file=sys.stderr)
+                        return 1
+                    if cur.get("status") == "queued":
+                        time.sleep(2.0)
+                        continue
             status = cur.get("status")
             if status == "refused":
                 print("loadcap run: lease refused: %s" % cur.get("reason", "unknown"), file=sys.stderr)
+                end_reason = "refused"
                 return 1
 
         if not args.quiet and run_wait.alone(cur):
@@ -492,7 +509,7 @@ def cmd_run(args):
             jid = lid = sid = None
         if jid and not launched:    # refused, or interrupted while queued: the job never ran
             try:
-                api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "cancelled"})
+                api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": end_reason})
             except Exception:
                 pass
         if lid:

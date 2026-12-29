@@ -29,6 +29,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `loadcap run` now finishes jobs whose lease is refused (either immediately or while queued, e.g. after lowering `max_cpu_cores`) with `end_reason="refused"`, looking up recently refused leases in `GET /state` when they leave `GET /leases`.
 - `loadcap awake` on Linux no longer says the machine is kept awake when `systemd-inhibit` is refused, as it is over SSH by default: it now says the machine is not kept awake, shows the refusal, and exits with status 1. Thanks to @zhuzihao0912-ui (#118).
 - `loadcap run` says when `config.json` has a setting it doesn't know, such as `job_max_ram` instead of `job_max_ram_gb`, and where the JSON is broken. A misspelled memory limit used to be no limit at all. Thanks to @lechu776 (#112).
 - `loadcap agents install` and `uninstall` now only replace or remove a complete marker block, leaving user notes intact when a marker is missing.
