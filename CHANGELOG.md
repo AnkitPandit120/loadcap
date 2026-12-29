@@ -60,6 +60,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap uninstall --purge` deletes nothing when `LOADCAP_HOME` names a folder that also has other files in it, and says so. Before, it deleted everything in that folder.
 - A command that is over almost at once is now always shown as finished. Before, it could stay at "Needs relaunch" although it had succeeded, and Resume would have run it a second time.
 - `nohup loadcap run ... &` goes on when its terminal is closed, also while it still waits in the queue. Before, the command was ended although `nohup` stood in front of it.
+- macOS: a Ctrl-C or SIGTERM to `loadcap run` always reaches the command at once. Now and then it was passed on only when the command had already ended.
 - Training client: a training started again from the beginning in the same folder keeps its new checkpoints, and `restore()` goes on from them. Before, they were deleted as long as the earlier training's had higher steps. Those stay too until the new training has come as far.
 - Training client: a first validation value that is NaN no longer keeps `best.pt` from ever being replaced.
 - The history says how a job really ended ([every case](docs/agent-integration.md#how-a-run-can-end)): "Refused" and "Failed to start" with the reason instead of "Cancelled", and no longer "User" for a running job you cancelled. In the API, a refused `loadcap run` ends as `refused`, also when that happens while it waits. Thanks to @flaviomartil (#21).

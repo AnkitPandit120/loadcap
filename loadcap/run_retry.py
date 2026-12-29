@@ -204,7 +204,7 @@ def call(cmd, popen=system.start, started=None):
             system.pass_on(child[0], s, group=False, missed=True)
         if started:
             started(child[0])
-        return child[0].wait()
+        return system.wait(child[0])
     finally:
         if child:
             system.ended(child[0])

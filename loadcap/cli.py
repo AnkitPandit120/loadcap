@@ -493,7 +493,7 @@ def cmd_run(args):
         if _box is not None:
             said.join()         # (no waiting there, and only the heartbeat may come from another thread)
 
-        rc = proc.wait()
+        rc = system.wait(proc)
         system.ended(proc)      # (Windows counts the CPU time there)
         used, ended = usage.fields(), time.monotonic()
         said.join()

@@ -325,3 +325,23 @@ def test_a_real_coordinator_killed_and_started_again(tmp_path):
             if p.poll() is None:
                 p.kill()
                 p.wait()
+
+
+@pytest.mark.skipif(system.WINDOWS, reason="signals")
+def test_a_signal_that_another_thread_gets_is_handled_at_once():
+    """macOS does that now and then. The main thread, which runs the handlers, sat in waitpid() until the command had ended by itself."""
+    p = subprocess.Popen(["sleep", "30"])
+    alive = []
+
+    def on(_signum, _frame):
+        alive.append(p.returncode is None)
+        p.kill()
+    before = signal.signal(signal.SIGTERM, on)
+    try:
+        threading.Timer(0.3, lambda: signal.pthread_kill(threading.get_ident(), signal.SIGTERM)).start()
+        assert system.wait(p) == -signal.SIGKILL and alive == [True]
+        assert signal.set_wakeup_fd(-1) == -1
+    finally:
+        signal.signal(signal.SIGTERM, before)
+        p.kill()
+        p.wait()

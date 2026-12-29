@@ -10,6 +10,7 @@ modules, and on Windows the same with the few names added that are missing there
 import os
 import signal
 import subprocess
+import threading
 
 WINDOWS = os.name == "nt"
 
@@ -51,6 +52,36 @@ else:
         os.killpg(proc.pid, signum)
         if signum == signal.SIGTERM:
             os.killpg(proc.pid, signal.SIGCONT)
+
+    def wait(proc):
+        """proc.wait(), in which a signal is handled at once. macOS hands one now and then to another thread than the main one, which runs
+        the handlers: in waitpid() it would not wake up before the command ends, and Ctrl-C or SIGTERM would come too late."""
+        if threading.current_thread() is not threading.main_thread():
+            return proc.wait()
+        woken, wake = os.pipe()
+        os.set_blocking(wake, False)
+        mine, over = os.dup(wake), []
+
+        def reap():
+            try:
+                proc.wait()
+            finally:
+                over.append(True)
+                try:
+                    os.write(mine, b".")
+                except OSError:         # (a handler has ended the waiting)
+                    pass
+                os.close(mine)
+        before = signal.set_wakeup_fd(wake, warn_on_full_buffer=False)      # (Python writes to it whichever thread gets a signal)
+        try:
+            threading.Thread(target=reap, daemon=True).start()
+            while not over:
+                os.read(woken, 64)
+        finally:
+            signal.set_wakeup_fd(before)
+            os.close(wake)
+            os.close(woken)
+        return proc.wait()
 
     def ended(_proc):
         """The command has exited. (What it left running goes on.)"""

@@ -520,6 +520,10 @@ def pass_on(proc, _signum, group=True, missed=False):
             proc.kill()
 
 
+def wait(proc):
+    return proc.wait()
+
+
 def ended(proc):
     """The command has exited: what it left running ends too, and its CPU time is counted."""
     global _cpu_s
