@@ -118,6 +118,12 @@ What is different from macOS and Linux:
 
 - **A command's processes end with it.** Whatever it leaves running in the background is ended when the command exits, and
   so is everything when `loadcap run` itself is killed.
+  - Visual C++ and MSBuild leave helpers running that other builds use too. So each command gets helpers of its own
+    (`_MSPDBSRV_ENDPOINT_`, and `MSBUILDDISABLENODEREUSE=1`; what you have set yourself counts). A C# build may start its
+    compiler server again and take a few seconds longer.
+  - Not tried: a build with `sccache` may fail when the job that started its server ends. Start the server outside loadcap
+    first (`sccache --start-server`), or set `SCCACHE_IGNORE_SERVER_IO_ERROR=1`. An idle Gradle daemon that two jobs use could
+    end the same way; `--no-daemon` avoids it.
 - **Stop ends a job at once**, with exit code 143. Windows has no signal that asks a program to save and quit first. The
   memory guard stops a job the same way.
 - **The memory guard looks at free RAM and memory pressure, not at swap**, because Windows always uses its page file a

@@ -443,6 +443,18 @@ def popen_args(cmd):
 
 
 _cpu_s = 0.0
+_PDB_SERVER = "_MSPDBSRV_ENDPOINT_"         # which mspdbsrv.exe the compiler talks to: the one of this name
+
+
+def _own_helpers(environ):
+    """The environment for a command whose compilers keep their background processes to themselves. Whatever a command leaves
+    running ends with it, and Visual C++ and MSBuild leave processes that other builds of the same user go on using: without this,
+    a build would fail (C1090, MSB4166) because another job has ended. What the user has set counts."""
+    env = dict(environ)
+    if env.get(_PDB_SERVER, "loadcap-").startswith("loadcap-"):         # (an outer `loadcap run` has set its own)
+        env[_PDB_SERVER] = "loadcap-" + os.urandom(8).hex()
+    env.setdefault("MSBUILDDISABLENODEREUSE", "1")
+    return env
 
 
 def start(cmd, env=None, own_group=True):
@@ -451,7 +463,8 @@ def start(cmd, env=None, own_group=True):
     OSError: it does not run, and nothing of it is left."""
     args, executable = popen_args(cmd)
     # suspended until it is in the job: what it started before that would stay outside
-    proc = subprocess.Popen(args, executable=executable, env=env, creationflags=_CREATE_SUSPENDED)
+    proc = subprocess.Popen(args, executable=executable, env=_own_helpers(os.environ if env is None else env),
+                            creationflags=_CREATE_SUSPENDED)
     proc.job, proc.job_named = None, False
     try:
         try:

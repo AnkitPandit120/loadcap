@@ -153,6 +153,30 @@ def test_what_a_command_leaves_behind_ends_with_it(start, tmp_path):
     until(lambda: not alive(pids()), "the tree to end", 5)
 
 
+HELPERS = "import os; print(os.environ.get('_MSPDBSRV_ENDPOINT_'), os.environ.get('MSBUILDDISABLENODEREUSE'))"
+
+
+def test_builds_share_no_helper_process_that_ends_with_one_of_them(start, coordinator):
+    """mspdbsrv.exe and MSBuild's workers serve every build of the user, but end with the command that started them."""
+    env = coordinator.env()
+    env.pop("_MSPDBSRV_ENDPOINT_", None)
+    env.pop("MSBUILDDISABLENODEREUSE", None)
+    inner = [PY, "-c", "import subprocess, sys; %s; sys.stdout.flush(); subprocess.call(%r)" % (HELPERS, RUN + ["-q", "--", PY, "-c", HELPERS])]
+    said = []
+    for cmd in (inner, inner):
+        out, err = start(*RUN, "-q", "--", *cmd, env=env).communicate(timeout=60)
+        said += out.decode().splitlines()
+    names = [line.split()[0] for line in said]
+    assert len(set(names)) == 4 and all(n.startswith("loadcap-") for n in names), said       # (a nested run ends its own too)
+    assert [line.split()[1] for line in said] == ["1"] * 4
+
+
+def test_what_the_user_has_set_for_these_helpers_counts(start, coordinator):
+    env = dict(coordinator.env(), _MSPDBSRV_ENDPOINT_="mine", MSBUILDDISABLENODEREUSE="0")
+    out, err = start(*RUN, "-q", "--", PY, "-c", HELPERS, env=env).communicate(timeout=60)
+    assert out.split() == [b"mine", b"0"], err
+
+
 def test_a_killed_loadcap_run_takes_its_command_with_it(start, tmp_path, coordinator):
     cmd, pids = tree(tmp_path)
     p = start(*RUN, "-q", "--label", "killed", "--", *cmd)
