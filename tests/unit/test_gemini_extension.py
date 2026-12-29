@@ -160,6 +160,16 @@ def test_commands_with_a_rule_are_left_alone(proj, home, file, text, where):
     assert ask(proj, "docker build .")
 
 
+@pytest.mark.parametrize("key", ["policyPaths", "adminPolicyPaths"])
+def test_policy_files_in_other_places_keep_every_command_as_it_is(proj, home, key):
+    (home / ".gemini").mkdir()
+    settings = home / ".gemini" / "settings.json"
+    settings.write_text('{"%s": []}' % key)
+    assert ask(proj, "cargo build")
+    settings.write_text('{\n  "%s": [\n    "~/rules/team.toml"\n  ]\n}' % key)
+    assert ask(proj, "cargo build") is None
+
+
 def test_rules_that_do_not_name_the_command_do_not_matter(proj, home):
     d = home / ".gemini" / "policies"
     d.mkdir(parents=True)

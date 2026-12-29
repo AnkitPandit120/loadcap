@@ -313,6 +313,8 @@ the [MCP server](#mcp-server). It needs `python3`, and works on macOS and Linux.
   agent itself writes `loadcap run -- npm run build`, as the rules tell it to, Gemini CLI does not ask.
 - **Rules given as flags.** When Gemini CLI was started with `--allowed-tools` or `--policy`, the hook wraps nothing: with
   `gemini -p` a command that is allowed there would be refused in its new form.
+- **Policy files in other places.** When a `settings.json` names files in `policyPaths` or `adminPolicyPaths`, the hook wraps nothing either:
+  it doesn't read those files, and a rule that denies a command would no longer match.
 - **Waiting.** Gemini CLI ends a command that prints nothing for 5 minutes (`tools.shell.inactivityTimeout`). `loadcap run`
   prints a line about every 30 seconds while it waits, unless you use `-q`. The hook adds `-q` for redirects and pipes.
 - **Don't edit the installed copy**: Gemini CLI switches off an extension whose files have changed.

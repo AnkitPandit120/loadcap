@@ -82,6 +82,11 @@ def regex_rule(cwd, commands):
     return False
 
 
+def rules_elsewhere(cwd):
+    """Does a settings.json name policy files in other places? Those are not looked up, so any command could have a rule."""
+    return any(re.search(r'"(?:policyPaths|adminPolicyPaths)"\s*:\s*\[[^\]]*"', text) for text in _texts(cwd, "settings.json"))
+
+
 def rules_in_flags():
     """Was Gemini CLI started with --allowed-tools or --policy? Such rules are in no file, and with `gemini -p` a
     command that they allow would be refused in its new form. (Looked up: the hook's shell, and Gemini CLI above it.)"""
@@ -161,7 +166,8 @@ def before_tool(event):
     if not new:
         return None
     cmds = [c for c in hook.parse(command) if c.words]
-    if regex_rule(cwd or "/", [command] + [command[c.words[0].start:c.words[-1].end] for c in cmds]) or rules_in_flags():
+    if regex_rule(cwd or "/", [command] + [command[c.words[0].start:c.words[-1].end] for c in cmds]) \
+            or rules_elsewhere(cwd or "/") or rules_in_flags():
         return None
     if any(os.path.basename(w.text) in BUILD_TOOLS for c in cmds for w in c.words) and changed_build_file(event):
         return None
