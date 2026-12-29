@@ -70,7 +70,7 @@
 </tbody></table></div>
 <p>Python’s <code>subprocess</code> shows the same event as return code <code>-9</code>.</p>
 
-<p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>. If a coding agent ran the command, see <a href="/loadcap/codex-exit-code-137/">exit code 137 in Codex</a>.</p>
+<p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>. Gradle says that its <a href="/loadcap/gradle-daemon-disappeared/">build daemon disappeared</a>. If a coding agent ran the command, see <a href="/loadcap/codex-exit-code-137/">exit code 137 in Codex</a>.</p>
 
 <h2>On Linux: ask the kernel</h2>
 <div class="code"><pre tabindex="0"><code>sudo dmesg -T | grep -i 'killed process'

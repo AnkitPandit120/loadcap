@@ -89,7 +89,7 @@ n/private/tmp/guide17.noHuAuIT</code></pre>
 <p>A test watcher can wait for file changes without listening on a socket. A local MCP server can talk to its client over pipes. Search your processes by command instead. Keep this output private because arguments can contain credentials.</p>
 <div class="code"><pre tabindex="0"><code>ps -U "$(id -un)" -o pid,ppid,pgid,etime,command |
   grep -Ei 'node|vitest|jest|esbuild|headless|mcp'</code></pre></div>
-<p>Use the child’s PPID as the next PID to inspect. Repeat until you recognize the task. A dozen <code>chrome-headless-shell</code> rows can belong to one browser. Close the test runner that launched it. Likewise, trace <code>esbuild</code> back to the dev server before stopping a worker that the server may replace.</p>
+<p>Use the child’s PPID as the next PID to inspect. Repeat until you recognize the task. If the shell says <a href="/loadcap/fork-resource-temporarily-unavailable/">“fork: Resource temporarily unavailable”</a>, there are too many processes to start even <code>ps</code>. A dozen <code>chrome-headless-shell</code> rows can belong to one browser. Close the test runner that launched it. Likewise, trace <code>esbuild</code> back to the dev server before stopping a worker that the server may replace.</p>
 <p>For MCP, match the server name to the client’s configuration. A <a href="https://github.com/openai/codex/issues/30408">report about old Codex threads</a> describes servers surviving closed chats. Today <a href="/loadcap/codex-subagents-memory-mac/#mcp">several chats can share one server</a>. Leave it alone if another client might need it.</p>
 
 <h2>Stop one process or its whole group</h2>

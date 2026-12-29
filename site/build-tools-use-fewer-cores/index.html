@@ -93,7 +93,7 @@
 <h2>Check that it worked</h2>
 <p>Count the compiler processes while the build runs. This is for Cargo; use <code>swift-frontend</code>, <code>clang</code> or <code>javac</code> for others:</p>
 <div class="code"><pre tabindex="0"><code>while sleep 1; do pgrep -x rustc | wc -l; done</code></pre></div>
-<p>Gradle compiles inside a process that stays open, so there look at its CPU use in <code>top</code> instead.</p>
+<p>Gradle compiles inside a process that stays open, so there look at its CPU use in <code>top</code> instead. Several builds at once start <a href="/loadcap/gradle-daemon-disappeared/">several of these daemons</a>.</p>
 
 <h2>If the tool has no option</h2>
 <p>On Linux, <code>taskset -c 0-3 command</code> keeps any program on four cores, and <a href="/loadcap/limit-memory-cpu-linux-command/">systemd can limit its CPU time and memory</a>. macOS has neither. There, <code>taskpolicy -b command</code> moves the build to the background so that your apps go first: <a href="/loadcap/limit-cpu-of-a-build-macos/">what that costs, measured</a>.</p>
