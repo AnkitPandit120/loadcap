@@ -13,9 +13,10 @@ from .config import HOME
 
 
 # ---- public-snapshot scrubbing (see Core.scrub)
+# (a path can follow a letter of a language that is written without spaces: 保存到/data/x.csv)
 _STOP = r"(?:\\ |[^\s'\"),;])"       # one character of a path; "\ " is an escaped space
 _ROOTS = (r"(?:(?:/Users|/home|/private|/var/folders|/Volumes|/content/drive|/kaggle|/tmp|/opt)"
-          r"|(?<![\w.\-])(?:/root|/content|/mnt|/workspace|/var|/etc|/Library|/usr|/Applications|/System|/data|/srv|/nix|/proc)"
+          r"|(?<![A-Za-z0-9_.\-])(?:/root|/content|/mnt|/workspace|/var|/etc|/Library|/usr|/Applications|/System|/data|/srv|/nix|/proc)"
           r"|~)/")
 # the last component of an unquoted path can hold a space too ("…/final cut.mov"): one or two more
 # words are part of the path when they end in a file extension (see _path_sub)

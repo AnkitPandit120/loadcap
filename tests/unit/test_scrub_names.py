@@ -62,3 +62,8 @@ def test_credentials_in_a_command(snapshot, command, public):
     "git clone https://github.com/a/b", "deploy --token --fast"])
 def test_what_only_looks_like_a_credential_stays(snapshot, command):
     assert snapshot().scrub(command) == command
+
+
+def test_a_path_right_after_chinese_text(snapshot):
+    assert snapshot().scrub("日志保存到/data/客户/a.csv") == "日志保存到[path]"
+    assert snapshot().scrub("https://site.org/content/x and a/data/x") == "https://site.org/content/x and a/data/x"
