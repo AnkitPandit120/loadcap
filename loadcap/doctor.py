@@ -30,14 +30,14 @@ def _check(status, name, detail, hint=""):
     return Check(status, name, detail, hint)
 
 
-def _get_json(path, timeout=5):
-    with urllib.request.urlopen(service.url() + path, timeout=timeout) as r:
+def _get_json(path, timeout=5, base=None):
+    with urllib.request.urlopen((base or service.url()) + path, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace") or "{}")
 
 
-def _server_version():
+def _server_version(base=None):
     try:
-        st = _get_json("/state")
+        st = _get_json("/state", base=base)
     except Exception:
         return None
     srv = st.get("server") if isinstance(st, dict) else None
@@ -184,7 +184,8 @@ def check_port():
     port = service.port()
     if not _port_busy(port):
         return _check(OK, "port", "%d is free" % port)
-    if service.healthy(timeout=0.5, base="http://127.0.0.1:%d" % port):
+    base = "http://127.0.0.1:%d" % port
+    if service.healthy(timeout=0.5, base=base) and _server_version(base=base):
         return _check(OK, "port", "%d is used by the loadcap coordinator" % port)
     return _check(PROBLEM, "port", "%d is used by another program" % port,
                   "free it, or run loadcap on another port with LOADCAP_PORT")
@@ -206,18 +207,35 @@ def check_relay(settings=None):
         out.append(_check(PROBLEM, "relay url", "%s is not https" % url,
                           "the publish token is sent there: use an https:// address"))
     token = os.path.join(service.home(), "relay.token")
-    if os.environ.get("LOADCAP_RELAY_TOKEN"):
+    env_raw = os.environ.get("LOADCAP_RELAY_TOKEN")
+    env_tok = (env_raw or "").strip()
+    if env_tok:
         out.append(_check(OK, "relay token", "set in LOADCAP_RELAY_TOKEN (no token file needed)"))
     elif not os.path.exists(token):
-        out.append(_check(PROBLEM, "relay token", "%s is missing" % token,
-                          "write the relay token there with mode 600, or set LOADCAP_RELAY_TOKEN"))
+        detail = (
+            "LOADCAP_RELAY_TOKEN is blank and %s is missing" % token
+            if env_raw is not None
+            else "%s is missing" % token
+        )
+        out.append(_check(PROBLEM, "relay token", detail,
+                          "write the relay token there with mode 600, or set a non-empty LOADCAP_RELAY_TOKEN"))
     else:
-        mode = stat.S_IMODE(os.stat(token).st_mode)
-        if mode != 0o600:
-            out.append(_check(WARNING, "relay token", "%s has mode %03o" % (token, mode),
-                              "`chmod 600 %s` (other users can read the token)" % token))
+        try:
+            with open(token, encoding="utf-8") as f:
+                file_tok = f.read().strip()
+        except (OSError, UnicodeDecodeError) as exc:
+            out.append(_check(WARNING, "relay token", "could not read %s (%s)" % (token, exc)))
         else:
-            out.append(_check(OK, "relay token", "%s exists with mode 600" % token))
+            if not file_tok:
+                out.append(_check(PROBLEM, "relay token", "%s is empty" % token,
+                                  "write the relay token there with mode 600, or set LOADCAP_RELAY_TOKEN"))
+            else:
+                mode = stat.S_IMODE(os.stat(token).st_mode)
+                if mode & 0o077:
+                    out.append(_check(WARNING, "relay token", "%s has mode %03o" % (token, mode),
+                                      "`chmod 600 %s` (other users can read the token)" % token))
+                else:
+                    out.append(_check(OK, "relay token", "%s exists with mode %03o" % (token, mode)))
     return out
 
 
@@ -227,10 +245,13 @@ def check_agents():
     for name in agents.TARGETS:
         path = agents.target_path(name)
         try:
-            with open(path) as f:
+            with open(path, encoding="utf-8") as f:
                 text = f.read()
-        except OSError:
+        except FileNotFoundError:
             text = ""
+        except (OSError, UnicodeDecodeError) as exc:
+            out.append(_check(WARNING, "agent %s" % name, "could not read %s (%s)" % (path, exc)))
+            continue
         if agents.BEGIN in text and agents.END in text:
             out.append(_check(OK, "agent %s" % name, "rules block in %s" % path))
         elif name in detected:
@@ -241,16 +262,25 @@ def check_agents():
     return out
 
 
+def _safe(name, fn):
+    try:
+        res = fn()
+    except Exception as exc:
+        return [_check(WARNING, name, "check failed (%s)" % exc)]
+    return res if isinstance(res, list) else [res]
+
+
 def checks():
-    out = [check_coordinator(), check_service()]
+    steps = [("coordinator", check_coordinator), ("service", check_service)]
     if service.is_mac():
-        out.extend([check_helpers(), check_swiftc()])
-    out.append(check_priority())
+        steps.extend([("helpers", check_helpers), ("swiftc", check_swiftc)])
+    steps.append(("priority", check_priority))
     if platform.system() == "Linux":
-        out.append(check_memory_pressure())
-    out.append(check_port())
-    out.extend(check_relay())
-    out.extend(check_agents())
+        steps.append(("pressure", check_memory_pressure))
+    steps.extend([("port", check_port), ("relay", check_relay), ("agents", check_agents)])
+    out = []
+    for name, fn in steps:
+        out.extend(_safe(name, fn))
     return out
 
 

@@ -34,14 +34,14 @@ def test_a_down_coordinator_is_a_problem(monkeypatch):
 
 def test_a_version_mismatch_is_a_warning(monkeypatch):
     monkeypatch.setattr(service, "healthy", lambda **kw: True)
-    monkeypatch.setattr(doctor, "_server_version", lambda: "9.9.9")
+    monkeypatch.setattr(doctor, "_server_version", lambda **kw: "9.9.9")
     c = doctor.check_coordinator()
     assert c.status == doctor.WARNING and "9.9.9" in c.detail and doctor.__version__ in c.detail
 
 
 def test_a_matching_version_is_ok(monkeypatch):
     monkeypatch.setattr(service, "healthy", lambda **kw: True)
-    monkeypatch.setattr(doctor, "_server_version", lambda: doctor.__version__)
+    monkeypatch.setattr(doctor, "_server_version", lambda **kw: doctor.__version__)
     assert doctor.check_coordinator().status == doctor.OK
 
 
@@ -55,7 +55,16 @@ def test_port_used_by_something_else_is_a_problem(monkeypatch):
 def test_port_used_by_loadcap_is_ok(monkeypatch):
     monkeypatch.setattr(doctor, "_port_busy", lambda port: True)
     monkeypatch.setattr(service, "healthy", lambda **kw: True)
+    monkeypatch.setattr(doctor, "_server_version", lambda **kw: doctor.__version__)
     assert doctor.check_port().status == doctor.OK
+
+
+def test_port_answering_health_without_state_version_is_a_problem(monkeypatch):
+    monkeypatch.setattr(doctor, "_port_busy", lambda port: True)
+    monkeypatch.setattr(service, "healthy", lambda **kw: True)
+    monkeypatch.setattr(doctor, "_server_version", lambda **kw: None)
+    c = doctor.check_port()
+    assert c.status == doctor.PROBLEM and "another program" in c.detail
 
 
 def test_a_free_port_is_ok(monkeypatch):
@@ -197,3 +206,50 @@ def test_exit_status_is_1_only_for_problems(monkeypatch, capsys):
     assert doctor.run() == 1
     out = capsys.readouterr().out
     assert out.startswith("problem x") and "-> fix it" in out
+
+
+def test_blank_relay_token_env_is_a_problem(relay_home, monkeypatch):
+    monkeypatch.setenv("LOADCAP_RELAY_TOKEN", "   ")
+    cs = doctor.check_relay({"public_site_url": "https://relay.example"})
+    assert any(c.status == doctor.PROBLEM and "relay token" == c.name for c in cs)
+
+
+def test_empty_relay_token_file_is_a_problem(relay_home):
+    p = relay_home / "relay.token"
+    p.write_text("  \n")
+    os.chmod(p, 0o600)
+    cs = doctor.check_relay({"public_site_url": "https://relay.example"})
+    assert any(c.status == doctor.PROBLEM and "empty" in c.detail for c in cs)
+
+
+def test_relay_token_mode_400_is_ok(relay_home):
+    _token(relay_home, 0o400)
+    cs = doctor.check_relay({"public_site_url": "https://relay.example"})
+    assert all(c.status == doctor.OK for c in cs)
+
+
+def test_non_utf8_agent_file_becomes_a_warning_without_losing_other_agents(home):
+    claude_dir = home / ".claude"
+    claude_dir.mkdir()
+    (claude_dir / "CLAUDE.md").write_bytes(b"\xff\xfe invalid utf-8")
+    agents.install(["codex"], say=lambda *_: None)
+    cs = {c.name: c for c in doctor.check_agents()}
+    assert cs["agent claude"].status == doctor.WARNING
+    assert cs["agent codex"].status == doctor.OK
+
+
+def test_check_exception_becomes_a_warning_and_keeps_running(monkeypatch):
+    import subprocess
+    monkeypatch.setattr(doctor, "check_coordinator", lambda: doctor.Check(doctor.OK, "coordinator", "ok", ""))
+    def boom():
+        raise subprocess.TimeoutExpired("systemctl", 10)
+    monkeypatch.setattr(doctor, "check_service", boom)
+    monkeypatch.setattr(doctor, "check_priority", lambda: doctor.Check(doctor.OK, "priority", "ok", ""))
+    monkeypatch.setattr(doctor, "check_memory_pressure", lambda: doctor.Check(doctor.OK, "pressure", "ok", ""))
+    monkeypatch.setattr(doctor, "check_port", lambda: doctor.Check(doctor.OK, "port", "ok", ""))
+    monkeypatch.setattr(doctor, "check_relay", lambda: [doctor.Check(doctor.OK, "relay", "ok", "")])
+    monkeypatch.setattr(doctor, "check_agents", lambda: [doctor.Check(doctor.OK, "agent codex", "ok", "")])
+    cs = {c.name: c for c in doctor.checks()}
+    assert cs["service"].status == doctor.WARNING
+    assert cs["coordinator"].status == doctor.OK
+    assert cs["port"].status == doctor.OK
