@@ -15,7 +15,7 @@ import urllib.error
 from . import run_retry, run_wait, system
 
 EX_GAVE_UP = 75         # sysexits.h EX_TEMPFAIL: try again later
-EX_NO_QUEUE = 69        # sysexits.h EX_UNAVAILABLE
+EX_NO_QUEUE = 69        # sysexits.h EX_UNAVAILABLE (also for a --max-ram that can't be held)
 # why such a job did not run, for the history
 GAVE_UP = "gave up waiting (--max-wait)"
 NOT_WITHOUT = "loadcap did not answer, so it was not started (--strict)"

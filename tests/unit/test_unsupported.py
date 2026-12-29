@@ -17,7 +17,7 @@ def test_a_memory_limit_is_refused_and_the_default_is_left_out(monkeypatch, tmp_
     ran = tmp_path / "ran"
     cmd = ["sh", "-c", "echo x >> '%s'; exit 7" % ran]
     asked, default = run_memory.Limit(8, None, cmd), run_memory.Limit(None, None, cmd)
-    assert cli._call(cmd, asked) == 1 and not ran.exists()
+    assert cli._call(cmd, asked) == 69 and not ran.exists()
     assert "--max-ram cannot be held here, so the command was not run: max_ram: not here yet" in capfd.readouterr().err
     default.gb = 8.0            # (config.json)
     assert cli._call(cmd, default) == 7 and ran.exists() and default.report() == {}

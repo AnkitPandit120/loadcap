@@ -215,8 +215,8 @@ them.
 
 ### My command ended with exit code 122, 75 or 69. Why?
 
-loadcap ended it at its memory limit (122), gave up waiting (75) or did not run it without the queue (69). The message on
-stderr says which. [How a run can end](agent-integration.md#how-a-run-can-end) lists every case.
+loadcap ended it at its memory limit (122), gave up waiting (75) or did not run it without the queue or the memory limit
+you asked for (69). The message on stderr says which. [How a run can end](agent-integration.md#how-a-run-can-end) lists every case.
 
 ### My agent's builds don't show up in the queue
 

@@ -582,7 +582,7 @@ Nothing starts it again. Within the limit nothing changes: same output, terminal
   run --max-ram` inside another has its own limit, and also counts for the outer one. The default counts only once, for the outer one.
 - **There is no polite request first.** A process that adds gigabytes per second would use the time to fill the machine. So the command
   can't clean up: temporary files and lock files stay.
-- **If the limit can't be held** (the processes can't be measured), a run with `--max-ram` is refused with exit code 1. With only the
+- **If the limit can't be held** (the processes can't be measured), a run with `--max-ram` is refused with exit code 69. With only the
   default from `config.json`, it says so and runs without a limit.
 
 **How exact it is.** On Linux with a systemd user session the kernel holds the limit: the job never gets past it. Everywhere else a small
@@ -751,7 +751,7 @@ last column is what the dashboard's history shows, and the `end_reason` and `rea
 | It [gave up waiting](#giving-up-after-a-while---max-wait) and never ran | **75** | Cancelled, “gave up waiting (--max-wait)” |
 | You left the queue with Ctrl-C, so it never ran | 130 | Cancelled |
 | The request can never fit, so it never ran | **1** | Refused, with the reason |
-| `--max-ram` can't be held here, so it never ran | **1** | Failed to start, with the reason |
+| `--max-ram` can't be held here, so it never ran | **69** | Failed to start, with the reason |
 | No coordinator, and [`--strict`](#never-without-the-queue---strict), so it never ran | **69** | nothing, or Cancelled if it was already in the queue |
 | It runs without the queue, because the coordinator does not answer | its own | Running, “outside the queue”: loadcap can't pause or stop it. “Result unknown” at its end if its `loadcap run` was killed |
 | The coordinator was away when it ended | its own | the same, once the coordinator is back; “Result unknown” from [a sandbox](#codex-and-its-sandbox) |

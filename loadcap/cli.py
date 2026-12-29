@@ -268,7 +268,7 @@ def _not_started(cmd, e):
     """The command itself could not be started: say so, with a shell's exit codes."""
     if isinstance(e, run_memory.CannotLimit):
         print("loadcap run: %s, so the command was not run: %s" % (run_memory.CANNOT, e), file=sys.stderr)
-        return 1
+        return run_max_wait.EX_NO_QUEUE
     missing = isinstance(e, FileNotFoundError)
     print("loadcap run: %s%s" % (_why_not_started(cmd, e), " (for a shell builtin, alias or several commands: "
                                  "loadcap run -- %s)" % system.SHELL_HINT if missing else ""), file=sys.stderr)
