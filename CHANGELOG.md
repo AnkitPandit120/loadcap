@@ -11,7 +11,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Running and waiting jobs survive the restart. A paused job runs on until the coordinator is back, so don't leave it stopped for long: after about a minute, waiting commands start without the queue.
 - If you added loadcap's rules or hooks to your agents, run `loadcap doctor`. It names the line that updates them.
-- The plugin is updated separately: `claude plugin update loadcap@loadcap`, or `codex plugin marketplace upgrade loadcap` and then `codex plugin add loadcap@loadcap`. Its hook has changed, so Codex asks you once to review it again.
+- The rule for Cursor is renewed separately: `loadcap agents install --cursor .` in each project that has it.
+- The plugin is updated separately: `claude plugin marketplace update loadcap` and then `claude plugin update loadcap@loadcap` (alone, the second line says that you have the latest version), or `codex plugin marketplace upgrade loadcap` and then `codex plugin add loadcap@loadcap`. Its hook has changed, so Codex asks you once to review it again.
 
 ### Added
 
