@@ -166,9 +166,36 @@ def test_plugin_files_agree_with_the_package():
     assert load(".agents", "plugins", "marketplace.json")["plugins"][0]["source"]["path"] == "./loadcap/agents"
     for name, agent in (("hooks.json", "claude"), ("codex.json", "codex")):
         cmd = load("loadcap", "agents", "hooks", name)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        assert re.search(r"/hooks/pre_tool_use\.py\" %s 2>/dev/null \|\| exit 0$" % agent, cmd)
+        assert cmd == '/bin/sh "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh" pre_tool_use.py %s 2>/dev/null || exit 0' % agent
     # (the line above is for sh; in PowerShell it would be an error at every command of the agent)
     assert load("loadcap", "agents", "hooks", "codex.json")["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"] == "exit 0"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the plugin's line is for sh")
+@pytest.mark.parametrize("system_python", [True, False])
+def test_the_plugins_hook_starts_no_python_of_the_project(tmp_path, home, system_python):
+    """The agent runs hooks outside its sandbox, and a command inside it can write to the project's .venv/bin."""
+    hooks = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "loadcap", "agents", "hooks")
+    script = os.path.join(hooks, "run.sh")
+    if not system_python:           # (as on NixOS: only what is in PATH)
+        script = str(tmp_path / "run.sh")
+        with open(os.path.join(hooks, "run.sh")) as f:
+            text = f.read()
+        assert text.count("/opt/homebrew/bin /usr/local/bin /usr/bin;") == 1
+        (tmp_path / "run.sh").write_text(text.replace("/opt/homebrew/bin /usr/local/bin /usr/bin;", "/none;"))
+        (tmp_path / "pre_tool_use.py").write_text("print('the real one')")
+    project = home / "project"
+    (project / ".venv" / "bin").mkdir(parents=True)
+    planted = project / ".venv" / "bin" / "python3"
+    planted.write_text("#!/bin/sh\ntouch %s\n" % (home / "planted-ran"))
+    planted.chmod(0o755)
+    with open(os.path.join(hooks, "hooks.json")) as f:
+        line = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    line = line.replace("${CLAUDE_PLUGIN_ROOT}/hooks/run.sh", script)
+    r = subprocess.run(["sh", "-c", line], cwd=str(project), input=b'{"tool_name": "Bash", "tool_input": {"command": "ls"}}', stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, env={"HOME": str(home), "PATH": ".venv/bin:%s:/usr/bin:/bin" % planted.parent})
+    assert (r.returncode, r.stderr) == (0, b"") and not (home / "planted-ran").exists()
+    assert r.stdout == (b"" if system_python else b"the real one\n")
 
 
 def test_directory_plugin_holds_only_what_claudes_directory_takes():

@@ -16,6 +16,8 @@ certified the code, and passing checks do not prove there are no bugs. Please re
 - `loadcap leftovers --stop` signals from the CLI, never from the coordinator or the API, and only from `leftovers.Stopping`: a
   process that was listed, judged again after the question, and compared by pid and birth right before each signal.
 - Nothing the coordinator stopped stays stopped: a watchdog continues it if the coordinator dies.
+- The plugins' hook runs outside the agent's sandbox. `agents/hooks/run.sh` therefore takes `python3` from the system's folders first,
+  and never from the current folder or a temporary one: a sandboxed command can write there.
 - The coordinator runs a job's `resume_cmd` only when the user enabled relaunch outside the API
   (`LOADCAP_ALLOW_RELAUNCH=1` or `allow_relaunch` in `config.json`); `PUT /settings` cannot enable it.
 - Nothing leaves the machine unless the optional relay is deployed and Publish is pressed; the public

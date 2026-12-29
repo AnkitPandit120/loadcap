@@ -8,7 +8,7 @@
           {
             "name": "loadcap-installed",
             "type": "command",
-            "command": "test -f \"${extensionPath}/loadcap/agents/hooks/gemini.py\" && python3 -S -E -B \"${extensionPath}/loadcap/agents/hooks/gemini.py\" 2>/dev/null || exit 0",
+            "command": "/bin/sh \"${extensionPath}/loadcap/agents/hooks/run.sh\" gemini.py 2>/dev/null || exit 0",
             "description": "Says so when loadcap is not installed yet",
             "timeout": 10000
           }
@@ -22,7 +22,7 @@
           {
             "name": "loadcap-run",
             "type": "command",
-            "command": "test -f \"${extensionPath}/loadcap/agents/hooks/gemini.py\" && python3 -S -E -B \"${extensionPath}/loadcap/agents/hooks/gemini.py\" 2>/dev/null || exit 0",
+            "command": "/bin/sh \"${extensionPath}/loadcap/agents/hooks/run.sh\" gemini.py 2>/dev/null || exit 0",
             "description": "Puts heavy shell commands behind `loadcap run`",
             "timeout": 10000
           }

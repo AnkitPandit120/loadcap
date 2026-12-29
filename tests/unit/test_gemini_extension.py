@@ -75,7 +75,7 @@ def test_extension_files_agree_with_the_package():
     for event in hooks.values():
         handler = event[0]["hooks"][0]
         assert handler["timeout"] == 10000                      # milliseconds here, seconds in Claude Code and Codex
-        assert handler["command"].endswith('/loadcap/agents/hooks/gemini.py" 2>/dev/null || exit 0')
+        assert handler["command"].endswith('/loadcap/agents/hooks/run.sh" gemini.py 2>/dev/null || exit 0')
 
 
 def run_hook(event, **env):
