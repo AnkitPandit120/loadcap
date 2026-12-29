@@ -106,7 +106,8 @@ def check_coordinator():
 
 
 def check_service():
-    name, on_demand = "login", "`loadcap run` starts loadcap when it is needed"
+    name, on_demand = "login", ("after a restart nothing is queued until `loadcap start` or a `loadcap run` in a terminal: "
+                               "an agent's hook or sandbox can't start it")
     if not service.is_default():
         return NOTE, name, "with LOADCAP_PORT or LOADCAP_HOME set, nothing is started when you log in; " + on_demand
     if system.login_there is not None:

@@ -29,12 +29,13 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 
 - Run any command likely to use more than 2 CPU cores, more than 2 GB of RAM, a GPU, or more than a
   minute through it: builds (`next build`, `vite build`, `cargo build`, `xcodebuild`, `gradle`), test
-  suites, Playwright or browser loops, renders, `ffmpeg`, data processing, training.
+  suites (`vitest`, `jest` and `pytest` too), `tsc`, Playwright or browser loops, renders, `ffmpeg`, data processing, training.
   ```bash
-  loadcap run --cpu <cores> --ram <gb> --label "<what this is>" -- <command...>
+  loadcap run --cpu <cores> --approx-ram <gb> --label "<what this is>" -- <command...>
   ```
-  Without `--cpu`/`--ram`, `loadcap run -- <command>` leases what the command used in its earlier runs in
-  this project. When it has none: the usual size of a well-known command, or 2 cores and 2 GB. Estimate high rather than low.
+  `--approx-ram` is your guess for the first run: later runs use what the command needed before, and loadcap cuts a guess to
+  what can fit. Use `--ram` only for a number the user gave you: it is fixed, and a command that asks for more memory than
+  other programs leave free waits until somebody closes them. Without both options loadcap chooses the size itself.
   It waits while the machine is full, runs the command in its own process group, keeps its exit code,
   and releases the lease when the command ends.
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
@@ -238,6 +239,7 @@ and the agents unless you pass `--no-load`.
 
 The command form matters. With a `build` script that runs `vite build` in `frontend/package.json`,
 the hook can wrap `cd frontend && npm run build` but skips `npm --prefix frontend run build`.
+It doesn't know `vitest`, `jest`, `tsc` or `pytest` without `-n`, also not behind `npm test`.
 For commands the hook misses, ask the agent to add `loadcap run` explicitly.
 
 ```bash
@@ -270,8 +272,10 @@ used until loadcap has measured the command itself.
 - Programs that are not on the `PATH` (an alias or a shell function).
 - Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex,
   `run_shell_command(...)` in Gemini CLI's settings and the rules in its `policies` folders. In
-  the new form a deny rule would no longer match, and an allow rule would no longer apply. To have such a command
-  wrapped in Claude Code, write the rule for the wrapped form: `Bash(*loadcap run * -- cargo build *)`.
+  the new form a deny rule would no longer match, and an allow rule would no longer apply. "Yes, and don't ask again" in Claude
+  Code writes such a rule into `.claude/settings.local.json` of the project: from then on that command is not queued. To have it
+  queued, **replace** the rule `Bash(cargo build:*)` with `Bash(*loadcap run * -- cargo build *)`. With both, it stays out.
+  Don't allow `Bash(loadcap run *)`: that allows every command.
 - Everything when loadcap is not installed, when its coordinator does not answer within 3 seconds, or when
   `LOADCAP_HOOK=off` is set (also for one command: `LOADCAP_HOOK=off cargo build`).
 

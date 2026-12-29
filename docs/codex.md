@@ -25,7 +25,10 @@ loadcap run --cpu 1 --ram 0.1 --label "Codex trial" -- sleep 5
 ```
 
 Run `loadcap status` in your terminal during those five seconds. Look for `Codex trial`.
-To end the trial, run `loadcap shutdown`. Otherwise leave the coordinator running.
+To end the trial, run `loadcap shutdown`.
+
+**To keep it, run `loadcap init` once.** It starts loadcap at every login. Codex's sandbox and the hook can't start it, so without this
+your builds stop queueing after the next restart, and nothing in Codex tells you.
 
 ## Choose how Codex uses the queue
 
@@ -111,7 +114,8 @@ Run both in a regular terminal. Follow any `TO DO` for Codex. [Doctor](agent-int
 tests a directly installed hook. It can't test the plugin hook or see what an open session loaded.
 Check `status` during a build.
 
-- **Coordinator unavailable?** Run `loadcap start` outside Codex. Without the coordinator, commands normally run directly.
+- **Coordinator unavailable?** Run `loadcap start` outside Codex, and `loadcap init` to have it start at every login.
+  Without the coordinator, commands normally run directly.
 - **Still missing a build?** Start a fresh session. Check [what the hook skips](agent-integration.md#what-it-leaves-alone)
   and ask Codex to wrap that command explicitly.
 

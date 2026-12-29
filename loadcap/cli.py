@@ -973,7 +973,8 @@ def build_parser():
                         "(0: no limit; default: %s in config.json, else none)" % (run_memory.EXIT, run_memory.KEY))
     # estimates (the agents' hook): a size learned from earlier runs is better, and they are cut to fit
     r.add_argument("--approx-cpu", type=float, default=None, help=argparse.SUPPRESS)
-    r.add_argument("--approx-ram", type=float, default=None, help=argparse.SUPPRESS)
+    r.add_argument("--approx-ram", type=float, default=None, metavar="GB",
+                   help="like --ram, for a guess: past runs count more, and it is cut to what fits")
     r.add_argument("--no-worker-limits", action="store_true",
                    help="don't tell cargo, go, cmake and pytest-xdist to start about --cpu workers "
                         "(always off: LOADCAP_WORKER_LIMITS=0)")

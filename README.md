@@ -44,7 +44,7 @@ Keep the coordinator running for the examples below. To end the trial, run `load
 
 With a fresh queue, try this in a project where you already run `npm run build`.
 Two placeholders each ask for half the cores, then sleep. The last line runs your real build.
-Adjust the 3 GB estimate to match its peak memory use.
+loadcap picks the memory for it: the usual amount for such a build, or less if there is less.
 
 ```bash
 half=$(( $(getconf _NPROCESSORS_ONLN) / 2 ))
@@ -52,11 +52,12 @@ loadcap run --strict --cpu "$half" --ram 0.1 --label api -- sleep 6 &
 loadcap run --strict --cpu "$half" --ram 0.1 --label ui -- sleep 10 &
 sleep 1
 loadcap status
-loadcap run --strict --cpu 2 --ram 3 --label web -- npm run build
+loadcap run --strict --cpu 2 --label web -- npm run build
 ```
 
 Look for `api` and `ui` running together, then `queued` and `waiting for CPU cores` from the build.
-Once `api` finishes, `web` can start while `ui` is still running if enough cores and memory are free.
+Once `api` finishes, `web` can start while `ui` is still running. If memory is short, it starts when both have ended,
+up to 30 seconds later.
 This works across separate terminals too.
 
 ![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
@@ -86,8 +87,8 @@ Once the command starts, loadcap forwards Ctrl-C and returns its [exit code](doc
 On macOS, sleep handling and fan controls need two helpers. `loadcap init` builds them if the Xcode Command Line Tools are available
 (`--no-helpers` leaves them out). `--no-load` writes the service file without starting it.
 On Linux they use systemd and the kernel's sensors ([what works there](docs/faq.md#does-it-run-on-linux)).
-Without a service, `loadcap run` can start the coordinator from a regular terminal.
-Start it before using a sandbox or hook.
+**Run it if you use the hook or Codex.** Without the service, nothing starts loadcap after a restart of the computer: the hook then
+leaves every build alone, without a word, until you run `loadcap start`. Only `loadcap run` outside a sandbox starts it by itself.
 
 Find a job ID with `loadcap status`, then use `loadcap pause <job_id>`, `loadcap resume <job_id>`,
 `loadcap stop <job_id>` or `loadcap cancel <job_id>`.
@@ -161,7 +162,10 @@ wraps commands such as `next build`, `cargo test` and `pytest -n 8`. Use `loadca
 loadcap agents install --codex --claude --hooks
 ```
 
-- If the coordinator is down, the hook leaves commands unchanged.
+- If the coordinator is down, the hook leaves commands unchanged. `loadcap init` starts it at every login.
+- **A command you always allow is not queued.** With `Bash(npm run build:*)` in Claude Code's permissions, the hook leaves that build
+  alone. [Replace the rule](docs/agent-integration.md#what-it-leaves-alone) to have it queued. `loadcap doctor` doesn't notice this.
+- It doesn't catch `vitest`, `jest`, `tsc` or `pytest` without `-n`. The rules ask the agent to queue those itself.
 - In [Codex’s default sandbox](docs/agent-integration.md#codex-and-its-sandbox), `loadcap run` can queue
   if the coordinator is already running. Use a regular terminal for `loadcap status` and other controls.
 - Review and trust the hook when Codex next starts.
@@ -261,7 +265,8 @@ checks that run against isolated instances in CI; the classes of issue they cove
 
 ## Compared with
 
-Use a loop for a known list of jobs, or a shared lock file to run one at a time. loadcap helps when
+Why not [`make -j4`, `nice`, `systemd-run`, GNU parallel or a semaphore](docs/faq.md#why-not-make--j4-nice-systemd-run-gnu-parallel-or-a-semaphore)?
+Often one of them is enough. Use a loop for a known list of jobs, or a shared lock file to run one at a time. loadcap helps when
 jobs arrive independently and you want to check both CPU and RAM before starting them.
 
 - [heavy](https://github.com/mokevnin/heavy) for a fixed number of slots, or

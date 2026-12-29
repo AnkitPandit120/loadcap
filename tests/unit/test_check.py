@@ -129,7 +129,7 @@ def test_what_keeps_the_hook_from_working(home, hook_works, monkeypatch):
     monkeypatch.setattr(check, "try_hook", lambda command: ("", "reason"))
     assert todo("the hook does nothing: reason")
     rules = home / ".claude" / "CLAUDE.md"
-    rules.write_text(rules.read_text().replace("Estimate high", "Guess"))
+    rules.write_text(rules.read_text().replace("This machine runs", "This computer runs"))
     assert todo("another loadcap version or port")
 
 

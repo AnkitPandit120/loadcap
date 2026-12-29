@@ -166,6 +166,22 @@ What does not work yet. Each of these is refused with a message, except where no
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.
 
+### Why not `make -j4`, `nice`, `systemd-run`, GNU parallel or a semaphore?
+
+Often one of them is enough. Take loadcap when builds of different sizes come from several agents or terminals that don't know
+of each other, and you want the next one to wait instead of being slowed or killed.
+
+| Tool | Enough when | What it leaves open |
+|---|---|---|
+| `make -j4`, `cargo -j4` | one build at a time is too much | Three agents start three of them: 12 workers, and nobody adds up the memory. |
+| `nice` | the machine is slow, but has memory to spare | Every build still starts at once. |
+| `systemd-run --user --scope --slice=builds.slice make`, with `MemoryMax=` set on the slice (Linux) | the desktop has to survive, whatever a build does. This is a real limit; loadcap's `--cpu` and `--ram` are only estimates | Nothing waits: over the limit the kernel ends processes in the slice. |
+| `parallel --memfree 4G`, `--memsuspend 4G` | one command starts all the jobs | It watches the free memory, but starts and holds only the jobs of its own list, not those of another agent. |
+| `sem --fg --id build -j 2` | all jobs are about the same size | It counts jobs, not cores or memory. |
+
+They combine well: `loadcap run -- make -j4`, or loadcap for the turns and a slice for the limit. `loadcap run --max-ram 8`
+ends one command that takes more than 8 GB. The commands in the table come from the tools' own manuals; we didn't measure them against loadcap.
+
 ### How is this different from `nice`, `taskpolicy` or cgroups?
 
 Those set how the kernel schedules processes you point them at. loadcap works one level up:
@@ -266,6 +282,13 @@ If 7777 is already in use on your computer, give the loadcap on the server
 
 The command opens the port on your own computer only, not on the network. Do not add `-g` or forward
 to `0.0.0.0`: loadcap has no password.
+
+### Can several people use loadcap on one Mac or server?
+
+Several agents of one account: yes, that is what it is for. Several accounts: no. There is one port for the whole computer and no
+password, and loadcap doesn't check which account asks. Anybody with an account there can see and cancel the jobs. Everyone can have
+a loadcap of their own ([another port and folder](configuration.md#another-port)), but those don't share a queue. For a build machine, let one
+account run all the builds.
 
 ### Is the API safe to expose on my network?
 
