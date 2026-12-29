@@ -25,47 +25,49 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
-# A pull request runs the first half of the matrix, on one computer of each system, and main runs the other half after the merge:
+# A pull request runs the first half of the matrix, and main runs the other half after the merge (tests.yml):
 #
 #              first half (pull request)     second half (main)
-#   macOS      Python 3.9                    Python 3.12, and compiles the Swift helpers
+#   macOS      Python 3.9                    Python 3.12
 #   Linux      Python 3.12                   Python 3.9
 #   Windows    Python 3.12                   Python 3.9
-#   also       dashboard and wheel
+#   also       dashboard and wheel, compiles the Swift helpers
 #
-# A half that has passed leaves a proof: an artifact named after the files it had checked out (their git tree). main looks for it:
-#   passed-ci-<tree>         everything has passed with exactly these files -> nothing is tested again
-#   passed-ci-first-<tree>   the first half has passed with them            -> only the second half, and then passed-ci-<tree>
-#   neither, or an error     (a fork's pull request; main has moved on)     -> both halves, and then passed-ci-<tree>
-# So passed-ci-<tree> always means the whole matrix. A start by hand and "Re-run all jobs" look for no proof and test everything.
+# From the push to the last green check it should take less than two minutes. So what takes long is divided among several computers, and only
+# main waits for a plan: any other start tests what it says here. GitHub gives this repository 20 computers at a time, 5 of them Macs:
+# the whole matrix takes 4 Macs, a pull request 2.
+#
+# Each run says which files it tests: with an artifact named after them (their git tree). main looks for it:
+#   ci-all-<tree>     a run that has passed tested everything with exactly these files   -> nothing is tested again
+#   ci-first-<tree>   a run that has passed tested the first half with them              -> only the second half
+#   neither, or an error     (a fork's pull request; main has moved on)                  -> both halves
+# The first half leaves ci-first-<tree>, the second ci-all-<tree>: it never runs without the first, or before that has passed.
+# The artifact alone proves nothing: it counts only when its run is over and GitHub calls that whole run a success. So no job here or in
+# tests.yml may have continue-on-error, and a run must never test less when it is started again than it did the first time.
+# "Re-run all jobs" looks for no proof and tests everything.
 
 jobs:
-  first:
-    # Within a minute: lint, some quick tests, and what else has to run. Nothing else starts, on a Mac above all, when this fails.
-    name: lint and quick tests
+  plan:
+    # The tests on main wait for this one: only questions to GitHub here, nothing that installs or checks out.
+    name: what has to run
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
-      pull-requests: read
     outputs:
-      scope: ${{ steps.plan.outputs.scope }}
-      tree: ${{ steps.plan.outputs.tree }}
-      posix: ${{ steps.plan.outputs.posix }}
-      windows: ${{ steps.plan.outputs.windows }}
+      halves: ${{ steps.plan.outputs.halves }}
     steps:
-      - uses: actions/checkout@v4
       - name: What has to run?
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW: .github/workflows/ci.yml
-          PULL: ${{ github.event.number }}
-          SCOPE: ${{ github.event_name == 'pull_request' && 'first' || inputs.scope || 'all' }}      # all, first, second, package or nothing
         run: |
-          tree="$(git rev-parse 'HEAD^{tree}')"      # in a pull request: of its merge with main, which is what is tested
           api="repos/$GITHUB_REPOSITORY"
+          tree="$(gh api "$api/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no tree for $GITHUB_SHA"; exit 1; }
 
           proven() {      # is there an artifact $1 of a run of this workflow, in this repository (anybody can make one of a fork say anything), that is finished and passed?
             for id in $(gh api "$api/actions/artifacts?name=$1&per_page=100" \
@@ -78,185 +80,47 @@ jobs:
             done
             return 1
           }
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
-            if proven "passed-ci-$tree"; then SCOPE=nothing
-            elif proven "passed-ci-first-$tree"; then SCOPE=second
+          halves='["first", "second"]'
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            if proven "ci-all-$tree"; then halves='[]'
+            elif proven "ci-first-$tree"; then halves='["second"]'
             fi
           fi
-          # No Python test reads web/ or the built dashboard. (Without a list of files: test. After the merge main tests everything.)
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            files="$(gh api --paginate "$api/pulls/$PULL/files" --jq '.[] | .filename, .previous_filename // empty')" || files=""
-            if [ -n "$files" ] && ! grep -qvE '^(web|loadcap/dashboard|docs|site)/' <<< "$files"; then SCOPE=package; fi
-          fi
+          echo "Runs here: $halves" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "halves=$halves" >> "$GITHUB_OUTPUT"
 
-          mac_old='{"os": "macos-latest", "python": "3.9"}';  linux_new='{"os": "ubuntu-latest", "python": "3.12"}'
-          mac_new='{"os": "macos-latest", "python": "3.12"}'; linux_old='{"os": "ubuntu-24.04", "python": "3.9"}'      # (no 3.9 for newer images)
-          case "$SCOPE" in
-            all)    posix="[$mac_old, $linux_new, $mac_new, $linux_old]"; windows='["3.12", "3.9"]' ;;
-            first)  posix="[$mac_old, $linux_new]"; windows='["3.12"]' ;;
-            second) posix="[$mac_new, $linux_old]"; windows='["3.9"]' ;;
-            *)      posix='[]'; windows='[]' ;;
-          esac
-          echo "Runs here: $SCOPE" | tee -a "$GITHUB_STEP_SUMMARY"
-          printf '%s\n' "scope=$SCOPE" "tree=$tree" "posix=$posix" "windows=$windows" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@v5
+  lint:
+    name: lint and quick tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/python
         with:
           python-version: "3.12"
-      - run: pip install --prefer-binary -e '.[dev]'
       - run: ruff check .
-      - name: Quick tests
+      - name: Quick tests      # the answer to a small mistake within half a minute
         run: python -m pytest -q tests/unit/test_agents.py tests/unit/test_learned_sizes.py tests/unit/test_mcp.py tests/unit/test_run_all.py tests/unit/test_usual_sizes.py
 
-  test:
-    name: test (${{ matrix.pair.os }}, py${{ matrix.pair.python }})
-    needs: first
-    if: needs.first.outputs.posix != '[]'
-    runs-on: ${{ matrix.pair.os }}
-    timeout-minutes: 10
+  tests:      # a pull request, or a start by hand
+    name: tests      # (without the half: where this is skipped, GitHub shows the text as it is here)
+    if: github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
-        pair: ${{ fromJSON(needs.first.outputs.posix) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.pair.python }}
-      - name: Install
-        run: |
-          node --version      # the image's own; without one, run_all.py would leave relay-compat out
-          pip install --prefer-binary -e '.[dev]' pytest-xdist==3.8.0
-      - name: Unit tests, and beside them the regression suites (isolated instances, never port 7777)
-        # Both mostly wait, so more run at once than there are cores. A unit test that hangs is ended after two minutes, and the
-        # log says where it was. (Here and for Windows.)
-        env:
-          LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
-        run: |
-          python tests/run_all.py -j 4 > "$RUNNER_TEMP/suites.txt" 2>&1 & suites=$!
-          failed=""
-          python -m pytest -q -n 5 --durations=25 -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true || failed="unit tests"
-          wait $suites || failed="$failed regression suites"
-          cat "$RUNNER_TEMP/suites.txt"
-          if [ -n "$failed" ]; then echo "::error::Failed: $failed"; exit 1; fi
-      - name: Compile sleepwatch and fanwatch      # here, not in a job of its own: only five Macs work at a time
-        if: ${{ !cancelled() && matrix.pair.os == 'macos-latest' && matrix.pair.python == '3.12' }}
-        run: |
-          mkdir -p build
-          swiftc -O -o build/sleepwatch loadcap/helpers/sleepwatch.swift
-          swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
-          file build/sleepwatch build/fanwatch
-      - name: Upload suite logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          retention-days: 7
-          name: suite-logs-${{ matrix.pair.os }}-py${{ matrix.pair.python }}
-          path: ${{ runner.temp }}/loadcap-test-logs
+        half: ${{ fromJSON((github.event_name == 'pull_request' || inputs.scope == 'first') && '["first"]' || '["first", "second"]') }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      half: ${{ matrix.half }}
 
-  windows:
-    # test_windows.py measures CPU shares and changes a startup entry, so it has a computer for itself and runs one test at a time.
-    name: windows (experimental, py${{ matrix.python }}, ${{ matrix.part }})
-    needs: first
-    if: needs.first.outputs.windows != '[]'
-    runs-on: windows-latest
-    timeout-minutes: 10
+  main:
+    name: tests
+    needs: plan
+    if: needs.plan.outputs.halves != '[]'
     strategy:
       fail-fast: false
       matrix:
-        python: ${{ fromJSON(needs.first.outputs.windows) }}
-        part: [test_windows.py, the rest]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: pip install --prefer-binary -e ".[dev]" pytest-xdist==3.8.0
-      - name: Unit tests (-rs names what is skipped on Windows, and why)
-        run: >-
-          python -m pytest -q -rs --durations=25 -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true
-          ${{ matrix.part == 'test_windows.py' && 'tests/unit/test_windows.py' || '-n 3 --ignore=tests/unit/test_windows.py' }}
-      - name: Regression suites that apply to Windows
-        if: matrix.part != 'test_windows.py'
-        run: python tests/run_all.py -v
-      - name: The installed command
-        if: matrix.part != 'test_windows.py'
-        shell: cmd
-        env:
-          LOADCAP_HOME: ${{ runner.temp }}\loadcap home
-          LOADCAP_PORT: "7860"
-        run: |
-          loadcap --version || exit /b 1
-          loadcap run --cpu 1 --ram 0.5 -- npm --version || exit /b 1
-          loadcap run -q --cpu 1 --ram 0.5 -- cmd /c exit 7
-          if not %errorlevel%==7 exit /b 1
-          loadcap status || exit /b 1
-          loadcap shutdown || exit /b 1
-
-  package:
-    name: dashboard and wheel
-    needs: first
-    if: contains(fromJSON('["all", "first", "package"]'), needs.first.outputs.scope)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefer-offline --no-audit --no-fund
-        working-directory: web
-      - run: npm run build
-        working-directory: web
-      - name: The committed dashboard build matches the sources
-        run: |
-          git status --porcelain loadcap/dashboard
-          test -z "$(git status --porcelain loadcap/dashboard)" || { echo "loadcap/dashboard is out of date: run 'cd web && npm run build' and commit"; exit 1; }
-      - name: The public (relay) build leaks no control endpoints
-        working-directory: web
-        run: npm run build:public && npm run check:public
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install build
-      - run: python -m build
-      - name: The wheel ships the dashboard
-        run: |
-          python - <<'PY'
-          import glob, zipfile
-          whl = glob.glob("dist/*.whl")[0]
-          names = zipfile.ZipFile(whl).namelist()
-          assert "loadcap/dashboard/index.html" in names, names[:20]
-          assert any(n.startswith("loadcap/helpers/") and n.endswith(".swift") for n in names)
-          print(whl, len(names), "files")
-          PY
-      - name: Install the wheel and run the CLI
-        run: |
-          python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl
-          /tmp/v/bin/loadcap --version
-          export LOADCAP_HOME=$(mktemp -d) LOADCAP_PORT=7860
-          /tmp/v/bin/loadcap run --cpu 1 --ram 0.5 -- python -c "print('ok')"
-          /tmp/v/bin/loadcap status
-          /tmp/v/bin/loadcap shutdown
-
-  passed:
-    # The proof (see the top). Every job must be in "needs" and in "if": after a skipped, failed or cancelled one there is none.
-    # Only "package" may be missing, in the second half: the proof of the first half has it.
-    name: passed
-    needs: [first, test, windows, package]
-    if: >-
-      ${{ !cancelled() && needs.first.result == 'success' && needs.test.result == 'success' && needs.windows.result == 'success'
-      && (needs.package.result == 'success' || needs.first.outputs.scope == 'second') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      PROOF: passed-ci-${{ needs.first.outputs.scope == 'first' && 'first-' || '' }}${{ needs.first.outputs.tree }}
-    steps:
-      - run: echo "$PROOF" > passed.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.PROOF }}
-          path: passed.txt
-          retention-days: 7
-          overwrite: true      # when the run is started again
+        half: ${{ fromJSON(needs.plan.outputs.halves) }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      half: ${{ matrix.half }}
