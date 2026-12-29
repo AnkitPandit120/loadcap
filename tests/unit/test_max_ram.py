@@ -336,12 +336,16 @@ block = hold(100)
 def worker(shared, n):
     for m in (block, shared): sum(m[at] for at in range(0, len(m), 4096))
     if n % 3 == 0: os.execv("/bin/sh", ["sh", "-c", ":"])
-    if n % 3 == 1: shared.close(); time.sleep(0.005)
+    if n % 3 == 1: shared.close(); time.sleep(0.02)
     os._exit(0)
 print("ready", flush=True)
 kids, n, end = set(), 0, time.time() + 60
 while time.time() < end:
-    if n % 8 == 0: shared = mmap.mmap(-1, 40 << 20); shared[:] = b"1" * len(shared)
+    if n % 8 == 0:
+        # Fault in every page without allocating and copying another 40 MB between batches.
+        # Some workers keep the forked block long enough to overlap the next mapping.
+        shared = mmap.mmap(-1, 40 << 20)
+        for at in range(0, len(shared), mmap.PAGESIZE): shared[at] = 1
     n += 1
     pid = os.fork()
     if not pid: worker(shared, n)
