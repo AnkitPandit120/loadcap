@@ -65,7 +65,9 @@ which has no authentication, and the coordinator runs outside any sandbox your a
 **off by default**, and only you can turn it on, outside the API:
 
 ```bash
-echo '{"allow_relaunch": true}' > ~/.loadcap/config.json    # then restart: loadcap shutdown; loadcap start
+echo '{"allow_relaunch": true}' > ~/.loadcap/config.json
+loadcap shutdown
+loadcap start
 ```
 
 or set `LOADCAP_ALLOW_RELAUNCH=1` in the service's environment (it wins over the file). `PUT /settings`
@@ -80,7 +82,9 @@ job's reason; `loadcap status` and the dashboard show that reason.
 ([how](agent-integration.md#codex-and-its-sandbox)). It is on by default. To turn it off:
 
 ```bash
-echo '{"sandbox_queue": false}' > ~/.loadcap/config.json    # then restart: loadcap shutdown; loadcap start
+echo '{"sandbox_queue": false}' > ~/.loadcap/config.json
+loadcap shutdown
+loadcap start
 ```
 
 Sandboxed commands then run directly, without a lease, and `loadcap status` has no answer in there.
@@ -93,10 +97,10 @@ Sandboxed commands then run directly, without a lease, and `loadcap status` has 
 a limit, also those your agents and the hook start:
 
 ```bash
-echo '{"job_max_ram_gb": 8}' > ~/.loadcap/config.json    # works at once, no restart
+echo '{"job_max_ram_gb": 8}' > ~/.loadcap/config.json
 ```
 
-`--max-ram` wins over it, and `--max-ram 0` runs without a limit. A command with an explicit `--ram` above it may use that much. `loadcap run`
+It works at once, without a restart. `--max-ram` wins over it, and `--max-ram 0` runs without a limit. A command with an explicit `--ram` above it may use that much. `loadcap run`
 reads the file itself, so the limit also holds while the coordinator is down. Use a positive number of GB. `0`, `false` and `null` turn the limit off.
 Other values prevent the command from starting. A misspelled name is reported and ignored.
 (`max_ram_gb` below is something else: how much all leases together may reserve.)
@@ -172,13 +176,14 @@ Tier 3, learned sizes and the publish toggle) are logged in private events. Defa
 `publish_auto_minutes` was removed: `PUT /settings` refuses it with 400, and a stored value is deleted at
 startup. Publishing is manual (`POST /publish`).
 
-Examples:
+Examples. `loadcap cap 50` sets `cpu_cap_pct` to 50, `loadcap cap off` sets it to 0, and `loadcap fan 2800` sets `fan_limit` to
+`custom` and `fan_max_rpm` to 2800:
 
 ```bash
-loadcap cap 50                  # cpu_cap_pct = 50
-loadcap cap off                 # cpu_cap_pct = 0
-loadcap fan quiet               # fan_limit = quiet
-loadcap fan 2800                # fan_limit = custom, fan_max_rpm = 2800
+loadcap cap 50
+loadcap cap off
+loadcap fan quiet
+loadcap fan 2800
 
 curl -s -X PUT http://127.0.0.1:7777/settings \
   -H 'Content-Type: application/json' \

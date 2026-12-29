@@ -153,8 +153,9 @@ One step with loadcap installed, rules and hook together:
 
 ```bash
 loadcap agents install --codex --claude --hooks
-loadcap agents uninstall --codex --claude --hooks    # only the hook; without --hooks: rules and hook
 ```
+
+To remove only the hook, run `loadcap agents uninstall --codex --claude --hooks`. Without `--hooks` it removes rules and hook.
 
 Or as a plugin, which contains the hook and the loadcap skill. loadcap itself must still be installed: `/loadcap:setup` in
 Claude Code, or `$loadcap:setup` in Codex, shows the line to run, then starts loadcap if you say yes. Until then the plugin's hook says so
@@ -527,11 +528,12 @@ loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)
   numbers. It is never in the public snapshot or sent to the relay. Entries go after 60 days without a run; at most 1000 are kept.
 
 ```bash
-loadcap sizes            # what was learned
-loadcap sizes forget     # forget all of it
-loadcap sizes off        # stop learning and using it (on: start again)
+loadcap sizes
+loadcap sizes forget
+loadcap sizes off
 ```
 
+The first shows what was learned, the second forgets all of it, and the third stops learning and using it (`loadcap sizes on` starts again).
 `loadcap sizes` shows the last run in days and hours once 24 hours have passed (for example, `21 d 0 h ago`).
 
 For tools that hand work to a daemon (`docker`, `podman`, `gradle`, `gradlew`, `mvnd`, `bazel`, `bazelisk`, `buck2`, `dotnet`,
