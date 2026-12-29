@@ -81,6 +81,8 @@
 export CARGO_BUILD_JOBS=3</code></pre></div>
 <p>For Playwright, Next.js, Vitest and Jest, <a href="/loadcap/limit-test-and-build-workers/">set a worker count in the tool</a>. If <code>cargo test</code> still starts too much work, <a href="/loadcap/cargo-build-directory-lock/#linker">check which stage is running</a>.</p>
 
+<p>If the Mac is busy but not short of memory, you can also <a href="/loadcap/limit-cpu-of-a-build-macos/">move a build to the background</a>.</p>
+
 <h3>Start fewer subagents</h3>
 <p>For Claude Code, set an environment variable before you start it. For Codex, edit <code>~/.codex/config.toml</code>.</p>
 <div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3</code></pre></div>

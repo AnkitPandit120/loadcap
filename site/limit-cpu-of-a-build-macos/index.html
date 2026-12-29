@@ -65,7 +65,7 @@
 <tr><th scope="row"><code>nice</code></th><td data-l="Does">Lets others go first when the CPU is busy</td><td data-l="Ceiling">No</td></tr>
 <tr><th scope="row"><code>make -j4</code></th><td data-l="Does">Starts at most four jobs</td><td data-l="Ceiling">Yes, if each job uses one core</td></tr>
 <tr><th scope="row"><a href="#cpulimit"><code>cpulimit</code></a></th><td data-l="Does">Stops and continues it many times a second</td><td data-l="Ceiling">On Intel Macs. On Apple silicon only a repaired copy</td></tr>
-<tr><th scope="row"><a href="#script">A six-line script</a></th><td data-l="Does">The same, without installing anything</td><td data-l="Ceiling">Yes, a share of the time, for one process</td></tr>
+<tr><th scope="row"><a href="#script">A short script</a></th><td data-l="Does">The same, without installing anything</td><td data-l="Ceiling">Yes, a share of the time, for one process</td></tr>
 </tbody></table></div>
 
 <h2>Find the process</h2>
@@ -79,10 +79,11 @@ taskpolicy -b npm run build   # start it there</code></pre></div>
 <p>On Apple silicon, macOS keeps background work <a href="https://eclecticlight.co/2025/05/09/what-is-quality-of-service-and-how-does-it-matter/">on the slower group of cores</a>, so the faster ones stay free for you. Disk access gets lower priority too. On a busy M5 Pro, a loop that had 96% of a core fell to 4% after the first command.</p>
 <p>With <code>-p</code> you change that one process. Children it has already started keep their priority. If you start a command with <code>taskpolicy -b</code>, everything it starts is in the background as well.</p>
 <p>The price is time, and how much depends on what else is running. The same short calculation, three runs each, on that busy Mac:</p>
-<pre tabindex="0"><code>normal                   0.42  0.46  0.57 s
-nice -n 20               0.39  0.45  0.67 s
-taskpolicy -c utility    0.56  1.25  1.67 s
-taskpolicy -b            0.85  1.99  2.03 s</code></pre>
+<pre tabindex="0"><code>seconds
+normal                0.42 0.46 0.57
+nice -n 20            0.39 0.45 0.67
+taskpolicy -c utility 0.56 1.25 1.67
+taskpolicy -b         0.85 1.99 2.03</code></pre>
 <p>On a quieter day <code>-b</code> took 0.8 seconds instead of 0.4. <code>-c utility</code> is a milder step. The manual page lists it only for starting a command, not for <code>-p</code>.</p>
 
 <h2>nice: let others go first</h2>
@@ -92,10 +93,10 @@ renice -n 10 -p 12345</code></pre></div>
 
 <h2 id="cpulimit">cpulimit: why it fails on Apple silicon</h2>
 <p><code>brew install cpulimit</code> gives you version 0.2. We ran Homebrew’s file for Apple silicon on a loop that uses one core, next to a second loop without a limit:</p>
-<pre tabindex="0"><code>asked for          got    loop without a limit
-cpulimit -l 50     62%    61%
-cpulimit -l 2      85%    94%
-cpulimit -l 1      41%    85%</code></pre>
+<pre tabindex="0"><code>asked for        got   second loop
+cpulimit -l 50   62%   61%
+cpulimit -l 2    85%   94%
+cpulimit -l 1    41%   85%</code></pre>
 <p>The limit of 50% did nothing, and 1% allowed 41%. The reason is in <a href="https://github.com/opsengine/cpulimit/blob/v0.2/src/process_iterator_apple.c">its source</a>: it reads the CPU time that macOS reports as if it were in nanoseconds. On Apple silicon the unit is a tick of 41.67 nanoseconds, so cpulimit sees only a small part of the real use. Users have <a href="https://github.com/opsengine/cpulimit/issues/121">reported it since 2024</a>. On an Intel Mac both units are the same.</p>
 <p>What you can do:</p>
 <ul>
@@ -110,10 +111,12 @@ make -C cpulimit/src cpulimit
 <h2 id="script">A script that needs no installation</h2>
 <p>cpulimit works by stopping and continuing the process. For a single process you can do that yourself. Save this as <code>slow.sh</code>:</p>
 <div class="code"><pre tabindex="0"><code>#!/bin/sh
-# slow.sh PID: lets it run 50 ms, stops it for 150 ms, again and again
+# slow.sh PID: 50 ms on, 150 ms off
 trap 'kill -CONT "$1"; exit' INT TERM
 while kill -CONT "$1" 2&gt;/dev/null; do
-  sleep 0.05; kill -STOP "$1"; sleep 0.15
+  sleep 0.05
+  kill -STOP "$1"
+  sleep 0.15
 done</code></pre></div>
 <p><code>sh slow.sh 12345</code> held our loop at 25% of a core. It gives a process a quarter of the <em>time</em>, so one that would use eight cores still gets about two on average. Ctrl-C ends it and lets the process go on. If the script is killed in another way, the process can stay stopped: <code>kill -CONT 12345</code> wakes it up. Do not use it on an app you are working in, because the app freezes many times a second.</p>
 
@@ -122,7 +125,7 @@ done</code></pre></div>
 <div class="code"><pre tabindex="0"><code>make -j4
 cargo build -j 4
 xcodebuild -scheme App -jobs 4 build</code></pre></div>
-<p>macOS has no command like Linux’s <code>taskset</code> that keeps a program on certain cores, so the setting has to come from the tool. For test runners and Next.js, see <a href="/loadcap/limit-test-and-build-workers/">limit workers in each tool</a>.</p>
+<p>macOS has no command like Linux’s <code>taskset</code> that keeps a program on certain cores, so the setting has to come from the tool: here is <a href="/loadcap/build-tools-use-fewer-cores/">the option for each build tool</a>. For test runners and Next.js, see <a href="/loadcap/limit-test-and-build-workers/">limit workers in each tool</a>.</p>
 
 <h2>None of these save memory</h2>
 <p>A slowed-down process keeps the memory it has, and holds it for longer. If the Mac freezes because it is swapping, lower priority will not fix it. <a href="/loadcap/see-what-is-using-memory-mac/">Check memory pressure first</a>.</p>
