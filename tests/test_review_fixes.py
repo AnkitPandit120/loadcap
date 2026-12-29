@@ -39,23 +39,20 @@ socket.getfqdn = lambda name="": name       # (HTTPServer asks for the name of 1
 
 
 def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+    while True:
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        if port != 7777:
+            return port
 
 
 def _pick_port():
-    """LOADCAP_TEST_PORT if given; else 7783, or any free port when 7783 is taken (never 7777)."""
+    """LOADCAP_TEST_PORT if given; else any free port (never 7777)."""
     if os.environ.get("LOADCAP_TEST_PORT"):
         return int(os.environ["LOADCAP_TEST_PORT"])
-    s = socket.socket()
-    try:
-        busy = s.connect_ex(("127.0.0.1", 7783)) == 0
-    finally:
-        s.close()
-    return free_port() if busy else 7783
+    return free_port()
 
 
 PORT = _pick_port()
@@ -130,13 +127,14 @@ def instance():
     p = subprocess.Popen([PY, "-m", "loadcap.server"], cwd=CODE, env=env, stdout=log, stderr=log)
     _inst["p"] = p
     atexit.register(stop_instance)
-    for _ in range(60):
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 20:
         try:
             if requests.get(U + "/health", timeout=1).text == "ok":
                 return U
         except Exception:
             pass
-        time.sleep(0.25)
+        time.sleep(0.05)
     raise AssertionError("isolated coordinator did not start: " + open(log.name).read()[-500:])
 
 
@@ -249,7 +247,7 @@ def test_0_instance_writes_only_under_its_home():
     api("POST", "/jobs/%s/resume" % jid)
     t0 = time.time()
     while time.time() - t0 < 5 and not os.path.exists(os.path.join(home, "logs", "job_%s.log" % jid)):
-        time.sleep(0.1)
+        time.sleep(0.02)
     assert os.path.exists(os.path.join(home, "logs", "job_%s.log" % jid)), "relaunch log not under LOADCAP_HOME"
     assert not os.path.exists(os.path.join(LIVE, "logs", "job_%s.log" % jid))
     api("POST", "/jobs/%s/cancel" % jid)
@@ -573,7 +571,7 @@ class _Redirector(http.server.BaseHTTPRequestHandler):
 
 def _server(handler):
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     return srv
 
 
@@ -723,15 +721,21 @@ def test_8_push_rechecks_the_job_before_and_after():
         jid2 = _released_kaggle(c)
         c.request_resume(jid2)
 
+        entered, release = threading.Event(), threading.Event()
+
         def failing(j, *gen):
             calls.append(j)
-            time.sleep(0.2)
+            if not entered.is_set():
+                entered.set()
+                release.wait(5)
             return False, "boom"
 
         async def main():
             t = asyncio.ensure_future(a.kaggle_repush(jid2))
-            await asyncio.sleep(0.05)
+            while not entered.is_set():
+                await asyncio.sleep(0.01)
             c.cancel(jid2)
+            release.set()
             await t
         c.kaggle_push = failing
         _run(main())
@@ -835,8 +839,8 @@ def test_8_9_startup_requeues_pushes_and_marks_cloud_jobs_dirty():
 class _Relay(object):
     """Fakes app.http_json / get_token and records what reached the 'relay', and when."""
 
-    def __init__(self, a, delays=()):
-        self.a, self.delays, self.sent, self.lock = a, list(delays), [], threading.Lock()
+    def __init__(self, a, delays=(), gate=None):
+        self.a, self.delays, self.gate, self.sent, self.lock = a, list(delays), gate, [], threading.Lock()
         self.old = (a.http_json, a.get_token)
         a.core.update_settings({"public_site_url": "https://relay.invalid"})
         a.http_json, a.get_token = self.http, lambda: "t"
@@ -844,8 +848,13 @@ class _Relay(object):
     def http(self, method, url, payload=None, token=None, timeout=20):
         with self.lock:
             d = self.delays.pop(0) if self.delays else 0
+            gate, self.gate = self.gate, None
         t0 = time.time()
-        time.sleep(d)
+        if gate is not None:
+            gate[0].set()
+            gate[1].wait(5)
+        if d:
+            time.sleep(d)
         with self.lock:
             self.sent.append({"t0": t0, "t1": time.time(), "url": url, "payload": payload})
         return {}
@@ -865,14 +874,18 @@ def test_9_relay_pushes_are_serialized_newest_lands_last():
     a = app_mod()
     c = a.core
     jid = c.create_job({"backend": "colab", "label": "relay-order"})["job_id"]
-    r = _Relay(a, delays=[0.6, 0.05, 0.05])
+    entered, release = threading.Event(), threading.Event()
+    r = _Relay(a, delays=[0, 0.02, 0.02], gate=(entered, release))
 
     async def main():
         c.relay_dirty.add(jid)
         t1 = asyncio.ensure_future(a.relay_push())      # carries desired=running, slow on the wire
-        await asyncio.sleep(0.15)
+        while not entered.is_set():
+            await asyncio.sleep(0.01)
         c.request_pause(jid, "user")
         t2 = asyncio.ensure_future(a.relay_push())      # carries desired=paused, fast
+        await asyncio.sleep(0.03)
+        release.set()
         await asyncio.gather(t1, t2)
         await a.relay_push()
     try:
@@ -882,6 +895,7 @@ def test_9_relay_pushes_are_serialized_newest_lands_last():
         spans = sorted((x["t0"], x["t1"]) for x in r.sent)
         assert all(spans[i][1] <= spans[i + 1][0] + 1e-3 for i in range(len(spans) - 1)), "relay pushes overlapped"
     finally:
+        release.set()
         r.close()
         c.cancel(jid)
 
@@ -890,17 +904,22 @@ def test_9_cancelled_push_still_holds_the_line():
     a = app_mod()
     c = a.core
     jid = c.create_job({"backend": "colab", "label": "relay-cancel"})["job_id"]
-    r = _Relay(a, delays=[0.6, 0.05, 0.05])
+    entered, release = threading.Event(), threading.Event()
+    r = _Relay(a, delays=[0, 0.02, 0.02], gate=(entered, release))
 
     async def main():
         c.relay_dirty.add(jid)
         try:        # /system/sleep gives up waiting after a timeout; the request itself is still on the wire
-            await asyncio.wait_for(a.relay_push(force_mac=True), timeout=0.1)
+            await asyncio.wait_for(a.relay_push(force_mac=True), timeout=0.05)
         except asyncio.TimeoutError:
             pass
+        while not entered.is_set():
+            await asyncio.sleep(0.01)
         c.request_pause(jid, "user")
-        await a.relay_push()
-        await asyncio.sleep(0.7)
+        t2 = asyncio.ensure_future(a.relay_push())
+        await asyncio.sleep(0.03)
+        release.set()
+        await t2
         await a.relay_push()
     try:
         _run(main())
@@ -909,6 +928,7 @@ def test_9_cancelled_push_still_holds_the_line():
         spans = sorted((x["t0"], x["t1"]) for x in r.sent)
         assert all(spans[i][1] <= spans[i + 1][0] + 1e-3 for i in range(len(spans) - 1)), "relay pushes overlapped"
     finally:
+        release.set()
         r.close()
         c.cancel(jid)
 
@@ -1860,7 +1880,7 @@ def test_25_force_stop_waits_start_again_after_a_wake():
 
 
 def _client_train(d, label, env, extra=()):
-    cmd = [PY, os.path.join(CLIENT, "selftest.py"), "train", "--dir", d, "--steps", "1000000", "--sleep", "0.01",
+    cmd = [PY, os.path.join(CLIENT, "selftest.py"), "train", "--dir", d, "--steps", "1000000", "--sleep", "0.005",
            "--label", label] + list(extra)
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
                          start_new_session=True)
@@ -1878,7 +1898,7 @@ def _until(pred, what, timeout=20):
         v = pred()
         if v:
             return v
-        time.sleep(0.1)
+        time.sleep(0.02)
     raise AssertionError("timeout waiting for " + what)
 
 
@@ -1889,7 +1909,7 @@ def test_25_client_sigterm_saves_and_exits_cleanly():
         d = os.path.join(TMP, "term-offline")
         p = _client_train(d, "term-offline", dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1", LOADCAP_CKPT_SECONDS="600"))
         _until(lambda: os.path.exists(os.path.join(d, "loadcap_job.json")), "the job to start")
-        time.sleep(0.5)
+        time.sleep(0.25)
         p.send_signal(signal.SIGTERM)
         _out, err = p.communicate(timeout=20)
         assert p.returncode == 0, "SIGTERM did not end in a clean exit (code %s): %s" % (p.returncode, err[-300:])
@@ -1899,7 +1919,7 @@ def test_25_client_sigterm_saves_and_exits_cleanly():
         assert at > 0 and _ckpt_steps(d)[-1] == at, "not saved at the step it stopped at: %s vs %s" % (_ckpt_steps(d), at)
         # with a coordinator: saved, shown as needing a relaunch (what a killed job is today), not started again
         sid = api("POST", "/sessions", {"name": "term"})["session_id"]
-        env = dict(os.environ, LOADCAP_URL=instance(), LOADCAP_CKPT_SECONDS="600", LOADCAP_POLL_SECONDS="1")
+        env = dict(os.environ, LOADCAP_URL=instance(), LOADCAP_CKPT_SECONDS="600", LOADCAP_POLL_SECONDS="0.25")
         find = lambda label: next((j for j in api("GET", "/jobs") if j["label"] == label and (j["step"] or 0) > 20), None)  # noqa
         d = os.path.join(TMP, "term-running")
         marker = os.path.join(TMP, "term-relaunched")
@@ -2621,7 +2641,7 @@ def test_30_client_reports_its_own_pid_over_http():
     """The two halves together: the real client.py, a real coordinator, and what ends up on record."""
     try:
         sid = api("POST", "/sessions", {"name": "self-pid"})["session_id"]
-        env = dict(os.environ, LOADCAP_URL=instance(), LOADCAP_CKPT_SECONDS="600", LOADCAP_POLL_SECONDS="1")
+        env = dict(os.environ, LOADCAP_URL=instance(), LOADCAP_CKPT_SECONDS="600", LOADCAP_POLL_SECONDS="0.25")
         p = _client_train(os.path.join(TMP, "self-pid"), "self-pid", env, ["--session-id", sid])
         j = _until(lambda: next((j for j in api("GET", "/jobs") if j["label"] == "self-pid" and (j["step"] or 0) > 20), None),
                    "the job to report")
@@ -2665,16 +2685,16 @@ def test_30_signals_are_sent_from_one_place_only():
         fn = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_throttle_signal"][0]
         body = ast.get_source_segment(core_src, fn)
         assert "if sig not in (signal.SIGSTOP, signal.SIGCONT)" in body, "the fan limit's gate may send only SIGSTOP and SIGCONT"
-        with _FakeSignals() as sig:                             # ...and it does not send anything else
-            p, _ = _child()
-            try:
+        try:
+            with _FakeSignals() as sig:                         # ...and it does not send anything else
+                p, _ = _child()
                 born = core_mod.proc_started(p.pid)
                 for s in (signal.SIGTERM, signal.SIGKILL, signal.SIGINT, signal.SIGHUP, 0):
                     assert Core._throttle_signal("pid", p.pid, born, s) is False
                     assert Core._throttle_signal("group", p.pid, born, s) is False
                 assert not sig.calls, sig.calls
-            finally:
-                _reap_kids()
+        finally:
+            _reap_kids()
 
 
 # ---------------------------------------------------------------------------- items 31, 32: relaunch
@@ -3165,24 +3185,34 @@ def test_35_a_newer_resume_is_not_swallowed_by_the_push_under_way():
     c = a.core
     old = c.kaggle_push
     pushed = []
+    in_first, release_first = threading.Event(), threading.Event()
 
     def slow(jid, *args):
         j = c.job(jid)
         pushed.append(j["launch_gen"])
-        time.sleep(0.3)
-        return (None, "called off") if len(pushed) == 1 else (True, "ok")
+        if len(pushed) == 1:
+            in_first.set()
+            release_first.wait(5)
+            return (None, "called off")
+        return (True, "ok")
 
     async def main():
         a.kaggle_dispatch()
-        await asyncio.sleep(0.05)
+        while not in_first.is_set():
+            await asyncio.sleep(0.01)
         c.request_pause(jid, "user")                    # while the first push runs...
         c.request_resume(jid)                           # ...the user resumes again: generation 2 is queued
         a.kaggle_dispatch()                             # the slow loop comes round
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.02)
         still = jid in c.pending_kaggle
-        await asyncio.sleep(0.4)
+        release_first.set()
+        end = time.monotonic() + 5
+        while jid in a._kaggle_running and time.monotonic() < end:
+            await asyncio.sleep(0.01)
         a.kaggle_dispatch()                             # first push done: now the second
-        await asyncio.sleep(0.5)
+        end = time.monotonic() + 5
+        while (len(pushed) < 2 or jid in a._kaggle_running) and time.monotonic() < end:
+            await asyncio.sleep(0.01)
         return still
     jid = _released_kaggle(c)
     c.request_resume(jid)
@@ -3190,6 +3220,7 @@ def test_35_a_newer_resume_is_not_swallowed_by_the_push_under_way():
     try:
         still = _run(main())
     finally:
+        release_first.set()
         c.kaggle_push = old
         c.pending_kaggle.discard(jid)
     assert still, "the queued generation was taken by the dispatcher while the first push still ran"
@@ -3387,16 +3418,20 @@ def _snapshots(r):
 def test_37_publishes_are_serialized_from_build_to_send():
     a = app_mod()
     c = a.core
-    r = _Relay(a, delays=(0.5, 0))                      # the first publish is slow on the wire
+    entered, release = threading.Event(), threading.Event()
+    r = _Relay(a, gate=(entered, release))              # the first publish is slow on the wire
     old_publish = dict(c.publish)
     tid = c.create_tab({"title": "TAB-DELETED-BEFORE-THE-SECOND-PUBLISH"})["tab_id"]
 
     async def main():
         t1 = asyncio.ensure_future(a.publish_now(manual=True))
-        await asyncio.sleep(0.15)                       # the first one is built and on its way
+        while not entered.is_set():
+            await asyncio.sleep(0.01)                   # the first one is built and on its way
         a.db.x("DELETE FROM tabs WHERE id=?", (tid,))   # the tab is deleted...
         c.changed()
         t2 = asyncio.ensure_future(a.publish_now(manual=False))   # ...and the next publish (auto, or the button again) starts
+        await asyncio.sleep(0.2)
+        release.set()
         return await t1, await t2
     try:
         one, two = _run(main())
@@ -3408,6 +3443,7 @@ def test_37_publishes_are_serialized_from_build_to_send():
         revs = [x["payload"]["rev"] for x in sorted(sent, key=lambda x: x["t1"])]
         assert revs[0] < revs[1], "revisions do not follow the order of arrival: %s" % revs
     finally:
+        release.set()
         a.db.x("DELETE FROM tabs WHERE id=?", (tid,))
         c.publish.clear()
         c.publish.update(old_publish)
@@ -5261,9 +5297,22 @@ class _Heat(object):
         self.old_bg = core_mod.proc_backgrounded
         if sys.platform != "darwin":
             core_mod.proc_backgrounded = lambda pid: False
+        # These tests simulate hours of fan ticks with fake taskpolicy calls and single-process sleepers
+        # (descendant discovery is tested in test_fast_throttle.py; background-priority inheritance in
+        # test_background_priority.py). Skip full-machine process-table scans on every simulated tick.
+        self.old_desc = core_mod.job_descendants
+        core_mod.job_descendants = lambda pid: []
+        self.old_adopt = core_mod.Core._bg_adopt
+
+        def _prune_bg_mine(core_self, full=False):
+            for key in [k for k in core_self._bg_mine if core_mod.proc_state(k[0], k[1]) == "dead"]:
+                del core_self._bg_mine[key]
+        core_mod.Core._bg_adopt = _prune_bg_mine
         return self
 
     def __exit__(self, *a):
+        core_mod.Core._bg_adopt = self.old_adopt
+        core_mod.job_descendants = self.old_desc
         core_mod.subprocess.run = self.old
         core_mod.proc_backgrounded = self.old_bg
         self.fake.__exit__()
@@ -5292,7 +5341,7 @@ def _fan_time(c, rpm, t, seconds):
 def _heat_core(limit="balanced", **settings):
     c = mk()
     c.guard_tick(sample())
-    c.update_settings(dict({"fan_limit": limit}, **settings))
+    c.update_settings(dict({"fan_limit": limit, "throttle_agent_children": False}, **settings))
     sid = c.register_session({"name": "s"})["session_id"]
     return c, sid
 
@@ -5992,14 +6041,16 @@ def test_80_the_fan_monitor_is_started_read_and_restarted_at_most_once_a_minute(
     old = (a.FANWATCH, core_mod.ALLOW_FANWATCH)
     a.core.fans = None
 
-    async def go():
+    async def go(wait_s=5.0, post_s=0.5):
         task = asyncio.ensure_future(a.loop_fanwatch())
         try:
-            for _ in range(100):
+            end = time.monotonic() + wait_s
+            while time.monotonic() < end:
                 await asyncio.sleep(0.05)
                 if a.core.fans is not None:
                     break
-            await asyncio.sleep(0.5)                             # the helper has exited: no second start right away
+            if post_s > 0:
+                await asyncio.sleep(post_s)                      # the helper has exited: no second start right away
         finally:
             task.cancel()
             try:
@@ -6007,9 +6058,10 @@ def test_80_the_fan_monitor_is_started_read_and_restarted_at_most_once_a_minute(
             except asyncio.CancelledError:
                 pass
     try:
-        _run(go())                                               # not allowed: nothing is started
+        a.FANWATCH = helper
+        _run(go(wait_s=0.4, post_s=0.0))                         # not allowed: nothing is started
         assert not os.path.exists(starts) and a.core.fans is None
-        a.FANWATCH, core_mod.ALLOW_FANWATCH = helper, True
+        core_mod.ALLOW_FANWATCH = True
         _run(go())
         assert a.core.fans is not None and a.core.fans["fans"] == [{"rpm": 2222, "max": 5777}], a.core.fans
         assert open(starts).read().split() == [str(os.getpid())], "started %s" % open(starts).read().split()
@@ -8796,12 +8848,53 @@ def test_140_a_relaunch_with_no_declared_resources_waits_while_a_cap_is_set():
 
 
 
+# Tests that use the shared HTTP coordinator (`instance()` / `api()` / `U_()`). Keeping them in one
+# `--part http` means the other parts never start a coordinator server at all.
+_HTTP_TESTS = frozenset({
+    "test_0_instance_writes_only_under_its_home",
+    "test_14_bad_input_is_400_not_500",
+    "test_14_request_bodies_are_capped_at_2_mb",
+    "test_16_security_headers_on_every_response",
+    "test_16_cross_site_requests_are_rejected",
+    "test_17_publish_failure_is_not_http_200",
+    "test_25_client_sigterm_saves_and_exits_cleanly",
+    "test_30_client_reports_its_own_pid_over_http",
+    "test_51_a_late_progress_report_cannot_reopen_a_finished_job",
+    "test_52_timed_auto_publish_is_gone",
+    "test_81_deeply_nested_json_is_a_400",
+    "test_board_finished_jobs_can_be_paged_through",
+})
+
+
+def _select_part(tests, part):
+    all_names = {n for n, _ in tests}
+    missing = _HTTP_TESTS - all_names
+    assert not missing, "unknown names in _HTTP_TESTS: %s" % sorted(missing)
+    if part == "http":
+        return [(n, f) for n, f in tests if n in _HTTP_TESTS]
+    if "/" in part:
+        k_s, n_s = part.split("/", 1)
+        k, total = int(k_s), int(n_s)
+        assert 1 <= k <= total, "bad --part %r" % part
+        rest = [(n, f) for n, f in tests if n not in _HTTP_TESTS]
+        return [t for idx, t in enumerate(rest) if idx % total == k - 1]
+    raise SystemExit("unknown --part %r (use 'http' or 'K/N')" % part)
+
+
 # ============================================================================ runner
 def main():
-    want = [a for a in sys.argv[1:] if not a.startswith("-")]
+    want, part = [], None
+    argv = iter(sys.argv[1:])
+    for a in argv:
+        if a == "--part":
+            part = next(argv, "")
+        elif not a.startswith("-"):
+            want.append(a)
     tests = [(n, f) for n, f in sorted(globals().items(), key=lambda kv: kv[1].__code__.co_firstlineno
                                        if callable(kv[1]) and hasattr(kv[1], "__code__") else 0)
              if n.startswith("test_") and callable(f)]
+    if part is not None:
+        tests = _select_part(tests, part)
     if want:
         tests = [(n, f) for n, f in tests if n.split("_")[1] in want or any(w in n for w in want if not w.isdigit())]
     failed = []
