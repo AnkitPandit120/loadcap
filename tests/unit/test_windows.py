@@ -272,13 +272,15 @@ def test_ctrl_c_while_waiting_gives_up_the_place_in_the_queue(start, tmp_path, c
 
 # --------------------------------------------------------------------------------------- queue, status, readings
 def test_a_second_command_waits_for_the_cores_of_the_first(start, coordinator):
-    first = start(*RUN, "-q", "--cpu", "2", "--label", "first", "--", PY, "-c", "import time; time.sleep(6)")
+    # Hold both cores until status has actually observed the second command.
+    first = start(*RUN, "-q", "--cpu", "2", "--label", "first", "--", PY, "-c", "input()", stdin=subprocess.PIPE)
     until(lambda: (job_of(coordinator, "first") or {}).get("pid"), "the first one")
     second = start(*RUN, "--cpu", "1", "--label", "second", "--", PY, "-c", "print('ran')")
     until(lambda: [l for l in coordinator.api("/leases") if l["status"] == "queued"], "the second one to queue")
     p = start(*CLI, "status")
     text = p.communicate(timeout=30)[0].decode()
     assert p.returncode == 0 and "first" in text and "second" in text and "Queued leases: 1" in text, text
+    first.communicate(b"go\n", timeout=60)
     out, err = second.communicate(timeout=60)
     assert out.strip() == b"ran" and b"queued" in err and first.poll() == 0
 
@@ -379,8 +381,13 @@ def beats(folder):
 def moves(folder):
     """Which of the two processes are still writing?"""
     a = beats(folder)
-    time.sleep(0.6)
-    return sorted(n for n, size in beats(folder).items() if size != a.get(n))
+    # Both have moved as soon as both files change. A pause still needs the full observation.
+    end = time.monotonic() + 0.6
+    while True:
+        time.sleep(0.05)
+        moved = sorted(n for n, size in beats(folder).items() if size != a.get(n))
+        if len(moved) == 2 or time.monotonic() >= end:
+            return moved
 
 
 def busy(start, folder, coordinator, label, env=None):
