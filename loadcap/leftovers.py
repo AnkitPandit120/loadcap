@@ -66,6 +66,10 @@ class Proc(object):
     def terminal(self):
         return _try(self.ps.terminal)
 
+    def in_open_terminal(self):
+        """The first process of the terminal's session still runs. In macOS's Terminal that is `login`, which is root's."""
+        return bool(self.terminal()) and (self.session() is None or psutil.pid_exists(self.session()))
+
     def unit(self):
         """Linux: the systemd service it belongs to, or ""."""
         if MAC:
@@ -227,7 +231,7 @@ def find(table=None, own=None, jobs=(), now=None, min_age=None):
             continue
         tree = _tree(root, kids)
         pids = {p.pid for p in tree}
-        if own & pids or set(jobs) & (pids | {_try(lambda p=p: os.getpgid(p.pid)) for p in tree}) or _on_purpose(root, tree, table):
+        if own & pids or set(jobs) & (pids | {_try(lambda p=p: os.getpgid(p.pid)) for p in tree}) or _on_purpose(root, tree):
             continue
         item = Leftover(root, got[0], got[1], tree)
         if agents.judge(item) and _weigh(item, agents, now, min_age):
@@ -259,7 +263,7 @@ def _recognise(root, kids):
     return None
 
 
-def _on_purpose(root, tree, table):
+def _on_purpose(root, tree):
     """A service, something in an open terminal, or something that holds an agent, a multiplexer or loadcap."""
     for p in tree:
         env = p.read_env()
@@ -278,7 +282,7 @@ def _on_purpose(root, tree, table):
     if unit and unit != _own_unit():
         return True
     # a terminal whose shell is still there: its user sees it, and tmux and screen keep theirs open
-    return any(p.terminal() and (p.session() in table or p.session() is None) for p in tree)
+    return any(p.in_open_terminal() for p in tree)
 
 
 def _own_unit():

@@ -156,10 +156,11 @@ def test_a_running_job_of_the_coordinator_is_not_listed():
     assert not find(Fake(10, VITE), jobs={10})
 
 
-def test_what_runs_in_an_open_terminal_is_not_listed_but_one_whose_terminal_closed_is():
-    shell = Fake(5, ["-zsh"], ppid=4, env={}, terminal="/dev/ttys001")
-    assert not find(shell, Fake(10, VITE, terminal="/dev/ttys001", session=5))
-    assert find(Fake(10, VITE, terminal="/dev/ttys001", session=5))
+def test_what_runs_in_an_open_terminal_is_not_listed_but_one_whose_terminal_closed_is(monkeypatch):
+    monkeypatch.setattr(leftovers.psutil, "pid_exists", lambda pid: pid == 5)
+    # (process 5 is not in the table: in macOS's Terminal the session is that of `login`, which is root's)
+    assert not find(Fake(10, VITE, terminal="/dev/ttys001", session=5))
+    assert find(Fake(10, VITE, terminal="/dev/ttys001", session=6))
 
 
 @pytest.mark.parametrize("root", [["tmux", "new"], ["tmux: server"], ["SCREEN"], ["zellij", "--server"], ["-zsh"], ["node", "/x/pm2/Daemon.js"],
