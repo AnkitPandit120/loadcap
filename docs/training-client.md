@@ -79,7 +79,7 @@ stops and replaces the previous one). Keyword arguments:
 
 ### `ctl.restore(state, allow_foreign=False) -> bool`
 
-Loads the newest readable checkpoint of this run into `state`, in place, including the Python, NumPy
+Loads the newest (last saved) readable checkpoint of this run into `state`, in place, including the Python, NumPy
 and PyTorch (CPU, CUDA, MPS) random number generator states. Returns True if it resumed. A checkpoint
 saved under another label or by another run is refused with a warning unless `allow_foreign=True`.
 If the coordinator knows the job had reached a later step but no checkpoint is found, or the checkpoint
@@ -134,7 +134,9 @@ batch_size`. Use it as `sampler=` in a PyTorch `DataLoader`, or iterate it yours
 - **Writes are atomic and durable.** Checkpoints are written to a temporary file, fsynced, then renamed;
   `best.pt` is replaced the same way. Checkpoints are named `ckpt-<step>.pt` (or
   `ckpt-<step>-<run id>.pt` when another run's file already has that name), and each has a sidecar
-  `<file>.json` with the label, run id, step and SHA-256.
+  `<file>.json` with the label, run id, step, SHA-256 and time of the save.
+- **Training again from the start.** In the same folder without `restore()`, the old checkpoints with
+  higher steps stay beside the new ones until the new training has come as far. `restore()` loads the one saved last.
 - **One run per folder.** `<checkpoint_dir>/.loadcap_owner.json` records the owning run (with its
   process and host). A second run with another run id is refused while the owner is live (it saved within
   two checkpoint intervals), unless `allow_foreign=True`. Pruning and `best.pt` touch only this run's
