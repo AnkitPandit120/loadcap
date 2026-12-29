@@ -14,7 +14,8 @@ import pytest
 from loadcap import cli, core, process_id, run_endings, run_max_wait, sandbox_queue, service
 from loadcap.core import Core
 from loadcap.db import DB
-from test_run_retry import Instance, http_error, run, runs, world  # noqa: F401 (fixtures)
+from test_run_retry import http_error, run, runs, world  # noqa: F401 (fixtures)
+from instance import Instance
 from test_sandbox_queue import world as boxes  # noqa: F401
 
 KEPT = "its place in the queue is kept for 10 min"
