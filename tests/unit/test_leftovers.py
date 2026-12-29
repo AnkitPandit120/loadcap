@@ -444,8 +444,9 @@ def test_a_real_mcp_server_whose_client_is_gone(start):
 def test_a_group_that_holds_something_else_is_not_signalled_as_a_group(start):
     a = start("PY node_modules/.bin/vite & PY -c 'import time; time.sleep(60)'")
     a.end()
-    i = a.wait_for_item(lambda i: i.ports)
-    vite, other = i.main, next(p for p in i.tree if p.argv[-1:] == ["import time; time.sleep(60)"])
+    late = lambda i: next((p for p in i.tree if p.argv[-1:] == ["import time; time.sleep(60)"]), None)  # noqa
+    i = a.wait_for_item(lambda i: i.ports and late(i))          # (on a busy computer it is still the shell for a moment)
+    vite, other = i.main, late(i)
     i.tree = [vite]
     assert leftovers.stop([i])[0]["result"] == "ended"
     assert not process_id.is_gone(other.pid, other.birth)
