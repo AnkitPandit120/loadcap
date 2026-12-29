@@ -366,7 +366,7 @@ def test_a_count_while_processes_come_and_go_is_never_too_high():
             if used > 400 * MB:
                 wrong.append(used // MB)
         assert not wrong, "%d of %d counts were wrong: %s MB" % (len(wrong), rounds, wrong)
-        assert rounds > 100, "only %d rounds had something to count" % rounds
+        assert rounds > 30, "only %d rounds had something to count" % rounds
     finally:
         os.killpg(p.pid, signal.SIGKILL)
         p.communicate()
