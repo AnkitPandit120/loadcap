@@ -5288,6 +5288,10 @@ class _Heat(object):
     recorded and nothing is run or sent. Off macOS, where a process's priority cannot be read
     (proc_backgrounded answers None, so the coordinator leaves priorities alone), every process reads as
     not backgrounded, so that the same decisions are made and recorded as on a Mac."""
+    scan = True
+
+    def __init__(self, scan=True):
+        self.scan_ = scan
 
     def __enter__(self):
         self.fake = _FakeSignals()
@@ -5298,22 +5302,20 @@ class _Heat(object):
         self.old_bg = core_mod.proc_backgrounded
         if sys.platform != "darwin":
             core_mod.proc_backgrounded = lambda pid: False
-        # These tests simulate hours of fan ticks with fake taskpolicy calls and single-process sleepers
-        # (descendant discovery is tested in test_fast_throttle.py; background-priority inheritance in
-        # test_background_priority.py). Skip full-machine process-table scans on every simulated tick.
-        self.old_desc = core_mod.job_descendants
-        core_mod.job_descendants = lambda pid: []
-        self.old_adopt = core_mod.Core._bg_adopt
-
-        def _prune_bg_mine(core_self, full=False):
-            for key in [k for k in core_self._bg_mine if core_mod.proc_state(k[0], k[1]) == "dead"]:
-                del core_self._bg_mine[key]
-        core_mod.Core._bg_adopt = _prune_bg_mine
+        # test_108 simulates hours of ticks, and each would search the whole process table of this machine for what the
+        # jobs have started. (That search: test_fast_throttle.py, unit/test_background_priority.py and the other tests here.)
+        _Heat.scan = self.scan_
+        self.old_desc, self.old_adopt = core_mod.job_descendants, core_mod.Core._bg_adopt
+        if not self.scan_:
+            def only_forget(core_self, full=False):
+                for key in [k for k in core_self._bg_mine if core_mod.proc_state(k[0], k[1]) == "dead"]:
+                    del core_self._bg_mine[key]
+            core_mod.job_descendants, core_mod.Core._bg_adopt = (lambda pid: []), only_forget
         return self
 
     def __exit__(self, *a):
-        core_mod.Core._bg_adopt = self.old_adopt
-        core_mod.job_descendants = self.old_desc
+        core_mod.job_descendants, core_mod.Core._bg_adopt = self.old_desc, self.old_adopt
+        _Heat.scan = True
         core_mod.subprocess.run = self.old
         core_mod.proc_backgrounded = self.old_bg
         self.fake.__exit__()
@@ -5342,7 +5344,7 @@ def _fan_time(c, rpm, t, seconds):
 def _heat_core(limit="balanced", **settings):
     c = mk()
     c.guard_tick(sample())
-    c.update_settings(dict({"fan_limit": limit, "throttle_agent_children": False}, **settings))
+    c.update_settings(dict({"fan_limit": limit}, **({} if _Heat.scan else {"throttle_agent_children": False}), **settings))
     sid = c.register_session({"name": "s"})["session_id"]
     return c, sid
 
@@ -7764,7 +7766,7 @@ def test_108_a_sensor_that_cannot_be_read_is_not_a_quiet_fan():
     try:
         # ({"ok": False, "fans_known": 0}: the monitor could not even read how many fans there are; not a Mac without fans)
         for how in ({"ok": False, "fans_known": 2}, {"fans_known": 2}, {"ok": False}, {"ok": False, "fans_known": 0}, {}):
-            with _Heat() as h:
+            with _Heat(scan=False) as h:
                 c, sid = _heat_core("quiet")
                 jid = _own_job(c, sid, p)
                 held = c.create_job({"session_id": sid, "backend": "mac", "label": "heat-paused"})["job_id"]
