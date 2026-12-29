@@ -402,9 +402,11 @@ def _skip_options(argv, spec):
     return argv[i:]
 
 
-def unwrap(argv):
-    """argv from the program that does the work on: `timeout 60 npx next build` -> `next build`."""
+def unwrap(argv, seen=None):
+    """argv from the program that does the work on: `timeout 60 npx next build` -> `next build`. seen: gets each form on the way."""
     for _ in range(6):
+        if seen is not None:
+            seen.append(argv)
         if not argv:
             return argv
         prog, rest = os.path.basename(argv[0]), argv[1:]
@@ -545,21 +547,44 @@ def _same_prefix(rule, words):
     return True
 
 
+_session = []       # the folders of the agent's session: its rules count wherever the command does its `cd`
+
+
 def _project_dirs(cwd):
-    """cwd and its parents up to the repository root; never the home folder (that is the user level)."""
-    home, d = os.path.realpath(os.path.expanduser("~")), os.path.realpath(cwd)
-    while d != home and os.path.dirname(d) != d:
-        yield d
-        if os.path.exists(os.path.join(d, ".git")):
-            return
-        d = os.path.dirname(d)
+    """cwd, the session's folders, and the parents of each up to its repository root; never the home folder (that is the user level)."""
+    home, seen = os.path.realpath(os.path.expanduser("~")), set()
+    for d in [cwd] + _session:
+        d = os.path.realpath(d)
+        while d != home and os.path.dirname(d) != d and d not in seen:
+            seen.add(d)
+            yield d
+            if os.path.exists(os.path.join(d, ".git")):
+                break
+            d = os.path.dirname(d)
+
+
+def _rule_words(text):
+    """`xcodebuild -scheme "My App"` in a rule: without the quotes, as parse() gives the words of a command."""
+    if re.search(r"[\"'\\]", text):
+        import shlex
+        try:
+            return shlex.split(text)
+        except ValueError:                  # (`xcodebuild -scheme "My *`: any text from the quote on)
+            text = re.split(r"[\"'\\]", text)[0] + "*"
+    return text.split()
+
+
+MANAGED = ["/etc/claude-code", "/Library/Application Support/ClaudeCode", "/etc/codex"]        # (where an administrator sets rules)
 
 
 def _claude_rules(cwd):
+    import glob
     base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    files = [os.path.join(base, "settings.json"), "/etc/claude-code/managed-settings.json",
-             "/Library/Application Support/ClaudeCode/managed-settings.json"]
-    for d in _project_dirs(cwd):
+    files = [os.path.join(base, n) for n in ("settings.json", "remote-settings.json")]          # (the second from Anthropic's server)
+    for d in MANAGED:
+        files += [os.path.join(d, "managed-settings.json")] + glob.glob(os.path.join(glob.escape(d), "managed-settings.d", "*.json"))
+    home = os.path.realpath(os.path.expanduser("~"))
+    for d in list(_project_dirs(cwd)) + [d for d in _session if os.path.realpath(d) == home]:       # (a session in the home folder)
         files += [os.path.join(d, ".claude", n) for n in ("settings.json", "settings.local.json")]
     for path in files:
         if not os.path.isfile(path):
@@ -570,42 +595,61 @@ def _claude_rules(cwd):
             for r in perms.get(kind) or []:
                 m = re.match(r"Bash\((.*)\)$", r, re.S)
                 if m and "loadcap" not in m.group(1):
-                    text = m.group(1)
-                    yield (text[:-2] if text.endswith(":*") else text).split()
+                    text = re.sub(r"\\([\\()])", r"\1", m.group(1))       # (it writes `(`, `)` and `\` with a backslash in front)
+                    if "*" in text:         # (`cargo 2>/dev/null b*`: parse() has no redirections among the words)
+                        text = re.sub(r"\d*[<>].*", "*", text, flags=re.S)
+                    yield _rule_words(text[:-2] if text.endswith(":*") else text)
 
 
-def _pattern(ast, text, names):
-    """`["git", BRANCH, ["push", "pull"]]` in a Codex rule file: names has the variables that the file sets to plain values.
-    Another one, or a sum of words, is None: any word."""
-    def value(node):
+def _codex_patterns(text):
+    """The patterns of the prefix_rule()s in a Codex rule file, which is Starlark, so Python can read it. What only running it
+    would tell is None (any word), or [None] (any command)."""
+    import ast
+
+    def literal(node):
         try:
             v = ast.literal_eval(node)
-        except ValueError:
-            v = names.get(getattr(node, "id", ""))
+        except (ValueError, TypeError):
+            return None
         return v if isinstance(v, (str, list, tuple)) else None
     try:
-        return [value(e) for e in ast.parse(text, mode="eval").body.elts]
-    except SyntaxError:
-        return [None]                       # (could be a rule for any command)
+        nodes = list(ast.walk(ast.parse(text)))
+    except (SyntaxError, ValueError):
+        return [[None]]
+    bound = [n.arg for n in nodes if isinstance(n, ast.arg)]
+    bound += [n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    names = {n.targets[0].id: literal(n.value) for n in nodes
+             if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and bound.count(n.targets[0].id) == 1}
+    calls = [n for n in nodes if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "prefix_rule"]
+    inside = {id(n) for call in calls for n in ast.walk(call)}
+    for n in nodes:                         # (`HEAVY.append("cargo")`, `MORE = HEAVY`: that list may have more words by then)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in inside and not isinstance(names.get(n.id), str):
+            names.pop(n.id, None)
+    out = []
+    for call in calls:
+        node = ([k.value for k in call.keywords if k.arg == "pattern"] + call.args + [None])[0]
+        words = names.get(node.id) if isinstance(node, ast.Name) else None
+        if isinstance(node, (ast.List, ast.Tuple)) and not any(isinstance(e, ast.Starred) for e in node.elts):
+            words = [names.get(e.id) if isinstance(e, ast.Name) else literal(e) for e in node.elts]
+        out.append(list(words) if isinstance(words, (list, tuple)) else [None])
+    # (`deny = prefix_rule`: called by another name)
+    return out + [[None]] * (sum(getattr(n, "id", "") == "prefix_rule" for n in nodes) > len(calls))
 
 
 def _codex_rules(cwd):
-    import ast
     import glob
     base = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
-    for d in [base, "/etc/codex"] + [os.path.join(p, ".codex") for p in _project_dirs(cwd)]:
+    for d in MANAGED:
+        path = os.path.join(d, "requirements.toml")
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                if "prefix_rules" in f.read():
+                    yield [None]            # (Python 3.9 can't read TOML: they could name any command)
+    for d in [base] + MANAGED + [os.path.join(p, ".codex") for p in _project_dirs(cwd)]:
         for path in glob.glob(os.path.join(glob.escape(d), "rules", "*.rules")):
             with open(path, encoding="utf-8") as f:
-                text = f.read()
-            names = {}
-            for m in re.finditer(r"^([A-Za-z_]\w*)\s*=\s*(\"[^\"\n]*\"|'[^'\n]*'|\[[^\[\]]*\])", text, re.M):
-                try:
-                    v = ast.literal_eval(m.group(2))
-                    names[m.group(1)] = v if names.get(m.group(1), v) == v else None
-                except (ValueError, SyntaxError):
-                    names[m.group(1)] = None
-            for m in re.finditer(r"pattern\s*=\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])", text):
-                yield _pattern(ast, m.group(1), names)
+                for pattern in _codex_patterns(f.read()):
+                    yield pattern
 
 
 RULES = {"codex": _codex_rules, "claude": _claude_rules}       # (gemini.py adds its own)
@@ -618,10 +662,24 @@ def has_rule(agent, cwd, *spellings):
     for rule in RULES[agent](cwd):
         if not rule or rule == ["*"]:
             continue
-        if isinstance(rule[0], str) and "*" in rule[0]:         # `Bash(*docker*)`
-            if any(os.path.basename(s[0]) in " ".join(rule) for s in spellings if s):
+        if isinstance(rule[0], str) and "*" in rule[0]:         # `Bash(*docker*)`, `Bash(dock*)`
+            head = rule[0].partition("*")[0]
+            if any((not ASSIGN.match(s[0]) and os.path.basename(s[0]) in " ".join(rule)) or (head and s[0].startswith(head))
+                   for s in spellings if s):
                 return True
         elif any(s and _same_prefix(rule, s) for s in spellings):
+            return True
+    return False
+
+
+def line_has_rule(agent, cwd, line):
+    """Is there a rule for the whole line, `Bash(cd web && cargo build)`? It would no longer fit the new line."""
+    whole = [_rule_words(line), line.split()]
+    for rule in RULES[agent](cwd or "/"):
+        if len(rule) == 3 and rule[1] in ("-lc", "-c") and isinstance(rule[2], str):    # (so Codex saves a line it can't take apart)
+            rule = rule[2].split()
+        several = any(isinstance(r, str) and re.search("[;&|]", r) for r in rule)
+        if list(rule) in whole or (several and any(_same_prefix(rule, w + [""]) for w in whole)):
             return True
     return False
 
@@ -711,7 +769,12 @@ def _insertion(cmd, cwd, path_changed, agent):
         return None
     if not path_changed and "/" not in argv[0] and not {"PATH", "PATH+"} & set(names) and not _which(argv[0]):
         return None                         # an alias, a shell function or a typo: loadcap could not run it
-    if has_rule(agent, cwd or "/", argv, unwrap(argv)):
+    # (a rule can name any of them: `time CI=1 npx next build`, `CI=1 npx next build`, `npx next build`, ...)
+    forms = [[w.text for w in words], [w.text for w in words[first:]]]
+    forms.append(unwrap(argv, forms))
+    forms += [" ".join(f).split() for f in forms]       # (Claude Code takes the rule `cargo test a b` for `cargo test "a b"` too)
+    forms += [[os.path.basename(f[0])] + f[1:] for f in forms if f and not ASSIGN.match(f[0])]     # (and `gradlew build` for `./gradlew build`)
+    if has_rule(agent, cwd or "/", *forms):
         return None
     if any(n.startswith("PYTHON") for n in names):
         # PYTHONPATH=src pytest: meant for the command, not for loadcap, which is a Python program too
@@ -725,7 +788,8 @@ def rewrite(command, cwd, agent, env=os.environ):
     """The command with its heavy parts behind `loadcap run`, or None to leave it alone."""
     if env.get("LOADCAP_HOOK", "").lower() in ("0", "off", "no", "false"):
         return None                         # switched off (inside a loadcap job `loadcap run` knows itself what to do)
-    cmds = parse(command)
+    _session[:] = [d for d in (cwd, env.get("CLAUDE_PROJECT_DIR")) if d]       # (Gemini CLI sets that too)
+    cmds, folder = parse(command), cwd
     path_changed, found = False, []
     for c in cmds:
         name = c.words[0].text if c.words else ""
@@ -745,6 +809,8 @@ def rewrite(command, cwd, agent, env=os.environ):
     pipelines += {c.pipeline for c in cmds if QUEUED.search(" ".join(w.text for w in c.words))} & set(pipelines)
     if not found or len(set(pipelines)) < len(pipelines):
         return None     # (two leases in one pipeline could wait for each other for ever)
+    if line_has_rule(agent, folder, command):
+        return None
     exe = find_loadcap()
     if not exe:
         raise NotInstalled()

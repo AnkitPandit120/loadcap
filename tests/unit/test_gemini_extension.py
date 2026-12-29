@@ -150,6 +150,8 @@ def test_heavy_commands_are_wrapped(proj):
     ("policies/a.toml", '[[rule]]\ncommandRegex = "cargo\\\\s+(build|test)"\n'),
     ("policies/a.toml", "[[rule]]\nargsPattern = '\"command\":\"cargo b'\n"),
     ("extensions/x/policies/a.toml", '[[rule]]\ncommandPrefix = "cargo"\n'),
+    ("settings.json", '{"tools": {"exclude": ["run_shell_command(cd . && cargo build)"]}}'),       # (the whole line)
+    ("policies/a.toml", '[[rule]]\ncommandPrefix = "cd . && cargo"\ndecision = "deny"\n'),
 ])
 @pytest.mark.parametrize("where", ["home", "project"])
 def test_commands_with_a_rule_are_left_alone(proj, home, file, text, where):
