@@ -609,7 +609,8 @@ def test_the_cpu_cap_holds_the_jobs_back_shares_it_out_and_lets_them_go(start, t
         time.sleep(3)
         one, idle, two = got = share(pids)
         status = coordinator.api("/state")["cpu_cap"]
-        assert 20 < one + idle + two < 45 and idle < 2 and abs(one - two) < 8, (got, status)
+        others = max(0, status["total_pct"] - sum(got))         # (the cap is for the whole machine: what they use, the jobs don't get)
+        assert min(20, 40 - others - 8) < one + idle + two < 45 and idle < 2 and abs(one - two) < 8, (got, status)
         assert status["active"] and "holding CPU under 40%" in status["action"], status
     finally:
         assert start(*CLI, "cap", "off").wait(30) == 0
