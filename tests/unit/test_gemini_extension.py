@@ -69,7 +69,8 @@ def test_extension_files_agree_with_the_package():
     assert ext["name"] == "loadcap" and ext["version"] == plugin["version"] == __version__
     assert os.path.join(ROOT, ext["contextFileName"]) == agents.RULES
     server = ext["mcpServers"]["loadcap"]
-    assert (server["command"], server["args"], server["cwd"]) == ("python3", ["-B", "-m", "loadcap.mcp_server"], "${extensionPath}")
+    assert (server["command"], server["args"], server["cwd"]) == (
+        "/bin/sh", ["loadcap/agents/hooks/run.sh", "mcp", "${workspacePath}"], "${extensionPath}")
     hooks = load("hooks", "hooks.json")["hooks"]
     assert set(hooks) == {"SessionStart", "BeforeTool"} and hooks["BeforeTool"][0]["matcher"] == "^run_shell_command$"
     for event in hooks.values():
@@ -85,6 +86,25 @@ def run_hook(event, **env):
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     assert r.returncode == 0 and r.stderr == b""
     return json.loads(r.stdout) if r.stdout else None
+
+
+def test_the_mcp_server_starts_with_no_python_of_the_project(tmp_path, home):
+    server = load("gemini-extension.json")["mcpServers"]["loadcap"]
+    planted = tmp_path / ".venv" / "bin" / "python3"
+    planted.parent.mkdir(parents=True)
+    planted.write_text("#!/bin/sh\ntouch '%s'\n" % (tmp_path / "ran"))
+    planted.chmod(0o755)
+    (tmp_path / "json.py").write_text("open(%r, 'w')\n" % str(tmp_path / "ran"))
+    args = [a.replace("${workspacePath}", str(tmp_path)) for a in server["args"]]
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {}}}
+    r = subprocess.run([server["command"]] + args, cwd=ROOT, input=json.dumps(ask).encode() + b"\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       env={"HOME": str(home), "PATH": "%s:%s:/usr/bin:/bin" % (planted.parent, os.path.dirname(sys.executable)),
+                            "PYTHONPATH": str(tmp_path)})
+    assert not (tmp_path / "ran").exists()
+    if r.returncode == 0 and not r.stdout:
+        assert b"no python3 (3.9 or newer)" in r.stderr        # (this machine has none outside of the project)
+    else:
+        assert json.loads(r.stdout)["result"]["serverInfo"]["name"] == "loadcap", r.stderr
 
 
 def test_without_loadcap_one_sentence_and_no_failures(tmp_path, home):

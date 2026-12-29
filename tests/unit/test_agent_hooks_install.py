@@ -198,6 +198,36 @@ def test_the_plugins_hook_starts_no_python_of_the_project(tmp_path, home, system
     assert r.stdout == (b"" if system_python else b"the real one\n")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the plugin's line is for sh")
+def test_the_plugins_hook_in_a_folder_of_a_project_and_in_the_home_folder(tmp_path, home):
+    """The project is the Git repository around the current folder. When it is the home folder, pyenv and conda in there still count."""
+    hooks = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "loadcap", "agents", "hooks")
+    with open(os.path.join(hooks, "run.sh")) as f:
+        text = f.read()
+    text = text.replace("/opt/homebrew/bin /usr/local/bin /usr/bin;", "/none;")
+    temporary = "/tmp/* | /var/tmp/* | /private/tmp/* | /private/var/tmp/* | /private/var/folders/* | /dev/shm/*"
+    assert text.count(temporary) == 1       # (this test is in one)
+    text = text.replace(temporary, "/none/*")
+    (tmp_path / "run.sh").write_text(text)
+    (tmp_path / "pre_tool_use.py").write_text("")
+    inside, outside = home / "w" / "project" / ".venv" / "bin", home / "miniconda3" / "bin"
+    for d in (inside, outside):
+        d.mkdir(parents=True)
+        (d / "python3").write_text("#!/bin/sh\necho %s\n" % d.parent.name)
+        (d / "python3").chmod(0o755)
+    (home / "w" / "project" / ".git").mkdir()
+    (home / "w" / "project" / "web").mkdir()
+    (tmp_path / "t").mkdir()
+
+    def started(cwd):
+        return subprocess.run(["/bin/sh", str(tmp_path / "run.sh"), "pre_tool_use.py", "claude"], cwd=str(cwd), stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, env={"HOME": str(home), "PATH": "%s:%s" % (inside, outside), "TMPDIR": str(tmp_path / "t")},
+                              universal_newlines=True).stdout.strip()
+    assert started(home / "w" / "project" / "web") == started(home / "w" / "project") == "miniconda3"
+    (home / ".git").mkdir()                 # (dotfiles)
+    assert started(home / "w" / "project" / "web") == "miniconda3" and started(home) == "miniconda3"
+
+
 def test_directory_plugin_holds_only_what_claudes_directory_takes():
     """The one listed in Claude's plugin directory: there, only verified organizations may ship hooks or scripts."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

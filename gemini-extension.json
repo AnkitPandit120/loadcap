@@ -5,8 +5,8 @@
   "contextFileName": "loadcap/agents/rules.md",
   "mcpServers": {
     "loadcap": {
-      "command": "python3",
-      "args": ["-B", "-m", "loadcap.mcp_server"],
+      "command": "/bin/sh",
+      "args": ["loadcap/agents/hooks/run.sh", "mcp", "${workspacePath}"],
       "cwd": "${extensionPath}"
     }
   }
