@@ -83,7 +83,8 @@ Once the command starts, loadcap forwards Ctrl-C and returns its [exit code](doc
 ### Keep it running
 
 `loadcap init` installs a login service (launchd on macOS, systemd on Linux, a startup entry on Windows).
-On macOS, sleep handling and fan controls need two helpers. `loadcap init` builds them if the Xcode Command Line Tools are available.
+On macOS, sleep handling and fan controls need two helpers. `loadcap init` builds them if the Xcode Command Line Tools are available
+(`--no-helpers` leaves them out). `--no-load` writes the service file without starting it.
 On Linux they use systemd and the kernel's sensors ([what works there](docs/faq.md#does-it-run-on-linux)).
 Without a service, `loadcap run` can start the coordinator from a regular terminal.
 Start it before using a sandbox or hook.
@@ -196,15 +197,16 @@ See the [MCP setup guide](docs/agent-integration.md#mcp-server) and [HTTP API](d
 
 ### What agents left running
 
-On macOS and Linux, `loadcap leftovers` lists dev servers, headless browsers, tests, type checkers and MCP servers
+On macOS and Linux, `loadcap leftovers` lists dev servers, build watchers, headless browsers, tests, type checkers and MCP servers
 that an agent may have left running. It shows [the evidence](docs/architecture.md#leftovers) without changing anything.
-`loadcap leftovers --stop` asks first and skips uncertain matches unless you select them by ID. Neither needs the coordinator.
+`loadcap leftovers --stop` asks first and skips uncertain matches unless you select them by ID.
+With `--stop`, `--yes` skips the question; `--json` prints the list for scripts. None of this needs the coordinator.
 
 ## Features
 
 - **Queue.** Jobs ask for cores, RAM and GPU. The coordinator checks your [caps](docs/configuration.md#settings)
   and allows for 15% RAM headroom by default (between 1.5 and 8 GB). A job that needs that headroom can start
-  alone after 30 seconds if no other loadcap job is running. Priority 1 goes before 3.
+  alone after 30 seconds if no other loadcap job is running. `--priority 1` goes before 3.
 - **Memory pressure.** The guard can refuse new jobs and stop a low-priority job. On macOS and Linux
   it monitors swap growth too. [How the guard works](docs/architecture.md#the-swapram-guard).
 - **Live CPU cap and fan limit.** `loadcap cap 40` keeps loadcap jobs near 40% of the machine. Undo with `loadcap cap off`.

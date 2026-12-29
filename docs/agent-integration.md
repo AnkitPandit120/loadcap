@@ -94,12 +94,15 @@ $ loadcap agents install --codex
 codex: added the loadcap rules block in ~/.codex/AGENTS.md (26 lines between the markers)
   backup:  ~/.codex/AGENTS.md.loadcap-backup-20261213-004113
 Agents read these files when a session starts: open a new session.
+To undo it: loadcap agents uninstall --codex
 $ loadcap agents install --codex
 codex: ~/.codex/AGENTS.md already has the current loadcap rules (unchanged)
 Agents read these files when a session starts: open a new session.
+To undo it: loadcap agents uninstall --codex
 $ loadcap agents install
 pick at least one: --codex --claude --gemini --cursor DIR, or --all
 detected on this machine: codex, claude
+for those: loadcap agents install --codex --claude
 ```
 
 `loadcap init` sets up the login service with the default port and data folder. It can also install rules
@@ -194,7 +197,7 @@ file as it was (plus any changes made since), and a backup is written first. The
 
 ```
 $ loadcap doctor
-ok     coordinator  loadcap runs in the background (version 0.4.0, http://127.0.0.1:7777)
+ok     coordinator  loadcap runs in the background (version 0.5.0, http://127.0.0.1:7777)
 ok     login        loadcap's login service is installed and active
 ok     helpers      the helpers for sleep and fan speed are installed
 TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose to trust the hook, then run `loadcap doctor` again
@@ -243,17 +246,18 @@ loadcap run --cpu 4 --ram 4 -- npm --prefix frontend run build
 
 | Tools | Commands |
 |---|---|
-| JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
+| JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `nuxt generate`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
 | Rust, Go, Swift, Apple | `cargo build`, `test`, `bench`, `check`, `clippy`, `doc`, `install`, `nextest run`; `go build` / `test` with `...`; `swift build` / `test`; `xcodebuild` builds and tests |
 | JVM, .NET, Flutter | `gradle` / `gradlew` tasks starting with assemble, build, bundle, check, compile, connected, install, lint, package or test; `mvn` / `mvnw` compile, test, package, verify, install or deploy; `dotnet build` / `test` / `publish`; `flutter build` / `test` |
 | C, C++ | `make -j` (more than 2 jobs), `ninja`, `cmake --build`, `ctest -j` (more than 2 workers), `meson compile`, `bazel build` / `test` |
 | Python | `pytest -n` with more than 1 worker, also as `python -m pytest` |
 | Other | `docker` / `podman` `build`, `buildx build` / `bake`, `compose build`; `ffmpeg -i`; `HandBrakeCLI -i`; `blender -b` |
 
-It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `cross-env`, `nice`, `nohup`, `caffeinate` and `timeout`,
+It looks through `npx`, `bunx`, `pnpx`, `npm exec`, `pnpm exec` / `dlx`, `yarn`, `uv run`, `poetry run`, `pipenv run`, `pdm run`, `rye run`,
+`env`, `cross-env`, `nice`, `nohup`, `stdbuf`, `caffeinate` and `timeout`,
 and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
-`--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped, and neither is a package script that also starts a
-server (`next build && next start`): it would keep its place until the server ends. It asks for the [usual size](#usual-sizes) of the command,
+`--version`, `--watch`, `--list`, `--collect-only`, `--dry-run`, `--debug` or `--ui` are not wrapped,
+and neither is a package script that also starts a server (`next build && next start`): it would keep its place until the server ends. It asks for the [usual size](#usual-sizes) of the command,
 used until loadcap has measured the command itself.
 
 ### What it leaves alone
@@ -485,6 +489,9 @@ Estimate busy cores with `--cpu` and peak memory in GB with `--ram`. A command c
 estimate. The queue compares the request with free RAM minus headroom (15% of total RAM, bounded
 between 1.5 and 8 GB by default). A request above the machine’s core count, total RAM minus headroom
 or a configured cap is refused. `loadcap run` exits with status 1.
+
+`--priority 1` means someone is waiting, `2` is normal and `3` is background work; 1 goes first. `--gpu` says that the command
+uses the GPU, `--vram` how many GB of its memory, and `--est` how many minutes you expect it to take.
 
 ### Sizes learned from earlier runs
 

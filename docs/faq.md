@@ -206,7 +206,7 @@ Run `loadcap start` to see why the coordinator is unavailable.
 - **"cannot be started from inside this agent's sandbox"**: start it in a terminal. `loadcap run` then queues inside the
   sandbox of Codex or Claude Code too, and `loadcap status` gives a short view; the other commands work
   in a terminal only ([details](agent-integration.md#codex-and-its-sandbox)).
-- **"it stopped right after starting: ..."**: the line after it is the coordinator's own last message; the log is in
+- **"it stopped right after starting: ..."**: the text after the colon is the coordinator's own last message; the log is in
   `~/.loadcap/logs/coordinator.log`.
 
 In a container, or in WSL without systemd, `loadcap init` installs no service and `loadcap run` starts the coordinator when
@@ -244,6 +244,9 @@ jobs save first, about 20 s are allowed) and resumes them on wake. Jobs you paus
 
 Linux gives them less time: logind lets the machine sleep after 5 s. If your jobs need longer to save, set
 `InhibitDelayMaxSec=25` under `[Login]` in `/etc/systemd/logind.conf.d/loadcap.conf` and restart the machine.
+
+To keep a Mac or Linux machine from going to sleep by itself, use `loadcap awake`: `loadcap awake -- <command>` while the command runs,
+`loadcap awake -m 90` for 90 minutes (60 without `-m`). `loadcap awake --status` shows the minutes left, `--off` ends it.
 
 ### How do I see the dashboard of a computer I reach by SSH?
 

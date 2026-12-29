@@ -121,8 +121,8 @@ before your first publish.
    ```
 
    or in the environment variable `LOADCAP_RELAY_TOKEN`, which takes precedence. The background service
-   written by `loadcap install` passes only `PATH`, `PYTHONUNBUFFERED`, `PYTHONPATH`, `LOADCAP_HOME` and
-   `LOADCAP_PORT` to the coordinator, so with the service the file is the simpler choice.
+   written by `loadcap install` passes only `PATH`, `PYTHONUNBUFFERED`, `PYTHONPATH`, `LOADCAP_HOME`,
+   `LOADCAP_PORT` and `LOADCAP_ALLOW_RELAUNCH` to the coordinator, so with the service the file is the simpler choice.
 
 The coordinator reads the token at most every 10 minutes, and again at once after the relay answers 401
 (a rotated token). It never sends the token to a non-`https` address and never follows a redirect with

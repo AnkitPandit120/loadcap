@@ -98,7 +98,8 @@ echo '{"job_max_ram_gb": 8}' > ~/.loadcap/config.json    # works at once, no res
 
 `--max-ram` wins over it, and `--max-ram 0` runs without a limit. A command with an explicit `--ram` above it may use that much. `loadcap run`
 reads the file itself, so the limit also holds while the coordinator is down. Use a positive number of GB. `0`, `false` and `null` turn the limit off.
-Other values prevent the command from starting. (`max_ram_gb` below is something else: how much all leases together may reserve.)
+Other values prevent the command from starting. A misspelled name is reported and ignored.
+(`max_ram_gb` below is something else: how much all leases together may reserve.)
 
 ### Set by loadcap for the commands it runs
 

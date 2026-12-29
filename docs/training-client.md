@@ -90,7 +90,8 @@ until you press Resume again. A job that is known to be paused is also held here
 
 Call once per training step. It increments `state["step"]` and `state["batch"]`, saves when a checkpoint
 is due, and acts on the control state: pause (save, report `paused`, block until resumed), save and exit
-(when the coordinator wants the memory back), cancel, and "Stop after next save".
+(when the coordinator wants the memory back), cancel, and "Stop after next save"
+(`loadcap stop-after-save <job_id>`, or the button on the dashboard).
 
 ### `ctl.log(step=None, **metrics)`
 
