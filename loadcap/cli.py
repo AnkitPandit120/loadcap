@@ -410,7 +410,8 @@ def cmd_run(args):
             else:
                 raise SystemExit(128 + signum)  # unwinds through `finally`: the queued job and lease are cleaned up
         for s in (signal.SIGTERM, system.SIGHUP):
-            signal.signal(s, on_signal)
+            if s != system.SIGHUP or signal.getsignal(s) != signal.SIG_IGN:     # (nohup: ignored here, and so by the command too)
+                signal.signal(s, on_signal)
         workers = run_workers.Workers(args.cpu, cmd, cwd, off=args.no_worker_limits)
         about = run_sizes.job_fields(cmd, cwd, workers.size_word())
         jr = open_job()

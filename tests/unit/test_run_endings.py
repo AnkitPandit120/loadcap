@@ -656,3 +656,38 @@ def test_the_reason_counts_also_when_the_job_was_unknown_by_then(world):
 def test_run_reports_why_the_command_never_ran():
     assert cli._why_not_started(["x"], FileNotFoundError()) == "command not found: x"
     assert cli._why_not_started(["x"], PermissionError(13, "Permission denied")) == "cannot run x: Permission denied"
+
+
+@pytest.mark.parametrize("nohup, when, code", [(True, "running", 7), (True, "queued", 7), (True, "direct", 7), (False, "running", 129),
+                                               (False, "queued", 129)])
+def test_a_hangup_ends_it_unless_it_was_started_with_nohup(real, tmp_path, nohup, when, code):
+    """The hangup goes to the whole group, as when a terminal closes. The command sends itself another one: it inherits the nohup."""
+    ran, go = tmp_path / "ran", tmp_path / "go"
+    if when == "queued":
+        holder = real.run("holder", "cat")
+        real.until(lambda: (real.job("holder") or {}).get("pid"))
+        real.ask("PUT", "/settings", {"max_mac_jobs": 1})
+    env = real.inst.env(**({"LOADCAP_URL": "http://127.0.0.1:9"} if when == "direct" else {}))
+    p = subprocess.Popen((["nohup"] if nohup else []) + [
+        sys.executable, "-m", "loadcap", "run", "--quiet", "--cpu", "0.5", "--ram", "0", "--label", "hup", "--",
+        "sh", "-c", "echo x > '%s'; while [ ! -e '%s' ]; do sleep 0.1; done; kill -HUP $$; exit 7" % (ran, go)], env=env, start_new_session=True,
+        preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL),        # (the tests themselves may have been started with nohup)
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    real.procs.append(p)
+    if when == "queued":
+        real.until(lambda: [l for l in real.ask("GET", "/leases") if l["status"] == "queued"])
+    else:
+        real.until(ran.exists)
+        if when == "running":
+            real.until(lambda: (real.job("hup") or {}).get("pid"))
+    os.killpg(p.pid, signal.SIGHUP)
+    if nohup:
+        time.sleep(0.5)             # (a hangup that ends it does so at once)
+        assert p.poll() is None and (when == "queued") != ran.exists()
+        go.touch()
+        if when == "queued":
+            holder.stdin.close()
+    assert p.wait(60) == code
+    if when != "direct":
+        assert real.until(lambda: (lambda j: j["state"] == "finished" and j)(real.job("hup")))["end_reason"] == (
+            "cancelled" if when == "queued" and not nohup else "failed")

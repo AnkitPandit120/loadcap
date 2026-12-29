@@ -33,7 +33,7 @@ meant to be checkable in the code; file and function names are given so you can.
 The `loadcap` command. `loadcap run` registers a session, a job and a lease, waits while the lease is
 queued, starts the command with `start_new_session=True` (so the command is the leader of its own
 process group), reports that pid to the coordinator with `self_pid` and `self_pgid`, forwards SIGTERM,
-SIGINT and SIGHUP to the group, and releases the lease and ends its session when the command exits. It
+SIGINT and SIGHUP to the group (not SIGHUP if it is ignored, as with `nohup`), and releases the lease and ends its session when the command exits. It
 returns the command's exit code, or 122 when it ended the command [for its memory](#the-memory-limit-of-one-job). If the
 coordinator cannot be started, it runs the command directly (not with `--strict`: `loadcap/run_max_wait.py`, which also has
 `--max-wait`). Inside a command of

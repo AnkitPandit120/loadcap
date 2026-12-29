@@ -108,6 +108,7 @@ def world(tmp_path, monkeypatch, runs):
     monkeypatch.setattr(service, "start", lambda *a, **k: pytest.fail("started a coordinator"))
     monkeypatch.delenv("LOADCAP_SESSION_ID", raising=False)
     before = {s: signal.getsignal(s) for s in system.END_SIGNALS}
+    signal.signal(system.SIGHUP, signal.SIG_DFL)        # (the tests themselves may have been started with nohup)
     yield w
     for s, h in before.items():
         signal.signal(s, h)
