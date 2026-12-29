@@ -119,7 +119,7 @@ def test_what_keeps_the_hook_from_working(home, hook_works, monkeypatch):
     p.write_text(json.dumps(dict(json.loads(good), disableAllHooks=True)))
     assert todo('"disableAllHooks"')
     p.write_text(good.replace("pre_tool_use.py", "gone/pre_tool_use.py"))
-    assert todo("another loadcap installation: loadcap agents install --claude --hooks")
+    assert todo("another loadcap version or installation: loadcap agents install --claude --hooks")
     p.write_text("{")
     assert todo("not valid JSON")
     p.write_text(good)

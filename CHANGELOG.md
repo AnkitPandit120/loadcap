@@ -51,6 +51,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Security:** if you use the Cursor app and have loadcap's hook in Claude Code's settings (`loadcap agents install --hooks`), run `loadcap agents install --claude --hooks` once after upgrading; `loadcap doctor` reminds you. Cursor runs Claude Code's hooks too. Its app can hand over the event as text behind the hook's line, and the shell then ran part of that text, so a command could run before Cursor asked you about it. The new line ends before that text. The plugin's hook was not affected.
 - `loadcap awake` on Linux no longer says the machine is kept awake when `systemd-inhibit` is refused, as it is over SSH by default: it now says the machine is not kept awake, shows the refusal, and exits with status 1. Thanks to @zhuzihao0912-ui (#118).
 - A build under `loadcap cap` or `loadcap fan`, or resumed after a pause, could hang for good on macOS and Linux with tools that give each command a process group of its own, such as Ninja and Turborepo. A command that was stopped at the moment it got its group was never continued.
 - When memory runs short, the guard first asks the job to stop that uses far more memory than it asked for, and says so (`it asked for 4 GB, uses 65 GB`). Before, it took the newest job of the lowest priority, however small, one after another ([details](docs/architecture.md#whom-the-guard-asks-first)).

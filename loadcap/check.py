@@ -330,7 +330,7 @@ def agent(name, up=True):
     if os.environ.get("LOADCAP_HOOK", "").lower() in ("0", "off", "no", "false"):
         return TODO, "the hook is switched off by LOADCAP_HOOK=%s in this shell" % os.environ["LOADCAP_HOOK"]
     if hook["handler"].get("command") != agent_hooks.hook_command(name, hook["depth"]):
-        return TODO, "the hook belongs to another loadcap installation: %s" % again
+        return TODO, "the hook is of another loadcap version or installation: %s" % again
     if not for_shell_commands(hook["matcher"]):
         return TODO, 'the hook is set to run for "%s", not for shell commands: set its "matcher" to "Bash" in %s' % (
             hook["matcher"], hook["path"])

@@ -39,8 +39,12 @@ def hook_command(name, depth):
     """Always exits 0: when loadcap has been removed (a missing Python script is exit status 2, which both
     agents read as "block the command") and when the hook itself fails."""
     script = shlex.quote(service.stable_path(SCRIPT))
-    return "test -f %s && %s -S -E %s %s 2>/dev/null || exit 0 %s%d" % (
-        script, shlex.quote(service.stable_path(sys.executable)), script, name, MARKER, depth)
+    # Claude Code's line exits before the comment in any case: Cursor runs the hooks of this file too, and its app can put
+    # the event behind the line as a heredoc. The comment hides the `<<`, so the shell would go on and run the event itself.
+    # (Codex's line stays as it is: a changed one has to be trusted again.)
+    end = "; exit 0" if name == "claude" else " || exit 0"
+    return "test -f %s && %s -S -E %s %s 2>/dev/null%s %s%d" % (
+        script, shlex.quote(service.stable_path(sys.executable)), script, name, end, MARKER, depth)
 
 
 def group(name, depth):

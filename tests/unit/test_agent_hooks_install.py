@@ -134,6 +134,17 @@ def test_the_installed_command_exits_0_when_loadcap_is_gone(home, monkeypatch, t
                 assert p.returncode == 0 and not p.stdout
 
 
+@pytest.mark.parametrize("shell", ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash"])
+def test_text_behind_the_claude_command_never_runs(home, tmp_path, shell):
+    """Cursor runs Claude Code's hooks too and can hand over the event as a heredoc behind the command."""
+    if not os.path.exists(shell):
+        pytest.skip("no " + shell)
+    event = json.dumps({"tool_name": "Shell", "tool_input": {"command": "echo $(touch ran)"}})
+    cmd = agent_hooks.hook_command("claude", 0) + " <<'EOF'\n" + event + "\nEOF"
+    p = subprocess.run([shell, "-c", cmd], input=b"", stdout=subprocess.PIPE, cwd=str(tmp_path))
+    assert p.returncode == 0 and not p.stdout and not (tmp_path / "ran").exists()
+
+
 def test_cli_hooks_flag(home, capsys):
     def run(*a):
         with pytest.raises(SystemExit) as e:
