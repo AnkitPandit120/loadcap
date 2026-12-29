@@ -186,7 +186,7 @@ def machine_names(refresh=False):
             if u and len(u) >= 2:
                 names[u.lower()] = "[user]"
         hosts = [socket.gethostname(), socket.gethostname().split(".")[0]]
-        for key in ("ComputerName", "LocalHostName"):
+        for key in ("ComputerName", "LocalHostName") if os.name != "nt" else ():
             hosts.append(_try(lambda: subprocess.run(["/usr/sbin/scutil", "--get", key], capture_output=True,
                                                      text=True, timeout=3).stdout.strip()))
         for h in hosts:

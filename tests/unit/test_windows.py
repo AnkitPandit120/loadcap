@@ -47,7 +47,8 @@ def start(coordinator):
 
     def f(*args, **kw):
         kw.setdefault("env", coordinator.env())
-        procs.append(subprocess.Popen(list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ROOT, **kw))
+        kw.setdefault("cwd", ROOT)
+        procs.append(subprocess.Popen(list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw))
         return procs[-1]
     yield f
     for p in procs:
@@ -113,6 +114,24 @@ def test_a_command_that_does_not_exist_and_one_that_is_no_program(start, tmp_pat
     (tmp_path / "text.exe").write_text("not a program")
     p = start(*RUN, "-q", "--", str(tmp_path / "text.exe"))
     assert b"cannot run" in p.communicate(timeout=60)[1] and p.returncode == 126
+
+
+def test_a_program_in_the_current_folder_needs_a_path(start, tmp_path, coordinator):
+    """As in PowerShell. A project could bring its own cargo.exe."""
+    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), str(tmp_path / "onlyhere.exe"))
+    env = dict(coordinator.env(), PYTHONPATH=ROOT)
+    env.pop("NoDefaultCurrentDirectoryInExePath", None)
+    p = start(*RUN, "-q", "--", "onlyhere", cwd=str(tmp_path), env=env)
+    assert b"command not found: onlyhere" in p.communicate(timeout=60)[1] and p.returncode == 127
+    p = start(*RUN, "-q", "--", ".\\onlyhere", cwd=str(tmp_path), env=env)
+    assert p.communicate(timeout=60)[0].strip() and p.returncode == 0
+
+
+def test_the_names_of_variables_keep_their_small_letters(start, coordinator):
+    """Windows doesn't tell them apart, but bash and what npm starts with it do."""
+    names = "import nt; print(sorted(n for n in nt.environ if n.lower() in ('foo_bar', 'loadcap_job_id')))"
+    out, err = start(*RUN, "-q", "--", PY, "-c", names, env=dict(coordinator.env(), Foo_Bar="1")).communicate(timeout=60)
+    assert out.split() == [b"['Foo_Bar',", b"'LOADCAP_JOB_ID']"], err
 
 
 ARGS = ["plain", "two words", "a&echo injected", "%PATH%", "100%", 'say "hi"', "x^y", "!v!", "(a|b)<c>", "back\\slash\\", "two words\\",
@@ -575,6 +594,14 @@ def test_the_watchdog_resumes_also_what_was_only_half_suspended():
         windows._CloseHandle(job)
         windows._held.clear()
         p.communicate()
+
+
+def test_the_watchdog_runs_nothing_from_the_folder_it_is_started_in(tmp_path, monkeypatch):
+    (tmp_path / "ctypes.py").write_text("open('ran', 'w').close()")
+    monkeypatch.chdir(tmp_path)
+    wd = windows.watchdog([], [])
+    wd.stdin.close()
+    assert wd.wait(20) == 0 and not (tmp_path / "ran").exists()
 
 
 @pytest.mark.parametrize("how", ["killed", "loadcap shutdown"])

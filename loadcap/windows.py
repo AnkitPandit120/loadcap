@@ -13,6 +13,7 @@ the coordinator keeps calling it a group, and the leader's pid is the group's id
   counts how often a thread was suspended, so each process is resumed exactly as often as it was suspended: once.
 """
 import ctypes
+import errno
 import os
 import re
 import signal
@@ -349,7 +350,8 @@ def group_stopped(pids):
 def watchdog(stopped, limited):
     """Start it. stopped: [(kind, id)] suspended right now; limited: the groups with a CPU limit. -> its Popen"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    code = "import sys; sys.path.insert(0, %r); from loadcap import windows; windows.watch(%r, %r, sys.stdin.buffer)" % (
+    # (with -c the first place Python looks is the current folder: a project's own ctypes.py would run instead of Python's)
+    code = "import sys; sys.path[:] = [%r] + [p for p in sys.path if p]; from loadcap import windows; windows.watch(%r, %r, sys.stdin.buffer)" % (
         root, [int(pid) for kind, pid in stopped if kind == "group"], [int(pid) for pid in limited])
     return spawn_detached([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL)
@@ -433,6 +435,8 @@ def _batch_word(arg, quote=False):
 def popen_args(cmd):
     """-> (args, executable) for subprocess.Popen."""
     found = find_program(cmd[0])
+    if found is None and not (os.path.dirname(cmd[0]) or os.path.splitdrive(cmd[0])[0]):
+        raise FileNotFoundError(errno.ENOENT, "command not found", cmd[0])      # (CreateProcess would look in the current folder)
     if found is None:
         return cmd, None                    # (CreateProcess has the last word, and says "not found")
     if os.path.splitext(found)[1].lower() not in _BATCH:
@@ -454,7 +458,10 @@ def _own_helpers(environ):
     if env.get(_PDB_SERVER, "loadcap-").startswith("loadcap-"):         # (an outer `loadcap run` has set its own)
         env[_PDB_SERVER] = "loadcap-" + os.urandom(8).hex()
     env.setdefault("MSBUILDDISABLENODEREUSE", "1")
-    return env
+    # os.environ has every name in capitals. Windows doesn't mind, but bash does: $http_proxy would be empty
+    import nt
+    names = {n.upper(): n for n in nt.environ}
+    return {names.get(n.upper(), n): v for n, v in env.items()}
 
 
 def start(cmd, env=None, own_group=True):
