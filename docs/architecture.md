@@ -168,6 +168,7 @@ can never leave a job stopped mid-slice.
 | `waiting.py` | what a queued lease waits for (`GET /leases`) |
 | `places.py` | places in the queue kept for `loadcap run --max-wait` |
 | `alone.py` | starting a job that fits only without the RAM headroom, when nothing of loadcap's runs |
+| `over_use.py` | whom the guard asks to stop first |
 | `guard.py` | swap/RAM guard and stop escalation (the SIGTERM/SIGKILL gate) |
 | `fans.py` | fan limit and live CPU cap |
 | `throttle.py` | freezing, background priority, SIGSTOP/SIGCONT slices (the SIGSTOP/SIGCONT gate), watchdog |
@@ -431,10 +432,10 @@ there is nothing to stop. The guard then only watches (`watch`) instead of keepi
 run; admission looks at the free RAM itself. Not within 10 minutes after the guard last stopped a job.
 
 **While tripped:** no Mac lease is granted. On each bad sample, if no job is currently being waited on,
-the guard picks one job: among Mac jobs with a live process, and Mac jobs that may be running without a
-verified process, it takes the one with the lowest priority, newest first, that has not been asked yet in
-this trip. It asks that job to save and stop (`request_pause(reason="guard", exit_after_save=True)`) and
-waits for it before choosing another.
+the guard picks one job among Mac jobs with a live process, and Mac jobs that may be running without a
+verified process, that has not been asked yet in this trip ([whom it asks first](#whom-the-guard-asks-first)).
+It asks that job to save and stop (`request_pause(reason="guard", exit_after_save=True)`) and waits for it
+before choosing another.
 
 **Escalation**, one stop request per job, bound to a generation number and to the exact process
 (pid and creation time) the coordinator may signal at that moment:
@@ -451,6 +452,21 @@ gone quiet for 10 minutes, the job is flagged `unconfirmed` and the guard stops 
 In growth mode, the swap baseline is moved up to the current value only once the job it acted on is
 really gone, or when there is no Mac job left that could be stopped (otherwise the guard would stay
 tripped until reboot, because swap rarely shrinks).
+
+### Whom the guard asks first
+
+`guard_choice` in `core/over_use.py`:
+
+1. Jobs that use far more memory than they asked for: half as much again, and at least a sixteenth of the machine's memory
+   more (4 GB of 64 GB, never under 1 GB). The biggest excess first, whatever the priority. The guard's event names the reason:
+   `it asked for 4 GB, uses 65 GB`.
+2. Then the lowest priority, newest first.
+
+What a job uses is measured at that moment. On macOS that is the footprint, which has GPU memory in it (`ps` doesn't show that)
+but counts memory that processes share once in each of them. So there a job is in 1 only when one of its processes alone uses
+that much. What it asked for is its lease, also when loadcap guessed or learned the size; without one, the leases of its session
+that name no job, then what it said when it was registered, else nothing. A job that can't be measured is never in 1, and memory
+that a daemon uses for a job (`docker build`) isn't seen.
 
 ## The memory limit of one job
 

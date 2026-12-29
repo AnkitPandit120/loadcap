@@ -332,9 +332,10 @@ Records written by older versions before the visibility boundary are withheld un
 
 - The guard trips after 2 consecutive bad samples; a RAM trip normally clears after 3 samples at headroom
   + 1 GB. [A job admitted below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom)
-  has lower thresholds. The guard asks one job at a time to save and stop (newest job of the lowest-priority session, each job
-  once per trip). After 45 s a job still running is force-stopped only if the coordinator can prove it is
-  the job: a process group it started (SIGTERM to the group, SIGKILL 60 s later) or a pid the training
+  has lower thresholds. The guard asks one job at a time to save and stop (first
+  [one that uses far more memory than it asked for](architecture.md#whom-the-guard-asks-first), then the newest job of the
+  lowest-priority session; each job once per trip). After 45 s a job still running is force-stopped only if
+  the coordinator can prove it is the job: a process group it started (SIGTERM to the group, SIGKILL 60 s later) or a pid the training
   client reported as itself (SIGTERM, then SIGKILL, to that pid only). Each signal is bound to the exact
   pid and creation time of that stop request and is cancelled by Resume or re-attachment. Any other job
   gets a `stop_job` command instead. Process-inspection errors count as unknown, never as exit.

@@ -579,7 +579,7 @@ Nothing starts it again. Within the limit nothing changes: same output, terminal
 |---|---|---|
 | `--ram 6` | reserves 6 GB: the command waits until there is room | nothing by itself |
 | `--max-ram 8` | a limit for this one job, wherever it runs | ends this job when the excess is detected |
-| [the guard](architecture.md#the-swapram-guard) | watches the whole machine every 1-2 s | asks the newest job of the lowest priority to stop, which can take more than a minute; it needs the coordinator |
+| [the guard](architecture.md#the-swapram-guard) | watches the whole machine every 1-2 s | asks one job to stop, first one that uses far more than it asked for; this can take more than a minute; it needs the coordinator |
 | `max_ram_gb` (a [cap](configuration.md#settings)) | how much all leases together may reserve | nothing by itself |
 
 - **It is off unless you ask for it.** For a limit on every run that doesn't say `--max-ram`, put `"job_max_ram_gb": 8` in

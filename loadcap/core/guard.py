@@ -190,20 +190,18 @@ class GuardMixin(object):
                 g["swap_baseline_mb"] = sw
                 self.db.kv_set("swap_baseline_mb", sw)
             return
-        pri = {s["id"]: s["priority"] for s in self.db.q("SELECT id, priority FROM sessions")}
-        cands.sort(key=lambda j: (-(pri.get(j["session_id"]) or 2), -(j["created_at"] or 0)))
-        t = cands[0]
+        t, why = self.guard_choice(cands)       # the job that is the reason first (over_use.py)
         self.request_pause(t["id"], "guard", exit_after_save=True)
         j = self.job(t["id"])
         r = self._stop_open(j, prev=self._stops.get(t["id"]) or t)
         self._target = t["id"]
         self._guard_asked.add(t["id"])
         tell = r["kind"] is None and self._alive(j) is not True     # nothing to wait for and nothing to signal
-        g["last_action"] = "asked '%s' to save and stop to free memory (%s)%s" % (
-            t["label"], "; ".join(reasons), "; it has no process on record, so its session was told to stop it" if tell else "")
+        g["last_action"] = "asked '%s' to save and stop to free memory (%s)%s%s" % (
+            t["label"], "; ".join(reasons), why and ": " + why, "; it has no process on record, so its session was told to stop it" if tell else "")
         g["last_action_at"] = now()
         self.event("Guard " + g["last_action"], level="warn", session_id=t["session_id"], tab_id=t["tab_id"],
-                   private=bool(t["private"]), job_id=t["id"])
+                   private=bool(t["private"] or why), job_id=t["id"])       # (what a job uses is not for the public page)
         if tell:
             self._stop_tell(j, r, unconfirmed=self.reporterless(t))
 

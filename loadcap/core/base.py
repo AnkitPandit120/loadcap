@@ -54,7 +54,7 @@ class CoreBase(object):
         self.guard_clear_margin_gb = 1.0   # ...free RAM >= headroom + this margin
         self.pending_kaggle = set()    # Kaggle jobs waiting for `kaggle kernels push` (see app.kaggle_dispatch)
         self.ram_now = None            # reads the free RAM (app.py sets it to sysmon.ram): the last sample is up to 2 s old
-        self._rss = {}                 # job id -> (when, GB): memory of its processes, measured at most every 5 s
+        self._rss = {}                 # job id -> (when, GB, GB of the biggest one): memory of its processes, measured at most every 5 s
         # Relay drains (check_silent). _drains_ok: complete passes in a row that worked, since the last wake.
         # _drain_seen: per cloud job, when the last two of those passes that covered the job ended: a job is
         # silent only if both came after its last report and the newer one is recent.

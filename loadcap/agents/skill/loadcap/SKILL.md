@@ -59,10 +59,10 @@ resume only through the coordinator (`POST /jobs/{id}/pause|resume|stop`, `POST 
 - Pause reasons: `user` (only the user resumes it), `sleep` (resumed on wake), `guard` (memory),
   `heat` (fans over the user's limit; resumed when it is quiet again).
 - The swap/RAM guard trips on new swap growth (or any swap in strict mode), critical memory pressure, or
-  free RAM below the headroom. It then refuses new leases and asks the newest low-priority job to save and
-  stop; a job that does not stop within 45 s is sent SIGTERM, then SIGKILL, but only if the coordinator
-  can prove it owns that process (process group it launched, or a pid the training client reported,
-  bound to its start time).
+  free RAM below the headroom. It then refuses new leases and asks one job to save and stop: the one that
+  uses far more memory than it asked for, otherwise the newest low-priority one. A job that does not stop
+  within 45 s is sent SIGTERM, then SIGKILL, but only if the coordinator can prove it owns that process
+  (process group it launched, or a pid the training client reported, bound to its start time).
 - Heartbeat commands to act on: `stop_job` (stop now, then report `paused`), `stop_after_epoch` (stop right
   after the next checkpoint), `cancel`, `relaunch`, `set_priority`. Acknowledge with `POST /events`.
 
