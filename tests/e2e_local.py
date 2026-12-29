@@ -224,6 +224,7 @@ def client_checks(sid, tid):
 
     # relaunch through a compound resume_cmd keeps /bin/sh as the parent: it must be reaped when the job ends
     p, z = start_job(sid, tid, "e2e-shell", prefix="cd %s && " % TMP)
+    wait(lambda: job(z)["last_checkpoint_at"], "a checkpoint before SIGKILL", timeout=15)      # (without one it isn't started again)
     os.killpg(p.pid, signal.SIGKILL)
     wait(lambda: job(z)["state"] == "needs_relaunch", "crash detected", timeout=20)
     api("POST", "/jobs/%s/resume" % z)
@@ -350,186 +351,188 @@ def _new_session():
     return sid, tid
 
 
-def _cancel_jobs(*jids):
+def _end_part(*jids):
+    """What every part ends with: the public snapshot of all that it has done, and its jobs cancelled."""
+    # 7. public snapshot has no private fields
+    snap = json.dumps(api("GET", "/publish/preview"))
+    leaks = [w for w in (TMP, "/Users/", "resume_cmd", "checkpoint_dir", "job_token", '"cwd"', '"pid"', "settings",
+                         "--session-id") if w in snap]
+    check("public snapshot contains no private fields", not leaks, leaks)
     for j in jids:
-        if j:
-            try:
-                api("POST", "/jobs/%s/cancel" % j)
-            except Exception:
-                pass
+        api("POST", "/jobs/%s/cancel" % j)
     for j in jids:
-        if j:
-            try:
-                wait(lambda j=j: job(j)["state"] == "finished", "cancel", timeout=20)
-            except Exception:
-                pass
+        wait(lambda: job(j)["state"] == "finished", "cancel", timeout=40)
+
+
+def _drop_jobs(sid):
+    """After a part that broke off: none of its training processes stays behind."""
+    mine = lambda: [j["id"] for j in api("GET", "/jobs") if j["session_id"] == sid and j["state"] != "finished"]  # noqa
+    try:
+        for j in mine():
+            api("POST", "/jobs/%s/cancel" % j)
+        wait(lambda: not mine(), "the jobs to end", timeout=20)
+    except Exception as e:  # noqa
+        print("(clean-up: %r)" % e)
 
 
 def part_pause(sid, tid):
     sse = SSE()
     sse.start()
     p, jid = start_job(sid, tid, "e2e-dummy")
+    check("dummy job registered and reporting progress", job(jid)["state"] == "running", "step %s" % job(jid)["step"])
+
+    # 1. pause / resume as the website does
+    t = time.time()
+    api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})
+    wait(lambda: job(jid)["state"] == "paused", "paused")
+    s1 = job(jid)["step"]
+    time.sleep(2)
+    check("website pause: job saved and paused, process alive, step frozen",
+          job(jid)["step"] == s1 and p.poll() is None and job(jid)["reason"] == "user", "step %s" % s1)
+    api("POST", "/jobs/%s/resume" % jid)
+    wait(lambda: job(jid)["state"] == "running" and job(jid)["step"] > s1 + 5, "resumed")
+    check("website resume: running again from the same step", True, "now step %s" % job(jid)["step"])
     try:
-        check("dummy job registered and reporting progress", job(jid)["state"] == "running", "step %s" % job(jid)["step"])
+        wait(lambda: (sse.states(jid, t) or [(None, None)])[-1][0] == "running", "SSE frame", timeout=3)
+    except AssertionError:
+        pass
+    st = sse.states(jid, t)
+    seq = [x for x, _ in st]
+    check("SSE pushed every change (button labels follow the coordinator state)",
+          # brief states (pausing/resuming) may be coalesced by the 250 ms debounce; the end states must arrive
+          "paused" in seq and seq.index("paused") < len(seq) - 1 and seq[-1] == "running",
+          seq)
 
-        # 1. pause / resume as the website does
-        t = time.time()
-        api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})
-        wait(lambda: job(jid)["state"] == "paused", "paused")
-        s1 = job(jid)["step"]
-        time.sleep(2)
-        check("website pause: job saved and paused, process alive, step frozen",
-              job(jid)["step"] == s1 and p.poll() is None and job(jid)["reason"] == "user", "step %s" % s1)
-        api("POST", "/jobs/%s/resume" % jid)
-        wait(lambda: job(jid)["state"] == "running" and job(jid)["step"] > s1 + 5, "resumed")
-        check("website resume: running again from the same step", True, "now step %s" % job(jid)["step"])
-        st = sse.states(jid, t)
-        seq = [x for x, _ in st]
-        check("SSE pushed every change (button labels follow the coordinator state)",
-              # brief states (pausing/resuming) may be coalesced by the 250 ms debounce; the end states must arrive
-              "paused" in seq and seq.index("paused") < len(seq) - 1 and seq[-1] == "running",
-              seq)
+    # 2. pause by telling a session: the session calls the same endpoint; heartbeat sees the change
+    t = time.time()
+    api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})          # what an agent session does on "pause it"
+    wait(lambda: job(jid)["state"] == "paused", "paused via session")
+    hb = api("POST", "/sessions/%s/heartbeat" % sid, {})
+    try:
+        wait(lambda: ("paused", "user") in sse.states(jid, t), "SSE frame", timeout=3)
+    except AssertionError:
+        pass
+    seen = sse.states(jid, t)
+    check("session-initiated pause reaches the website (SSE) and the session (heartbeat)",
+          ("paused", "user") in seen and any(c["state"] == "paused" for c in hb["job_changes"]),
+          "sse=%s hb=%s" % (seen, [(c["state"], c["reason"]) for c in hb["job_changes"]]))
+    api("POST", "/jobs/%s/resume" % jid)
+    wait(lambda: job(jid)["state"] == "running", "running")
 
-        # 2. pause by telling a session: the session calls the same endpoint; heartbeat sees the change
-        t = time.time()
-        api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})          # what an agent session does on "pause it"
-        wait(lambda: job(jid)["state"] == "paused", "paused via session")
-        hb = api("POST", "/sessions/%s/heartbeat" % sid, {})
-        try:
-            wait(lambda: ("paused", "user") in sse.states(jid, t), "SSE frame", timeout=3)
-        except AssertionError:
-            pass
-        seen = sse.states(jid, t)
-        check("session-initiated pause reaches the website (SSE) and the session (heartbeat)",
-              ("paused", "user") in seen and any(c["state"] == "paused" for c in hb["job_changes"]),
-              "sse=%s hb=%s" % (seen, [(c["state"], c["reason"]) for c in hb["job_changes"]]))
-        api("POST", "/jobs/%s/resume" % jid)
-        wait(lambda: job(jid)["state"] == "running", "running")
+    # 6b. very quick pause -> resume (resume lands before the job has seen the pause)
+    wait(lambda: job(jid)["state"] == "running", "running before quick toggle")
+    api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})
+    api("POST", "/jobs/%s/resume" % jid)
+    wait(lambda: job(jid)["state"] == "running", "quick toggle settles", timeout=20)
+    s0 = job(jid)["step"]
+    try:        # (it makes steps again; a slow CI runner may take more than a couple of seconds)
+        wait(lambda: job(jid)["state"] == "running" and job(jid)["step"] > s0, "steps after the quick toggle", timeout=15)
+        moved = True
+    except AssertionError:
+        moved = False
+    check("quick pause->resume settles on running (no stuck 'Resuming…')", moved, (job(jid)["state"], s0, job(jid)["step"]))
 
-        # 6b. very quick pause -> resume (resume lands before the job has seen the pause)
-        wait(lambda: job(jid)["state"] == "running", "running before quick toggle")
-        api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})
-        api("POST", "/jobs/%s/resume" % jid)
-        wait(lambda: job(jid)["state"] == "running", "quick toggle settles", timeout=20)
-        s0 = job(jid)["step"]
-        try:        # (it makes steps again; a slow CI runner may take more than a couple of seconds)
-            wait(lambda: job(jid)["state"] == "running" and job(jid)["step"] > s0, "steps after the quick toggle", timeout=15)
-            moved = True
-        except AssertionError:
-            moved = False
-        check("quick pause->resume settles on running (no stuck 'Resuming…')", moved, (job(jid)["state"], s0, job(jid)["step"]))
-
-        # 6c. jobs without an client.py reporter (registered by a session with a bare POST /jobs)
-        bare = api("POST", "/jobs", {"session_id": sid, "tab_id": tid, "backend": "mac", "label": "e2e-bare"})["job_id"]
-        api("POST", "/jobs/%s/pause" % bare, {"reason": "user"})
-        b1 = job(bare)["state"]
-        api("POST", "/jobs/%s/resume" % bare)
-        b2 = job(bare)["state"]
-        hb = api("POST", "/sessions/%s/heartbeat" % sid, {})
-        check("reporter-less job: pause/resume take effect at once and the session is told",
-              b1 == "paused" and b2 == "running" and any(c["job_id"] == bare for c in hb["job_changes"]), "%s -> %s" % (b1, b2))
-        # a job its session runs by hand that HAS reported (no pid): nothing can confirm a checkpoint in
-        # time, so sleep must not be held 20 s for it; it resumes with its next progress report after wake
-        hand = api("POST", "/jobs", {"session_id": sid, "tab_id": tid, "backend": "mac", "label": "e2e-by-hand"})["job_id"]
-        api("POST", "/jobs/%s/progress" % hand, {"step": 1, "total_steps": 10})
-        t0 = time.time()
-        api("POST", "/system/sleep")
-        took = time.time() - t0
-        s_sleep = job(bare)["state"], job(bare)["reason"]
-        h_sleep = job(hand)["state"], job(hand)["reason"]
-        api("POST", "/system/wake")
-        wait(lambda: job(jid)["state"] == "running", "wake 2")
-        h_wake = job(hand)["state"]
-        api("POST", "/jobs/%s/progress" % hand, {"step": 2})
-        check("session-run job (reported, no pid): sleep is not held for it; paused (sleep), running again after wake",
-              took < 10 and h_sleep == ("paused", "sleep") and h_wake == "resuming" and job(hand)["state"] == "running",
-              "sleep took %.1fs; %s -> %s -> %s" % (took, h_sleep, h_wake, job(hand)["state"]))
-        api("POST", "/jobs/%s/state" % hand, {"state": "finished"})
-        check("reporter-less job: paused (sleep) on sleep, running again after wake",
-              s_sleep == ("paused", "sleep") and job(bare)["state"] == "running", "%s then %s" % (s_sleep, job(bare)["state"]))
-        api("POST", "/jobs/%s/state" % bare, {"state": "finished"})
-
-        # 7. public snapshot has no private fields
-        snap = json.dumps(api("GET", "/publish/preview"))
-        leaks = [w for w in (TMP, "/Users/", "resume_cmd", "checkpoint_dir", "job_token", '"cwd"', '"pid"', "settings",
-                             "--session-id") if w in snap]
-        check("public snapshot contains no private fields", not leaks, leaks)
-    finally:
-        _cancel_jobs(jid)
+    # 6c. jobs without an client.py reporter (registered by a session with a bare POST /jobs)
+    bare = api("POST", "/jobs", {"session_id": sid, "tab_id": tid, "backend": "mac", "label": "e2e-bare"})["job_id"]
+    api("POST", "/jobs/%s/pause" % bare, {"reason": "user"})
+    b1 = job(bare)["state"]
+    api("POST", "/jobs/%s/resume" % bare)
+    b2 = job(bare)["state"]
+    hb = api("POST", "/sessions/%s/heartbeat" % sid, {})
+    check("reporter-less job: pause/resume take effect at once and the session is told",
+          b1 == "paused" and b2 == "running" and any(c["job_id"] == bare for c in hb["job_changes"]), "%s -> %s" % (b1, b2))
+    # a job its session runs by hand that HAS reported (no pid): nothing can confirm a checkpoint in
+    # time, so sleep must not be held 20 s for it; it resumes with its next progress report after wake
+    hand = api("POST", "/jobs", {"session_id": sid, "tab_id": tid, "backend": "mac", "label": "e2e-by-hand"})["job_id"]
+    api("POST", "/jobs/%s/progress" % hand, {"step": 1, "total_steps": 10})
+    t0 = time.time()
+    api("POST", "/system/sleep")
+    took = time.time() - t0
+    s_sleep = job(bare)["state"], job(bare)["reason"]
+    h_sleep = job(hand)["state"], job(hand)["reason"]
+    api("POST", "/system/wake")
+    wait(lambda: job(jid)["state"] == "running", "wake 2")
+    h_wake = job(hand)["state"]
+    api("POST", "/jobs/%s/progress" % hand, {"step": 2})
+    check("session-run job (reported, no pid): sleep is not held for it; paused (sleep), running again after wake",
+          took < 10 and h_sleep == ("paused", "sleep") and h_wake == "resuming" and job(hand)["state"] == "running",
+          "sleep took %.1fs; %s -> %s -> %s" % (took, h_sleep, h_wake, job(hand)["state"]))
+    api("POST", "/jobs/%s/state" % hand, {"state": "finished"})
+    check("reporter-less job: paused (sleep) on sleep, running again after wake",
+          s_sleep == ("paused", "sleep") and job(bare)["state"] == "running", "%s then %s" % (s_sleep, job(bare)["state"]))
+    api("POST", "/jobs/%s/state" % bare, {"state": "finished"})
+    _end_part(jid)
 
 
 def part_guard(sid, tid):
     p, jid = start_job(sid, tid, "e2e-guard-1")
     p2, jid2 = start_job(sid, tid, "e2e-user-paused")
+    # 4. sleep / wake with a second, user-paused job
+    api("POST", "/jobs/%s/pause" % jid2, {"reason": "user"})
+    wait(lambda: job(jid2)["state"] == "paused", "user pause 2")
+    r = api("POST", "/system/sleep")
+    check("simulated sleep: Mac job checkpointed and paused (reason sleep) before sleep was allowed",
+          job(jid)["state"] == "paused" and job(jid)["reason"] == "sleep", str(r.get("jobs")))
+    check("user-paused job keeps reason 'user' through sleep", job(jid2)["reason"] == "user")
+    api("POST", "/system/wake")
+    wait(lambda: job(jid)["state"] == "running", "wake resume")
+    time.sleep(2)
+    check("wake: sleep-paused job resumed, user-paused job still paused",
+          job(jid)["state"] == "running" and job(jid2)["state"] == "paused" and job(jid2)["reason"] == "user")
+
+    # 5. guard: force a trip by raising the headroom above free RAM; newest low-priority job is saved + stopped
+    api("POST", "/jobs/%s/resume" % jid2)
+    wait(lambda: job(jid2)["state"] == "running", "job2 running")
+    old = api("GET", "/settings")["ram_headroom_gb"]
+    api("PUT", "/settings", {"ram_headroom_gb": int(api("GET", "/state")["mac"]["ram_total_gb"]) + 10})
     try:
-        # 4. sleep / wake with a second, user-paused job
-        api("POST", "/jobs/%s/pause" % jid2, {"reason": "user"})
-        wait(lambda: job(jid2)["state"] == "paused", "user pause 2")
-        r = api("POST", "/system/sleep")
-        check("simulated sleep: Mac job checkpointed and paused (reason sleep) before sleep was allowed",
-              job(jid)["state"] == "paused" and job(jid)["reason"] == "sleep", str(r.get("jobs")))
-        check("user-paused job keeps reason 'user' through sleep", job(jid2)["reason"] == "user")
-        api("POST", "/system/wake")
-        wait(lambda: job(jid)["state"] == "running", "wake resume")
-        time.sleep(2)
-        check("wake: sleep-paused job resumed, user-paused job still paused",
-              job(jid)["state"] == "running" and job(jid2)["state"] == "paused" and job(jid2)["reason"] == "user")
-
-        # 5. guard: force a trip by raising the headroom above free RAM; newest low-priority job is saved + stopped
-        api("POST", "/jobs/%s/resume" % jid2)
-        wait(lambda: job(jid2)["state"] == "running", "job2 running")
-        old = api("GET", "/settings")["ram_headroom_gb"]
-        api("PUT", "/settings", {"ram_headroom_gb": int(api("GET", "/state")["mac"]["ram_total_gb"]) + 10})
-        try:
-            wait(lambda: job(jid2)["reason"] == "guard" and job(jid2)["state"] == "paused", "guard pause", timeout=30)
-            wait(lambda: p2.poll() is not None, "guard exit", timeout=20)
-            check("guard tripped: newest low-priority Mac job saved and exited (reason guard)",
-                  job(jid2)["exited"] and job(jid)["state"] in ("running", "pausing", "paused"))
-            lr = api("POST", "/leases", {"session_id": sid, "backend": "mac", "ram_gb": 1, "cpu_cores": 1})
-            check("Mac lease refused/queued while guard is tripped", lr["status"] != "granted", lr["reason"])
-            api("DELETE", "/leases/" + lr["lease_id"])
-        finally:
-            api("PUT", "/settings", {"ram_headroom_gb": old})
-
-        # 6. pause-all / resume-all
-        api("POST", "/pause-all")
-        wait(lambda: job(jid)["state"] == "paused", "pause-all")
-        api("POST", "/resume-all")
-        wait(lambda: job(jid)["state"] == "running", "resume-all (live job)")
-        wait(lambda: job(jid2)["state"] in ("resuming", "running"), "resume-all relaunches the guard-stopped job", timeout=30)
-        check("pause-all / resume-all (relaunches the guard-stopped job too)", True)
+        wait(lambda: job(jid2)["reason"] == "guard" and job(jid2)["state"] == "paused", "guard pause", timeout=30)
+        wait(lambda: p2.poll() is not None, "guard exit", timeout=20)
+        check("guard tripped: newest low-priority Mac job saved and exited (reason guard)",
+              job(jid2)["exited"] and job(jid)["state"] in ("running", "pausing", "paused"))
+        lr = api("POST", "/leases", {"session_id": sid, "backend": "mac", "ram_gb": 1, "cpu_cores": 1})
+        check("Mac lease refused/queued while guard is tripped", lr["status"] != "granted", lr["reason"])
+        api("DELETE", "/leases/" + lr["lease_id"])
     finally:
-        _cancel_jobs(jid, jid2)
+        api("PUT", "/settings", {"ram_headroom_gb": old})
+
+    # 6. pause-all / resume-all
+    api("POST", "/pause-all")
+    wait(lambda: job(jid)["state"] == "paused", "pause-all")
+    api("POST", "/resume-all")
+    wait(lambda: job(jid)["state"] == "running", "resume-all (live job)")
+    wait(lambda: job(jid2)["state"] in ("resuming", "running"), "resume-all relaunches the guard-stopped job", timeout=30)
+    check("pause-all / resume-all (relaunches the guard-stopped job too)", True)
+    _end_part(jid, jid2)
 
 
 def part_relaunch(sid, tid):
     # 3. kill -9 and resume (coordinator relaunches resume_cmd)
     p, jid = start_job(sid, tid, "e2e-kill-relaunch")
-    try:
-        ck = wait(lambda: job(jid)["last_checkpoint_at"], "checkpoint before SIGKILL", timeout=15)
-        os.killpg(p.pid, signal.SIGKILL)   # own session/group (start_new_session) -> kills only the job
-        wait(lambda: job(jid)["state"] == "needs_relaunch", "crash detected", timeout=20)
-        check("SIGKILL detected: job marked needs_relaunch", True, "last checkpoint %.0fs before kill" % (time.time() - ck))
-        api("POST", "/jobs/%s/resume" % jid)
-        wait(lambda: job(jid)["state"] == "running" and job(jid)["pid"] and job(jid)["pid"] != p.pid, "relaunched", timeout=30)
+    ck = wait(lambda: job(jid)["last_checkpoint_at"], "checkpoint before SIGKILL", timeout=15)
+    os.killpg(p.pid, signal.SIGKILL)   # own session/group (start_new_session) -> kills only the job
+    wait(lambda: job(jid)["state"] == "needs_relaunch", "crash detected", timeout=20)
+    check("SIGKILL detected: job marked needs_relaunch", True, "last checkpoint %.0fs before kill" % (time.time() - ck))
+    api("POST", "/jobs/%s/resume" % jid)
+    wait(lambda: job(jid)["state"] == "running" and job(jid)["pid"] and job(jid)["pid"] != p.pid, "relaunched", timeout=30)
 
-        def resumed():
-            with open(os.path.join(LOADCAP_HOME, "logs", "job_%s.log" % jid)) as f:
-                return [l for l in f.read().splitlines() if "resumed from ckpt-" in l]
-        # the job reports running when it attaches, just before it loads its checkpoint and logs this line
-        try:
-            wait(resumed, "the resume line", timeout=15)
-        except AssertionError:
-            pass
-        check("relaunch resumed from the latest checkpoint", resumed(), resumed()[-1:])
-    finally:
-        _cancel_jobs(jid)
+    def resumed():
+        with open(os.path.join(LOADCAP_HOME, "logs", "job_%s.log" % jid)) as f:
+            return [l for l in f.read().splitlines() if "resumed from ckpt-" in l]
+    # the job reports running when it attaches, just before it loads its checkpoint and logs this line
+    try:
+        wait(resumed, "the resume line", timeout=15)
+    except AssertionError:
+        pass
+    check("relaunch resumed from the latest checkpoint", resumed(), resumed()[-1:])
     cancel_run_checks()
+    _end_part(jid)
 
 
 def part_client(sid, tid):
     core_checks()
     client_checks(sid, tid)
+    _end_part()
 
 
 PARTS = {
@@ -559,12 +562,11 @@ def main():
     try:
         for name in wanted:
             PARTS[name](sid, tid)
-    finally:
-        try:
-            api("DELETE", "/sessions/" + sid)
-        except Exception:
-            pass
-        shutil.rmtree(TMP, ignore_errors=True)
+    except BaseException:
+        _drop_jobs(sid)
+        raise
+    api("DELETE", "/sessions/" + sid)
+    shutil.rmtree(TMP, ignore_errors=True)
     failed = [n for n, ok, _ in results if not ok]
     print("\n%d/%d checks passed" % (len(results) - len(failed), len(results)))
     return 1 if failed else 0

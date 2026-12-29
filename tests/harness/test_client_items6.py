@@ -778,7 +778,7 @@ def t_finish_inflight(d):
     def on_post(items):
         calls["n"] += 1
         if calls["n"] == 1:
-            entered.set(); saved.wait(5); real_sleep(0.05); return 500     # the poller's batch: slow, then it fails
+            entered.set(); saved.wait(5); real_sleep(0.5); return 500     # the poller's batch: slow, then it fails
         return None
     r.on_post = on_post
     t = threading.Thread(target=c._send); t.start()

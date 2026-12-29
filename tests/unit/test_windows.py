@@ -200,7 +200,7 @@ def test_stop_and_cancel_end_the_whole_tree(start, tmp_path, coordinator, action
     assert q.returncode == 0, out
     p.communicate(timeout=20)
     assert p.returncode == 143
-    assert not alive(pids())
+    until(lambda: not alive(pids()), "the tree to end", 5)
     until(lambda: job_of(coordinator, action)["state"] in (state, "finished"), "the job to be over")
     assert not [l for l in coordinator.api("/leases") if l["status"] == "granted"]
 
@@ -358,7 +358,10 @@ def test_a_command_that_cannot_be_continued_is_not_left_behind(monkeypatch, capf
         monkeypatch.setattr(windows, "_AssignProcess", lambda *a: 0)
     with pytest.raises(OSError, match="did not let it start"):
         windows.start(HELLO)
-    assert len(started) == 1 and not psutil.pid_exists(started[0]) and "it ran" not in capfd.readouterr().out
+    assert len(started) == 1
+    # Windows keeps the pid of an ended process until the last program that looks at it (a virus scanner) has let go of it
+    until(lambda: not alive(started), "the command to be gone", 10)
+    assert "it ran" not in capfd.readouterr().out
 
 
 # ----------------------------------------------------------------------------------------------- pause and resume

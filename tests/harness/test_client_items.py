@@ -381,7 +381,7 @@ def t_attachment_lost_race(d):
             t2 = threading.Thread(target=lambda: c._reported_state is None and c.job_id is None
                                   and c._attach(c._reg[0], c._reg[1], quiet=True))
             t2.start()
-            t2.join(0.05)
+            t2.join(0.3)          # (time enough for a second registration, if it did not wait for the first)
             done.set()
             t.join(5); t2.join(5)
     finally:

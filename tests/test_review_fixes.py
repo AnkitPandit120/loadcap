@@ -732,8 +732,7 @@ def test_8_push_rechecks_the_job_before_and_after():
 
         async def main():
             t = asyncio.ensure_future(a.kaggle_repush(jid2))
-            while not entered.is_set():
-                await asyncio.sleep(0.01)
+            await _reached(entered)
             c.cancel(jid2)
             release.set()
             await t
@@ -836,6 +835,13 @@ def test_8_9_startup_requeues_pushes_and_marks_cloud_jobs_dirty():
 
 
 # ============================================================================ item 9: relay pushes
+async def _reached(event, seconds=20):
+    end = time.monotonic() + seconds
+    while not event.is_set():
+        assert time.monotonic() < end, "it never got there"
+        await asyncio.sleep(0.01)
+
+
 class _Relay(object):
     """Fakes app.http_json / get_token and records what reached the 'relay', and when."""
 
@@ -880,11 +886,10 @@ def test_9_relay_pushes_are_serialized_newest_lands_last():
     async def main():
         c.relay_dirty.add(jid)
         t1 = asyncio.ensure_future(a.relay_push())      # carries desired=running, slow on the wire
-        while not entered.is_set():
-            await asyncio.sleep(0.01)
+        await _reached(entered)
         c.request_pause(jid, "user")
         t2 = asyncio.ensure_future(a.relay_push())      # carries desired=paused, fast
-        await asyncio.sleep(0.03)
+        await asyncio.sleep(0.4)                        # (time enough to overtake the first, if it could)
         release.set()
         await asyncio.gather(t1, t2)
         await a.relay_push()
@@ -909,15 +914,13 @@ def test_9_cancelled_push_still_holds_the_line():
 
     async def main():
         c.relay_dirty.add(jid)
-        try:        # /system/sleep gives up waiting after a timeout; the request itself is still on the wire
-            await asyncio.wait_for(a.relay_push(force_mac=True), timeout=0.05)
-        except asyncio.TimeoutError:
-            pass
-        while not entered.is_set():
-            await asyncio.sleep(0.01)
+        t1 = asyncio.ensure_future(a.relay_push(force_mac=True))
+        await _reached(entered)
+        t1.cancel()         # /system/sleep gives up waiting after a timeout; the request itself is still on the wire
+        await asyncio.gather(t1, return_exceptions=True)
         c.request_pause(jid, "user")
         t2 = asyncio.ensure_future(a.relay_push())
-        await asyncio.sleep(0.03)
+        await asyncio.sleep(0.4)                        # (time enough to overtake the first, if it could)
         release.set()
         await t2
         await a.relay_push()
@@ -1909,7 +1912,7 @@ def test_25_client_sigterm_saves_and_exits_cleanly():
         d = os.path.join(TMP, "term-offline")
         p = _client_train(d, "term-offline", dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1", LOADCAP_CKPT_SECONDS="600"))
         _until(lambda: os.path.exists(os.path.join(d, "loadcap_job.json")), "the job to start")
-        time.sleep(0.25)
+        time.sleep(0.5)
         p.send_signal(signal.SIGTERM)
         _out, err = p.communicate(timeout=20)
         assert p.returncode == 0, "SIGTERM did not end in a clean exit (code %s): %s" % (p.returncode, err[-300:])
@@ -3198,12 +3201,11 @@ def test_35_a_newer_resume_is_not_swallowed_by_the_push_under_way():
 
     async def main():
         a.kaggle_dispatch()
-        while not in_first.is_set():
-            await asyncio.sleep(0.01)
+        await _reached(in_first)
         c.request_pause(jid, "user")                    # while the first push runs...
         c.request_resume(jid)                           # ...the user resumes again: generation 2 is queued
         a.kaggle_dispatch()                             # the slow loop comes round
-        await asyncio.sleep(0.02)
+        await asyncio.sleep(0.1)
         still = jid in c.pending_kaggle
         release_first.set()
         end = time.monotonic() + 5
@@ -3425,12 +3427,11 @@ def test_37_publishes_are_serialized_from_build_to_send():
 
     async def main():
         t1 = asyncio.ensure_future(a.publish_now(manual=True))
-        while not entered.is_set():
-            await asyncio.sleep(0.01)                   # the first one is built and on its way
+        await _reached(entered)                   # the first one is built and on its way
         a.db.x("DELETE FROM tabs WHERE id=?", (tid,))   # the tab is deleted...
         c.changed()
         t2 = asyncio.ensure_future(a.publish_now(manual=False))   # ...and the next publish (auto, or the button again) starts
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(0.4)                        # (time enough to overtake the first, if it could)
         release.set()
         return await t1, await t2
     try:
@@ -6059,7 +6060,7 @@ def test_80_the_fan_monitor_is_started_read_and_restarted_at_most_once_a_minute(
                 pass
     try:
         a.FANWATCH = helper
-        _run(go(wait_s=0.4, post_s=0.0))                         # not allowed: nothing is started
+        _run(go(wait_s=2.0, post_s=0.0))                         # not allowed: nothing is started
         assert not os.path.exists(starts) and a.core.fans is None
         core_mod.ALLOW_FANWATCH = True
         _run(go())

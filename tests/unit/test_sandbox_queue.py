@@ -949,7 +949,7 @@ def test_a_command_that_runs_on_has_not_ended(world, monkeypatch, paused):
     for _ in range(3):
         world.round()
     assert world.jobs()[0]["state"] == ("paused" if paused else "running") and len(world.held()) == 1
-    assert (kid.status() == psutil.STATUS_STOPPED) == paused
+    world.until(lambda: (kid.status() == psutil.STATUS_STOPPED) == paused, "it is stopped, or not")      # (on a busy Linux a moment later)
     kid.kill()
     world.until(lambda: world.jobs()[0]["state"] == "finished", "it has ended")
     assert world.jobs()[0]["end_reason"] == "failed" and world.held() == [] and p.poll() is None

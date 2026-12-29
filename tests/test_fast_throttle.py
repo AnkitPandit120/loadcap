@@ -72,6 +72,14 @@ def spawn_sleeper(setsid=True, with_child=False):
     return p, kid_pid
 
 
+def stopped(pid, want=True):
+    """Wait until it is (or no longer is) stopped: on a busy Linux that shows a moment after the signal."""
+    end = time.monotonic() + 10
+    while (psutil.Process(pid).status() == psutil.STATUS_STOPPED) != want:
+        assert time.monotonic() < end, "pid %d is %s" % (pid, psutil.Process(pid).status())
+        time.sleep(0.01)
+
+
 def cleanup_kids():
     while _KIDS:
         p = _KIDS.pop()
@@ -227,8 +235,7 @@ def test_05_pause_freeze_resume_stop_and_boot_readoption():
         c2.request_pause(jid, "user")
         j = c2.job_view(c2.job(jid))
         assert j["state"] == "paused" and j["frozen"] is True
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() == psutil.STATUS_STOPPED
+        stopped(p.pid)
 
         # _continue_leftovers must NOT unfreeze an intentionally frozen job
         c2._continue_leftovers()
@@ -239,13 +246,11 @@ def test_05_pause_freeze_resume_stop_and_boot_readoption():
         c2.request_resume(jid)
         j = c2.job_view(c2.job(jid))
         assert j["state"] == "running" and j["frozen"] is False
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() != psutil.STATUS_STOPPED
+        stopped(p.pid, False)
 
         # Freeze again, then Stop -> SIGTERM + SIGCONT kills it cleanly
         c2.request_pause(jid, "user")
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() == psutil.STATUS_STOPPED
+        stopped(p.pid)
         c2.request_stop(jid, "user")
         p.wait(timeout=3)
         assert p.returncode == 0
@@ -274,13 +279,11 @@ def test_06_tier1_descendants_and_pausing_90s_freeze():
         c.db.update("jobs", "id", jid, {"updated_at": time.time() - 95})
         c.check_jobs()
         assert c.job(jid)["state"] == "paused" and jid in c._frozen
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() == psutil.STATUS_STOPPED
-        assert psutil.Process(kid_pid).status() == psutil.STATUS_STOPPED
+        stopped(p.pid)
+        stopped(kid_pid)
         c.request_resume(jid)
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() != psutil.STATUS_STOPPED
-        assert psutil.Process(kid_pid).status() != psutil.STATUS_STOPPED
+        stopped(p.pid, False)
+        stopped(kid_pid, False)
     finally:
         cleanup_kids()
 

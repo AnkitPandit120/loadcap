@@ -404,6 +404,12 @@ GROW_LATER = "print(os.getpid(), flush=True); time.sleep(2.5); m = hold(900); ti
 def test_the_limit_outlives_loadcap_run(run):
     p = run("--max-ram", "0.2", code=GROW_LATER, start=True)
     pid = int(p.stdout.readline())
+    # On a Mac the watcher hears of the command a moment after it has started; then a thread waits for the watcher's word.
+    # (Killed before that, `loadcap run` leaves a command without a limit.)
+    end = time.time() + 2
+    while sys.platform == "darwin" and psutil.Process(p.pid).num_threads() < 2:
+        assert time.time() < end, "the watcher was not told"
+        time.sleep(0.01)
     p.kill()
     p.wait()
     assert not gone(pid, 0.5) and gone(pid)
