@@ -57,6 +57,8 @@ def clean_env(**extra):
 
 
 class Instance(object):
+    server_args = ["-m", "loadcap.server"]
+
     def __init__(self, port=None, home=None, python=None, allow_relaunch=False):
         self.port = int(port or os.environ.get("LOADCAP_TEST_PORT") or free_port())
         if self.port == LIVE_PORT:
@@ -83,7 +85,7 @@ class Instance(object):
         finally:
             s.close()
         self.log = open(os.path.join(self.home, "coordinator.log"), "ab")
-        self.proc = subprocess.Popen([self.python, "-m", "loadcap.server"], cwd=ROOT, env=self.env(),
+        self.proc = subprocess.Popen([self.python] + self.server_args, cwd=ROOT, env=self.env(),
                                      stdout=self.log, stderr=subprocess.STDOUT)
         t0 = time.time()
         while time.time() - t0 < timeout:

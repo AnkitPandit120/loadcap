@@ -20,7 +20,7 @@ from loadcap.core.validate import ApiError
 from loadcap.db import DB
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from instance import Instance  # noqa: E402
+from quick_queue import FrequentChecks, QUICK_RUN  # noqa: E402
 
 AWAY = "ended while loadcap was away: check the output"
 
@@ -45,7 +45,7 @@ class Real(object):
 
     def run(self, label, *cmd, **kw):
         cpu, env = kw.pop("cpu", "0.5"), dict(self.inst.env(), **kw)
-        p = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "--quiet", "--cpu", cpu, "--ram", "0", "--label", label,
+        p = subprocess.Popen([sys.executable, "-c", QUICK_RUN, "run", "--quiet", "--cpu", cpu, "--ram", "0", "--label", label,
                               "--"] + list(cmd), env=env, stderr=subprocess.DEVNULL)
         self.procs.append(p)
         return p
@@ -65,7 +65,7 @@ class Real(object):
 
 @pytest.fixture
 def real():
-    with Instance(allow_relaunch=True) as inst:
+    with FrequentChecks(allow_relaunch=True) as inst:
         r = Real(inst)
         yield r
         for p in r.procs:
@@ -339,6 +339,8 @@ FAULTS = """
 import os, sys, time, urllib.error
 from loadcap import cli, run_retry, system
 real, seen, fault = cli.api, [], sys.argv[1]
+if fault == "lost":
+    run_retry.PAUSE_S = 0.1
 if fault == "counts":           # (as on Windows, where the CPU time is known once the job object is closed)
     cpu = [0.0]
     system.ended, system.children_cpu = lambda proc: cpu.insert(0, 1.5), lambda: cpu[0]

@@ -20,7 +20,7 @@ from loadcap.core.validate import ApiError
 from loadcap.db import DB
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from instance import Instance  # noqa: E402
+from quick_queue import FrequentChecks, QUICK_RUN  # noqa: E402
 
 DIRECT = "loadcap run: coordinator unavailable (no answer for a minute), running the command directly\n"
 TRYING = "trying again for up to a minute"
@@ -303,12 +303,12 @@ def test_a_real_coordinator_killed_and_started_again(tmp_path):
             time.sleep(0.1)
         pytest.fail("did not happen: " + err.read_text())
     out, err = tmp_path / "ran", tmp_path / "err"
-    with Instance() as inst:
+    with FrequentChecks() as inst:
         cores = until(lambda: ask("GET", "/state")["mac"].get("cores"))
         sid = ask("POST", "/sessions", {"name": "other"})["session_id"]
         other = ask("POST", "/leases", {"session_id": sid, "cpu_cores": cores, "ram_gb": 0})["lease_id"]
         with open(str(err), "wb") as f:
-            p = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "--cpu", "1", "--ram", "0", "--", "sh", "-c",
+            p = subprocess.Popen([sys.executable, "-c", QUICK_RUN, "run", "--cpu", "1", "--ram", "0", "--", "sh", "-c",
                                   "echo x >> '%s'; exit 5" % out], env=inst.env(), stderr=f)
         try:
             mine = until(lambda: [l["id"] for l in ask("GET", "/leases") if l["status"] == "queued"])
