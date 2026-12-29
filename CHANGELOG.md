@@ -15,7 +15,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The agent hook now queues `ctest -j` / `--parallel` (more than 2 workers) and `meson compile`.
+- The agent hook queues `ctest` with `-j` or `--parallel` (more than 2 workers) and `meson compile`. Thanks to @Alexander683 (#117).
 - `loadcap leftovers` recognizes Rspack, Rsbuild, Docusaurus and Gunicorn dev servers. Thanks to @polatoglucem (#74).
 - `--ram`, `--vram` and `--max-ram` accept a unit: `4GB`, `4G`, `512MB` or `512M`, in capital or small letters. A number alone still means GB. Thanks to @Leonidas328 (#115).
 - `loadcap doctor` shows whether everything works and what is left to do: the coordinator, the start at login, the macOS helpers, the relay, and each agent. It tries the hooks of Codex and Claude Code, says when Codex skips the hook because you haven't trusted it yet, and lets two tiny jobs take turns. `--quick` leaves those two out ([details](docs/agent-integration.md#check-that-it-works)). Thanks to @flaviomartil (#22).
