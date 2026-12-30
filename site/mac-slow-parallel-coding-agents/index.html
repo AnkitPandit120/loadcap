@@ -71,7 +71,7 @@
 </nav>
 <div class="text">
 <h2 id="find-out-which-one-it-is">Find out which one it is</h2>
-<p>Run the command above while the Mac is slow, in your own terminal: Codex’s sandbox blocks <code>top</code> and <code>ps</code>. If the top lines are <code>claude</code>, <code>codex</code> or the agent’s desktop app, the agent itself is the problem. Claude Code can also appear under its version number, such as <code>2.1.358</code>. If they are <code>node</code>, <code>rustc</code>, <code>python</code>, <code>clang</code> or a browser, look up who started them, using a number from the <code>PPID</code> column:</p>
+<p>Run the command above while the Mac is slow, in your own terminal: Codex’s sandbox blocks <code>top</code> and <code>ps</code>. If the top lines are <code>claude</code>, <code>codex</code> or the agent’s desktop app, the agent itself is the problem. Older versions of Claude Code can appear under their version number, such as <code>2.1.233</code>. If the top lines are <code>node</code>, <code>rustc</code>, <code>python</code>, <code>clang</code> or a browser, look up who started them, using a number from the <code>PPID</code> column:</p>
 <div class="code"><pre tabindex="0"><code>ps -ww -o pid,ppid,command -p 12345</code></pre></div>
 <p>Repeat with each parent until you reach the agent. If the biggest lines belong to something else, such as browser tabs, close that first. More ways to look: <a href="/loadcap/see-what-is-using-memory-mac/">see what is using memory on a Mac</a>.</p>
 <p>If nothing there is large, look at the processor instead. 100 means one full core:</p>
@@ -80,7 +80,7 @@
 <h2 id="if-the-agent-itself-is-large">If the agent itself is large</h2>
 <ul>
 <li><strong>Restart it and pick up where you were.</strong> For Claude Code, quit and run <code>claude --continue</code> in the same folder, or <code>claude --resume</code> to pick a session. For Codex, quit and run <code>codex resume</code>. If helpers and subagents pile up, see <a href="/loadcap/codex-subagents-memory-mac/">what fills the memory in Codex</a>.</li>
-<li><strong>In Claude Code, run <code>/compact</code></strong> now and then, and start <code>claude --safe-mode</code> once to see whether a plugin, MCP server or hook is the cause. Anthropic’s <a href="https://code.claude.com/docs/en/troubleshooting">troubleshooting page</a> covers this. For a bug report, <code>/heapdump</code> writes two files. Attach only the one ending in <code>-diagnostics.json</code>: the other holds your conversation and credentials.</li>
+<li><strong>In Claude Code, run <code>/compact</code></strong> now and then, and start <code>claude --safe-mode</code> once to see whether a plugin, MCP server or hook is the cause. Anthropic’s <a href="https://code.claude.com/docs/en/troubleshooting">troubleshooting page</a> covers this. For a bug report, <code>/heapdump</code> writes two files to your Desktop. Attach only the one ending in <code>-diagnostics.json</code>: the other holds your conversation and credentials.</li>
 <li><strong>Close sessions you are not using.</strong> Each one keeps its own process, and often its own MCP servers.</li>
 </ul>
 
