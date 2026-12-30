@@ -78,7 +78,7 @@ rustflags = ["-Clink-arg=-fuse-ld=lld"]   # or mold</code></pre></div>
 <p>Cargo builds everything again after this change. If the environment variable <code>RUSTFLAGS</code> is set, <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags">Cargo ignores this entry</a>, so run <code>readelf</code> again to see that it worked.</p>
 
 <h2>What each change saves</h2>
-<p>We linked one program for x86-64 Linux: a small web server with <code>axum</code>, <code>reqwest</code> and <code>wasmtime</code>, 303 MB as a debug build. These are the peaks of the linker’s own memory. Mapped files come on top. With them, the first row is 1492 MB for GNU ld, 1348 MB for LLD and 1298 MB for mold. The system can drop or write out mapped files when memory is short, but not the linker’s own memory.</p>
+<p>We linked one program for x86-64 Linux: a small web server with <code>axum</code>, <code>reqwest</code> and <code>wasmtime</code>, 303 MB as a debug build. These are the peaks of the linker’s own memory. Mapped files come on top. With them, the first row is 1492 MB for GNU ld, 1348 MB for LLD and 1298 MB for mold. When memory is short, the system can drop mapped files or write them to disk. The linker’s own memory can only go to swap, if there is any.</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Debug build</th><th scope="col">GNU ld</th><th scope="col">LLD</th><th scope="col">mold</th></tr></thead>
 <tbody>
