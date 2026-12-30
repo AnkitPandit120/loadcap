@@ -1,7 +1,8 @@
 """Cheap system sampling.
 
 macOS: swap and memory pressure via sysctlbyname (no fork), Apple GPU utilisation via ioreg (sampled less
-often). Linux: swap via psutil, memory pressure from PSI (/proc/pressure/memory) when the kernel has it.
+often). Linux: swap via psutil, memory pressure from PSI (/proc/pressure/memory) when the kernel has it,
+AMD GPU utilisation from sysfs.
 Windows: its low-memory notification.
 RAM and CPU via psutil everywhere.
 """
@@ -12,6 +13,7 @@ import platform
 import re
 import subprocess
 import time
+from pathlib import Path
 
 import psutil
 
@@ -91,21 +93,40 @@ def pressure_level():
 
 _GPU_RE = re.compile(rb'"Device Utilization %"=(\d+)')
 _gpu_cache = {"t": 0.0, "v": None}
+_DRM_ROOT = Path("/sys/class/drm")
+
+
+def _linux_amd_gpu_pct():
+    """Highest AMD GPU busy percentage; None when no card can be read."""
+    values = []
+    for path in _DRM_ROOT.glob("card*/device/gpu_busy_percent"):
+        try:
+            raw = path.read_text(encoding="ascii").strip()
+            if raw.isdecimal():
+                value = int(raw)
+                if value <= 100:
+                    values.append(value)
+        except (OSError, ValueError):
+            continue
+    return max(values, default=None)
 
 
 def gpu_pct(max_age=6.0):
-    """Apple GPU utilisation (macOS); None elsewhere (GPU monitoring on Linux is a tracked gap)."""
-    if not MAC:
+    """Apple GPU utilisation (macOS) or AMD GPU utilisation (Linux); None if unavailable."""
+    if not (MAC or LINUX):
         return None
     now = time.time()
     if now - _gpu_cache["t"] < max_age:
         return _gpu_cache["v"]
     _gpu_cache["t"] = now
     try:
-        out = subprocess.run(["/usr/sbin/ioreg", "-r", "-d", "1", "-c", "IOAccelerator"],
-                             capture_output=True, timeout=3).stdout
-        m = _GPU_RE.search(out)
-        _gpu_cache["v"] = int(m.group(1)) if m else None
+        if MAC:
+            out = subprocess.run(["/usr/sbin/ioreg", "-r", "-d", "1", "-c", "IOAccelerator"],
+                                 capture_output=True, timeout=3).stdout
+            m = _GPU_RE.search(out)
+            _gpu_cache["v"] = int(m.group(1)) if m else None
+        else:
+            _gpu_cache["v"] = _linux_amd_gpu_pct()
     except Exception:
         _gpu_cache["v"] = None
     return _gpu_cache["v"]
