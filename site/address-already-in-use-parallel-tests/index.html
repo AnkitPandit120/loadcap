@@ -128,7 +128,7 @@ export TEST_PORT_BASE=$((20000 + n % 1000 * 10))</code></pre></div>
 <thead><tr><th scope="col">Runner</th><th scope="col">Variable</th><th scope="col">Values</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="https://jestjs.io/docs/environment-variables">Jest</a></th><td data-l="Variable"><code>JEST_WORKER_ID</code></td><td data-l="Values">from 1</td></tr>
-<tr><th scope="row"><a href="https://vitest.dev/guide/migration.html">Vitest</a></th><td data-l="Variable"><code>VITEST_POOL_ID</code></td><td data-l="Values">from 1</td></tr>
+<tr><th scope="row"><a href="https://vitest.dev/guide/migration.html">Vitest</a></th><td data-l="Variable"><code>VITEST_POOL_ID</code></td><td data-l="Values">from 1; Vitest’s guide says from 0 before version 5, but versions 3 and 4 gave us 1</td></tr>
 <tr><th scope="row"><a href="https://playwright.dev/docs/test-parallel">Playwright</a></th><td data-l="Variable"><code>TEST_PARALLEL_INDEX</code></td><td data-l="Values">from 0</td></tr>
 <tr><th scope="row"><a href="https://pytest-xdist.readthedocs.io/en/stable/how-to.html">pytest-xdist</a></th><td data-l="Variable"><code>PYTEST_XDIST_WORKER</code></td><td data-l="Values"><code>gw0</code>, <code>gw1</code>, …</td></tr>
 </tbody></table></div>
