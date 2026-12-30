@@ -57,7 +57,7 @@
 <div class="answer">
 <p>The subagents themselves are cheap: they share one <code>claude</code> process. <strong>What they run is not.</strong> Ten subagents can start ten test suites. Let fewer run at once (normally up to 64 can):</p>
 <div class="code"><pre tabindex="0"><code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=4 claude</code></pre></div>
-<p>Then <a href="#limit">make that permanent and give build tools fewer workers</a>, or <a href="#hook">let only the main conversation build</a>. If <code>claude</code> itself uses many gigabytes, <a href="#claude">update and restart it</a>.</p>
+<p>To make it permanent, and on Windows, <a href="#limit">put it in the settings file and give build tools fewer workers</a>. Or <a href="#hook">let only the main conversation build</a>. If <code>claude</code> itself uses many gigabytes, <a href="#claude">update and restart it</a>.</p>
 </div>
 
 <h2>What one more subagent costs</h2>
