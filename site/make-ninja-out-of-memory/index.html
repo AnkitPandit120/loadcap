@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>make -j or Ninja runs out of memory (Killed cc1plus)</title>
-<meta name="description" content="Finish the build with fewer jobs, measure what one compile job needs, and limit link jobs separately. Why -l does not help, and why -j4 can start 12.">
+<title>Killed signal terminated program cc1plus (make -j or Ninja)</title>
+<meta name="description" content="Out of memory in a parallel C++ build: finish it with fewer jobs, measure what one job needs, limit link jobs alone. Why -j4 can start 12 jobs.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/make-ninja-out-of-memory/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/make-ninja-out-of-memory/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
-<meta property="og:title" content="make -j or Ninja runs out of memory (Killed cc1plus)">
-<meta property="og:description" content="Finish the build with fewer jobs, measure what one compile job needs, and limit link jobs separately. Why -l does not help, and why -j4 can start 12.">
+<meta property="og:title" content="Killed signal terminated program cc1plus (make -j or Ninja)">
+<meta property="og:description" content="Out of memory in a parallel C++ build: finish it with fewer jobs, measure what one job needs, limit link jobs alone. Why -j4 can start 12 jobs.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -26,7 +26,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "make -j or Ninja runs out of memory: how many jobs fit",
-  "description": "Finish the build with fewer jobs, measure what one compile job needs, and limit link jobs separately. Why -l does not help, and why -j4 can start 12.",
+  "description": "Out of memory in a parallel C++ build: finish it with fewer jobs, measure what one job needs, limit link jobs alone. Why -j4 can start 12 jobs.",
   "url": "https://ibrahem-al.github.io/loadcap/make-ninja-out-of-memory/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-30",
@@ -77,7 +77,8 @@
 <p>These messages mean that something killed the compiler or the linker. In a parallel build on Linux that is usually the kernel, because memory ran out:</p>
 <pre tabindex="0"><code>g++: fatal error: Killed signal terminated program cc1plus
 g++: internal compiler error: Killed (program cc1plus)
-collect2: fatal error: ld terminated with signal 9 [Killed]</code></pre>
+collect2: fatal error: ld terminated with signal 9 [Killed]
+clang++: error: unable to execute command: Killed</code></pre>
 <p>The second line is what GCC 7 and older print for the same thing; it is not a bug in the compiler. <code>sudo dmesg | grep -i 'killed process'</code> shows whether it was the kernel; <a href="/loadcap/exit-code-137-killed/">more ways to check</a>, also in Docker and on a Mac.</p>
 <p><strong>No need to start over.</strong> We let one of 12 compile jobs be killed, in a build with <code class="flag">-j2</code>. The next run compiled only the 7 files that were missing, with Ninja and with make. If one large file is the problem, finish it with <code class="flag">-j1</code> and then go back to more jobs. If a single job does not fit, only more memory, <a href="https://wiki.archlinux.org/title/Swap#Swap_file">a swap file</a> (slow) or <a href="#smaller">a smaller job</a> helps.</p>
 
@@ -88,6 +89,10 @@ collect2: fatal error: ld terminated with signal 9 [Killed]</code></pre>
   n = int($2 / 1048576 / gb)
   print (n &lt; 1 ? 1 : n) }' /proc/meminfo</code></pre></div>
 <p>Use this number or <code>nproc</code>, whichever is smaller. With 12 GB available it prints 6. The 2 GB are <a href="https://wiki.gentoo.org/wiki/MAKEOPTS">Gentoo’s figure</a> for large C++ code with a recent GCC; plain C needs far less. In a container the file can describe the whole machine, so calculate with the container’s own limit there.</p>
+
+<p><strong>Another tool starts the build?</strong> When <code>pip</code> or a script runs CMake for you, there is no place for a <code class="flag">-j</code>. Set the number in the environment instead:</p>
+<div class="code"><pre tabindex="0"><code>export CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2</code></pre></div>
+<p>The first is for <code>cmake --build</code>, the second for <code>make</code>. A direct call of <code>ninja</code> reads neither. <a href="/loadcap/build-tools-use-fewer-cores/">The same for other build tools</a>.</p>
 
 <h2 id="measure">Measure what one job needs</h2>
 <p>Better than a rule is your own number. On Linux, let GNU <code>time</code> (package <code>time</code>) write down the peak memory of every step. With CMake 3.21 or newer, in a separate build folder:</p>
