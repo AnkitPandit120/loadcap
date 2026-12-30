@@ -78,7 +78,7 @@
 <div class="code"><pre tabindex="0"><code>set -o pipefail
 sh -c 'kill -9 $$' | tail -1; echo $?</code></pre></div>
 <pre tabindex="0"><code>137</code></pre>
-<p>The opposite happens too: if only a worker was killed, the tool around it ends with another number. Search the output for <code>Killed</code>, <code>signal: 9</code>, <code>SIGKILL</code> or, from Python, <code>-9</code>.</p>
+<p>The opposite happens too: if only a worker was killed, the tool around it ends with another number. Search the output for <code>Killed</code>, <code>signal: 9</code>, <code>SIGKILL</code> or, from Python, <code class="flag">-9</code>.</p>
 
 <h2>Was it memory?</h2>
 <p>Do this outside Codex. In the default sandbox on a Mac, we got <code>Operation not permitted</code> from <code>ps</code>, <code>top</code> and <code>sysctl vm.swapusage</code>, and <code>log</code> said <code>Cannot run while sandboxed</code>. Only <code>memory_pressure -Q</code> worked.</p>

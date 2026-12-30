@@ -55,7 +55,7 @@
 <main id="main" class="guide"><article>
 <h1>make -j or Ninja runs out of memory: how many jobs fit</h1>
 <div class="answer">
-<p>Run the same command again with fewer jobs: <code>make -j2</code>, <code>ninja -j2</code> or <code>cmake --build build -j2</code>, and <code>-j1</code> if that fails too. Files that are already compiled are kept. For next time, choose the number by memory: free memory divided by what the largest job needs, often 1.5 to 2 GB for large C++ code. If it dies while linking, limit the link jobs alone.</p>
+<p>Run the same command again with fewer jobs: <code>make -j2</code>, <code>ninja -j2</code> or <code>cmake --build build -j2</code>, and <code class="flag">-j1</code> if that fails too. Files that are already compiled are kept. For next time, choose the number by memory: free memory divided by what the largest job needs, often 1.5 to 2 GB for large C++ code. If it dies while linking, limit the link jobs alone.</p>
 </div>
 
 <h2>Is it memory?</h2>
@@ -64,7 +64,7 @@
 g++: internal compiler error: Killed (program cc1plus)
 collect2: fatal error: ld terminated with signal 9 [Killed]</code></pre>
 <p>The second line is what GCC 7 and older print for the same thing; it is not a bug in the compiler. <code>sudo dmesg | grep -i 'killed process'</code> shows whether it was the kernel; <a href="/loadcap/exit-code-137-killed/">more ways to check</a>, also in Docker and on a Mac.</p>
-<p><strong>No need to start over.</strong> We let one of 12 compile jobs be killed, in a build with <code>-j2</code>. The next run compiled only the 7 files that were missing, with Ninja and with make. If one large file is the problem, finish it with <code>-j1</code> and then go back to more jobs. If a single job does not fit, only more memory, <a href="https://wiki.archlinux.org/title/Swap#Swap_file">a swap file</a> (slow) or <a href="#smaller">a smaller job</a> helps.</p>
+<p><strong>No need to start over.</strong> We let one of 12 compile jobs be killed, in a build with <code class="flag">-j2</code>. The next run compiled only the 7 files that were missing, with Ninja and with make. If one large file is the problem, finish it with <code class="flag">-j1</code> and then go back to more jobs. If a single job does not fit, only more memory, <a href="https://wiki.archlinux.org/title/Swap#Swap_file">a swap file</a> (slow) or <a href="#smaller">a smaller job</a> helps.</p>
 
 <h2>Choose the number by memory</h2>
 <p>Neither tool looks at free memory. Ninja goes by the number of cores: it started up to 20 jobs by default on our Mac with 18 cores (<code>ninja -h</code> shows yours). <code>make</code> runs one job, but <code>make -j</code> without a number has no limit at all.</p>
@@ -87,10 +87,10 @@ cmake --build build-mem -j2</code></pre></div>
 <p>Then list the largest. The first column is in KB, the rest is the command:</p>
 <div class="code"><pre tabindex="0"><code>sort -rn /tmp/jobs.log | head -5</code></pre></div>
 <p>The number is that of the largest single process in a step. New runs are added to the file, so delete it before you measure again. On a Mac, the built-in <code>time</code> has other options: put <code>/usr/bin/time -l</code> in front of one compile command and read “maximum resident set size”, in bytes.</p>
-<p>The options count too. One small file that includes <code>&lt;regex&gt;</code> and <code>&lt;map&gt;</code> needed 130 MB with <code>-O0</code>, 156 MB with <code>-O2</code> and 186 MB with <code>-O2 -g</code> (Apple clang 21). So measure the kind of build that fails.</p>
+<p>The options count too. One small file that includes <code>&lt;regex&gt;</code> and <code>&lt;map&gt;</code> needed 130 MB with <code class="flag">-O0</code>, 156 MB with <code class="flag">-O2</code> and 186 MB with <code>-O2 -g</code> (Apple clang 21). So measure the kind of build that fails.</p>
 
 <h2 id="link">Limit link jobs separately</h2>
-<p>If the build dies near the end, while several programs are linked, <code>-j</code> is a blunt tool: it slows down all the compiling as well. <a href="https://ninja-build.org/manual.html#ref_pool">Ninja has pools</a> for this, and CMake can set one up without a change to the project:</p>
+<p>If the build dies near the end, while several programs are linked, <code class="flag">-j</code> is a blunt tool: it slows down all the compiling as well. <a href="https://ninja-build.org/manual.html#ref_pool">Ninja has pools</a> for this, and CMake can set one up without a change to the project:</p>
 <div class="code"><pre tabindex="0"><code>cmake -G Ninja -B build \
   -DCMAKE_JOB_POOLS=link=1 \
   -DCMAKE_JOB_POOL_LINK=link
@@ -108,17 +108,17 @@ cmake --build build -j4</code></pre></div>
 <tr><th scope="row"><code>ninja -C sub</code></th><td data-l="Jobs at once">4, with make 4.4.1 and Ninja 1.13.2</td></tr>
 <tr><th scope="row"><code>ninja -j4 -C sub</code></th><td data-l="Jobs at once">12</td></tr>
 </tbody></table></div>
-<p>So leave the number out of inner commands. In the second case make warns: <code>-j4 forced in submake: resetting jobserver mode</code>. Sharing the limit with Ninja needs <a href="https://ninja-build.org/manual.html#_gnu_jobserver_support">Ninja 1.13 and make 4.4</a> or newer. With older ones, every inner Ninja starts its own full set, so give each a small <code>-j</code>.</p>
+<p>So leave the number out of inner commands. In the second case make warns: <code>-j4 forced in submake: resetting jobserver mode</code>. Sharing the limit with Ninja needs <a href="https://ninja-build.org/manual.html#_gnu_jobserver_support">Ninja 1.13 and make 4.4</a> or newer. With older ones, every inner Ninja starts its own full set, so give each a small <code class="flag">-j</code>.</p>
 
 <h2>What does not help</h2>
 <ul>
-<li><strong><code>-l</code>, the load limit.</strong> <code>make -l 8</code> and <code>ninja -l 8</code> stop starting jobs when the <a href="https://www.gnu.org/software/make/manual/html_node/Parallel.html">load average</a> is too high. That is a measure of busy processes, not of memory. Four linkers that fill the machine are a load of about four.</li>
+<li><strong><code class="flag">-l</code>, the load limit.</strong> <code>make -l 8</code> and <code>ninja -l 8</code> stop starting jobs when the <a href="https://www.gnu.org/software/make/manual/html_node/Parallel.html">load average</a> is too high. That is a measure of busy processes, not of memory. Four linkers that fill the machine are a load of about four.</li>
 <li><strong>Waiting for Ninja to do it.</strong> A limit by memory was <a href="https://github.com/ninja-build/ninja/pull/660">proposed in 2013</a> and <a href="https://github.com/ninja-build/ninja/issues/1441">asked for in 2018</a>. On 29 December 2026 the <a href="https://github.com/ninja-build/ninja/pull/2605">latest proposal</a> was still open.</li>
 </ul>
 
 <h2 id="smaller">Make each job smaller</h2>
 <ul>
-<li><strong>Leave out debug information</strong> if you do not need it. For debug builds of LLVM on Linux, its documentation suggests split DWARF (<code>-gsplit-dwarf</code> in GCC and Clang), so that the linker has less to load.</li>
+<li><strong>Leave out debug information</strong> if you do not need it. For debug builds of LLVM on Linux, its documentation suggests split DWARF (<code class="flag">-gsplit-dwarf</code> in GCC and Clang), so that the linker has less to load.</li>
 <li><strong>Try another linker.</strong> In <a href="https://reviews.llvm.org/D72402">measurements for a proposal to LLVM</a> from 2020, GNU <code>ld</code> with five link jobs took up to 30 GB, and <code>lld</code> without a limit stayed under 9 GB.</li>
 <li><strong>Protect the rest of the system.</strong> On Linux, <a href="/loadcap/limit-memory-cpu-linux-command/">a memory limit for the whole build</a> makes the build fail and not your desktop.</li>
 </ul>
@@ -127,7 +127,7 @@ cmake --build build -j4</code></pre></div>
 <h2>Where loadcap fits</h2>
 <p>All of this limits one build. Two builds in two terminals, or started by two coding agents, each think that the memory is theirs. <a href="/loadcap/">loadcap</a> lets a build wait until the memory you name is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 -- make -j4</code></pre></div>
-<p>Keep the <code>-j4</code>: loadcap does not set the number for make, or for a direct call of Ninja. It decides about whole builds, not about the jobs inside, so it cannot save a build that is too large alone. If you only ever run one build, you do not need it.</p>
+<p>Keep the <code class="flag">-j4</code>: loadcap does not set the number for make, or for a direct call of Ninja. It decides about whole builds, not about the jobs inside, so it cannot save a build that is too large alone. If you only ever run one build, you do not need it.</p>
 </section>
 <p class="meta">Checked on 29 December 2026 on macOS 27.2: GNU make 4.4.1 and 3.81, Ninja 1.13.2, CMake 4.5.2, GNU time 1.10, Apple clang 21. We had no Linux machine for this page: the commands for GNU time ran on the Mac, the one for <code>/proc/meminfo</code> on a sample file.</p>
 </article></main>

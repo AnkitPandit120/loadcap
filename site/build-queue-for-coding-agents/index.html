@@ -92,7 +92,7 @@ exit "${3:-0}"</code></pre></div>
 
 <h3>Two at a time with GNU sem</h3>
 <div class="code"><pre tabindex="0"><code>sem --fg --id builds -j 2 ./job a</code></pre></div>
-<p>Give every terminal the same <code>--id</code> and count. Keep <code>--fg</code> so the agent waits and gets the result. No queue server is needed. <a href="https://www.gnu.org/software/parallel/">GNU Parallel</a> includes <code>sem</code> (<a href="https://ftp.gnu.org/gnu/parallel/">20261122, November 2026</a>).</p>
+<p>Give every terminal the same <code class="flag">--id</code> and count. Keep <code class="flag">--fg</code> so the agent waits and gets the result. No queue server is needed. <a href="https://www.gnu.org/software/parallel/">GNU Parallel</a> includes <code>sem</code> (<a href="https://ftp.gnu.org/gnu/parallel/">20261122, November 2026</a>).</p>
 
 <h3>One build tree with GNU Make</h3>
 <div class="code"><pre tabindex="0"><code>make -j2</code></pre></div>
@@ -127,7 +127,7 @@ pueue status</code></pre></div>
 <p>We kept the home folder outside the project and ran commands with the normal workspace permissions:</p>
 <div class="code"><pre tabindex="0"><code>codex sandbox -c 'sandbox_mode="workspace-write"' -- make -j2</code></pre></div>
 <p>Both queue servers were running, but Codex denied connections to their sockets. The lock in the working folder worked. So did Make and loadcap.</p>
-<p>Three tools needed a writable place for their files. With state under the home folder, <code>sem</code> had not started the job after ten seconds, agent-slots could not open its lock, and Robosled with <code>--strict</code> returned 75. <strong>Without that flag Robosled ran the job outside the budget</strong> and printed a warning.</p>
+<p>Three tools needed a writable place for their files. With state under the home folder, <code>sem</code> had not started the job after ten seconds, agent-slots could not open its lock, and Robosled with <code class="flag">--strict</code> returned 75. <strong>Without that flag Robosled ran the job outside the budget</strong> and printed a warning.</p>
 <p>We repeated the test with <code>PARALLEL_HOME</code>, <code>SLOTS_HOME</code> or <code>ROBOSLED_STATE_DIR</code> pointing to a separate writable folder in the test workspace. All three then queued the jobs. Put the pool configuration in the new agent-slots folder too. If every worktree uses its own folder, each gets a separate queue.</p>
 <p class="meta">Tested 28 December 2026 on macOS 27.2.1 with Codex CLI 0.180.0. We used the sandbox command alone, without an agent session. AI helped run the tests and write this guide.</p>
 </article></main>

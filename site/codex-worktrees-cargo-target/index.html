@@ -125,7 +125,7 @@ cp -c -R "$main/target" . &amp;&amp; cargo clean --workspace &amp;&amp;
 <p>Or set <code>debug = "line-tables-only"</code> under <code>[profile.dev]</code> in <code>Cargo.toml</code>. The <a href="https://doc.rust-lang.org/cargo/reference/profiles.html#debug">Cargo book</a> lists the levels.</p>
 
 <h2>If Cargo cannot download in the sandbox</h2>
-<p>A new dependency fails with <code>Could not resolve host: index.crates.io</code>, because the default sandbox has no network. Run <code>cargo fetch</code> in a normal terminal. After that, builds in the sandbox work, with <code>--offline</code> if needed.</p>
+<p>A new dependency fails with <code>Could not resolve host: index.crates.io</code>, because the default sandbox has no network. Run <code>cargo fetch</code> in a normal terminal. After that, builds in the sandbox work, with <code class="flag">--offline</code> if needed.</p>
 
 <section class="with">
 <h2>Where loadcap fits</h2>

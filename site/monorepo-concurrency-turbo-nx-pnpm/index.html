@@ -79,7 +79,7 @@
 </tbody></table></div>
 <ul>
 <li><strong>The shell variable suits a laptop.</strong> It reaches every checkout and leaves the shared files alone. In Turborepo it won over <code>turbo.json</code>, and the option on the command line won over both.</li>
-<li><strong><code>pnpm -r --parallel</code> removes the limit.</strong> All 24 tasks ran at once. It also ignores the order between packages. Look for it in your scripts. With <code>turbo --parallel</code>, <a href="https://turborepo.dev/docs/reference/run">Turborepo ignores <code>--concurrency</code></a> too.</li>
+<li><strong><code>pnpm -r --parallel</code> removes the limit.</strong> All 24 tasks ran at once. It also ignores the order between packages. Look for it in your scripts. With <code>turbo --parallel</code>, <a href="https://turborepo.dev/docs/reference/run">Turborepo ignores <code class="flag">--concurrency</code></a> too.</li>
 <li><strong>Nx’s <code>"parallelism": false</code> counts per run too.</strong> A target with it ran alone in one checkout, and next to its twin from the other.</li>
 </ul>
 
@@ -116,7 +116,7 @@ concurrencyGroups:
 </ul>
 
 <h2>Without pnpm</h2>
-<p>Divide by hand: for three terminals and room for six tasks, set each to 2. Or let whole runs take turns with <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a two-line lock script</a>, for macOS 27 and Linux. Turborepo users have <a href="https://github.com/vercel/turborepo/discussions/7493">asked for limits per task and by memory</a>; its documentation today has one number for each run. If memory is what runs out, <a href="/loadcap/exit-code-137-killed/">check what was killed</a> first: one bundler that is too large stays too large at <code>--concurrency=1</code>.</p>
+<p>Divide by hand: for three terminals and room for six tasks, set each to 2. Or let whole runs take turns with <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a two-line lock script</a>, for macOS 27 and Linux. Turborepo users have <a href="https://github.com/vercel/turborepo/discussions/7493">asked for limits per task and by memory</a>; its documentation today has one number for each run. If memory is what runs out, <a href="/loadcap/exit-code-137-killed/">check what was killed</a> first: one bundler that is too large stays too large at <code class="flag">--concurrency=1</code>.</p>
 
 <section class="with">
 <h2>Where loadcap fits</h2>

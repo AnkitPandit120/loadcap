@@ -68,7 +68,7 @@
 <tr><th scope="row">134</th><td data-l="Signal">6,&nbsp;<code>SIGABRT</code></td><td data-l="Usual reason">The program gave up itself, such as Node with a <a href="/loadcap/javascript-heap-out-of-memory/">full JavaScript heap</a></td></tr>
 <tr><th scope="row">139</th><td data-l="Signal">11,&nbsp;<code>SIGSEGV</code></td><td data-l="Usual reason">A crash in native code</td></tr>
 </tbody></table></div>
-<p>Python’s <code>subprocess</code> shows the same event as return code <code>-9</code>.</p>
+<p>Python’s <code>subprocess</code> shows the same event as return code <code class="flag">-9</code>.</p>
 
 <p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>. Gradle says that its <a href="/loadcap/gradle-daemon-disappeared/">build daemon disappeared</a>. Cargo reports <a href="/loadcap/rust-linker-out-of-memory/">“ld terminated with signal 9”</a>. If a coding agent ran the command, see <a href="/loadcap/codex-exit-code-137/">exit code 137 in Codex</a>.</p>
 

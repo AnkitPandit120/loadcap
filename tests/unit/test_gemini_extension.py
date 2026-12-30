@@ -183,8 +183,8 @@ def test_rules_that_do_not_name_the_command_do_not_matter(proj, home):
 def test_rules_given_as_flags(proj, monkeypatch):
     """`gemini -p --allowed-tools ...`: the hook finds the flag in the process above its shell."""
     monkeypatch.undo()
-    code = ("import subprocess, sys; subprocess.run(['/bin/sh', '-c', '%s -c \"import sys; sys.path.insert(0, sys.argv[1]); import gemini; "
-            "print(gemini.rules_in_flags())\" %s; true'])" % (sys.executable, HOOKS))
+    code = ("import subprocess, sys; subprocess.run(['/bin/sh', '-c', '\"%s\" -c \"import sys; sys.path.insert(0, sys.argv[1]); import gemini; "
+            "print(gemini.rules_in_flags())\" \"%s\"; true'])" % (sys.executable, HOOKS))
     for flags, want in ((["--yolo"], "False"), (["--allowed-tools", "run_shell_command(cargo)"], "True")):
         out = subprocess.run([sys.executable, "-B", "-c", code] + flags, stdout=subprocess.PIPE,
                              env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1")).stdout

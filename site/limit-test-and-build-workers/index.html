@@ -76,7 +76,7 @@
 <p>Take the memory you can spare and divide it by what one worker needs. If 8 GB is free and a browser test worker uses about 1.5 GB, five workers is the most that fits, and four leaves some room. To see what a worker uses, start the run and <a href="/loadcap/see-what-is-using-memory-mac/">look at the processes</a>.</p>
 
 <h2 id="pytest">pytest-xdist</h2>
-<p>Plain <code>pytest</code> runs in one process. The <a href="https://pytest-xdist.readthedocs.io/en/stable/distribution.html">pytest-xdist</a> plugin adds workers when you pass <code>-n</code>. If <code>-n auto</code> is already in the project’s configuration, change what “auto” means on your machine without touching the project:</p>
+<p>Plain <code>pytest</code> runs in one process. The <a href="https://pytest-xdist.readthedocs.io/en/stable/distribution.html">pytest-xdist</a> plugin adds workers when you pass <code class="flag">-n</code>. If <code>-n auto</code> is already in the project’s configuration, change what “auto” means on your machine without touching the project:</p>
 <div class="code"><pre tabindex="0"><code>pytest -n 4
 export PYTEST_XDIST_AUTO_NUM_WORKERS=4   # for "-n auto"
 pytest -n 0       # no workers, easiest to debug</code></pre></div>
@@ -84,7 +84,7 @@ pytest -n 0       # no workers, easiest to debug</code></pre></div>
 <p>If a worker disappears, <a href="/loadcap/pytest-xdist-worker-crashed/">compare no workers with one and two</a>. A session fixture can run once in each worker.</p>
 
 <h2 id="cargo">Cargo</h2>
-<p>There are two separate numbers. <code>-j</code> limits how many compiler processes run at once. The number after <code>--</code> limits the threads inside each test program.</p>
+<p>There are two separate numbers. <code class="flag">-j</code> limits how many compiler processes run at once. The number after <code>--</code> limits the threads inside each test program.</p>
 <div class="code"><pre tabindex="0"><code>cargo build -j 4
 cargo test -j 4 -- --test-threads=4</code></pre></div>
 <p>To make it permanent, set <code>CARGO_BUILD_JOBS=4</code>, or put this in <code>~/.cargo/config.toml</code>:</p>
@@ -95,7 +95,7 @@ jobs = 4</code></pre></div>
 <p>A lower job count helps if <a href="/loadcap/rust-linker-out-of-memory/">several linkers use too much memory</a>. A build directory lock is a separate problem.</p>
 
 <h2 id="go">Go</h2>
-<p><code>-p</code> limits build commands and test programs. <code>-parallel</code> limits parallel tests inside each program. Both default to <code>GOMAXPROCS</code>. Here is <a href="/loadcap/go-test-parallel-packages/">why packages can still overlap with -parallel 1</a>.</p>
+<p><code class="flag">-p</code> limits build commands and test programs. <code class="flag">-parallel</code> limits parallel tests inside each program. Both default to <code>GOMAXPROCS</code>. Here is <a href="/loadcap/go-test-parallel-packages/">why packages can still overlap with -parallel 1</a>.</p>
 
 <h2 id="next">Next.js</h2>
 <p><code>next build</code> uses several processes to collect page data and generate static pages. This setting controls how many:</p>
@@ -127,9 +127,9 @@ npx jest --maxWorkers=50%</code></pre></div>
 
 <section class="with">
 <h2>Where loadcap fits</h2>
-<p>Worker limits keep one run small. <a href="/loadcap/">loadcap</a> decides how many runs happen at the same time: each one asks for cores and memory, and waits until they are free. The two work well together. Give <code>--cpu</code> the same number as the workers:</p>
+<p>Worker limits keep one run small. <a href="/loadcap/">loadcap</a> decides how many runs happen at the same time: each one asks for cores and memory, and waits until they are free. The two work well together. Give <code class="flag">--cpu</code> the same number as the workers:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 4 --label "pytest" -- pytest -n 4</code></pre></div>
-<p>With <code>--cpu 4</code>, loadcap also sets the limit for Cargo’s compiler processes, Go and <code>pytest -n auto</code> to four, unless you set a number yourself. The threads of <code>cargo test</code> still need <code>--test-threads</code>. For Playwright, Next.js, Vitest and Jest you still need the settings above.</p>
+<p>With <code>--cpu 4</code>, loadcap also sets the limit for Cargo’s compiler processes, Go and <code>pytest -n auto</code> to four, unless you set a number yourself. The threads of <code>cargo test</code> still need <code class="flag">--test-threads</code>. For Playwright, Next.js, Vitest and Jest you still need the settings above.</p>
 <p>If you only ever run one suite at a time, the settings above are all you need.</p>
 </section>
 <p class="meta">Defaults checked against project documentation or source on 25, 26 and 29 December 2026.</p>

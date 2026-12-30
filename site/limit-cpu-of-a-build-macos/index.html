@@ -79,15 +79,15 @@ taskpolicy -B -p 12345</code></pre></div>
 <p>To start a command there:</p>
 <div class="code"><pre tabindex="0"><code>taskpolicy -b npm run build</code></pre></div>
 <p>On Apple silicon, macOS keeps background work <a href="https://eclecticlight.co/2025/05/09/what-is-quality-of-service-and-how-does-it-matter/">on the slower group of cores</a>, so the faster ones stay free for you. Disk access gets lower priority too. On a busy M5 Pro, a loop that had 96% of a core fell to 4% after the first command.</p>
-<p>With <code>-p</code> you change that one process. Children it has already started keep their priority. If you start a command with <code>taskpolicy -b</code>, everything it starts is in the background as well.</p>
+<p>With <code class="flag">-p</code> you change that one process. Children it has already started keep their priority. If you start a command with <code>taskpolicy -b</code>, everything it starts is in the background as well.</p>
 <p>The price is time, and how much depends on what else is running. The same short calculation, three runs each, on that busy Mac:</p>
 <pre tabindex="0"><code>seconds
 normal                0.42 0.46 0.57
 nice -n 20            0.39 0.45 0.67
 taskpolicy -c utility 0.56 1.25 1.67
 taskpolicy -b         0.85 1.99 2.03</code></pre>
-<p>On a quieter day <code>-b</code> took 0.8 seconds instead of 0.4. <strong>On an overloaded Mac it can almost stand still</strong>: with a load average of about 100 on 18 cores, a job of 0.2 seconds took between 1.6 and 194 seconds in six runs with <code>-b</code>, and 0.2 to 0.5 with <code>-c utility</code>. So do not use it for a command that has a timeout.</p>
-<p><code>-c utility</code> is a milder step. The manual page lists it only for starting a command, not for <code>-p</code>.</p>
+<p>On a quieter day <code class="flag">-b</code> took 0.8 seconds instead of 0.4. <strong>On an overloaded Mac it can almost stand still</strong>: with a load average of about 100 on 18 cores, a job of 0.2 seconds took between 1.6 and 194 seconds in six runs with <code class="flag">-b</code>, and 0.2 to 0.5 with <code>-c utility</code>. So do not use it for a command that has a timeout.</p>
+<p><code>-c utility</code> is a milder step. The manual page lists it only for starting a command, not for <code class="flag">-p</code>.</p>
 
 <h2>nice: let others go first</h2>
 <div class="code"><pre tabindex="0"><code>nice -n 10 npm run build
@@ -103,13 +103,13 @@ cpulimit -l 1    41%   85%</code></pre>
 <p>The limit of 50% did nothing, and 1% allowed 41%. The reason is in <a href="https://github.com/opsengine/cpulimit/blob/v0.2/src/process_iterator_apple.c">its source</a>: it reads the CPU time that macOS reports as if it were in nanoseconds. On Apple silicon the unit is a tick of 41.67 nanoseconds, so cpulimit sees only a small part of the real use. Users have <a href="https://github.com/opsengine/cpulimit/issues/121">reported it since 2024</a>. On an Intel Mac both units are the same.</p>
 <p>What you can do:</p>
 <ul>
-<li><strong>Divide by 42.</strong> One step of <code>-l</code> is about 42% of a core, so <code>-l 1</code> is the lowest limit and <code>-l 5</code> should be about two cores (calculated, not run).</li>
+<li><strong>Divide by 42.</strong> One step of <code class="flag">-l</code> is about 42% of a core, so <code>-l 1</code> is the lowest limit and <code>-l 5</code> should be about two cores (calculated, not run).</li>
 <li><strong>Use a repaired copy.</strong> <a href="https://github.com/HiGarfield/cpulimit">HiGarfield/cpulimit</a> converts the unit. It held our loop at 25% and at 50% when asked to. It is a small project that you compile yourself, and we have not reviewed its code:</li>
 </ul>
 <div class="code"><pre tabindex="0"><code>git clone https://github.com/HiGarfield/cpulimit
 make -C cpulimit/src cpulimit
 ./cpulimit/src/cpulimit -l 50 -p 12345</code></pre></div>
-<p><strong>Builds have a second problem.</strong> <code>-i</code> should include child processes. On macOS, version 0.2 finds only the direct children. <code>npm run build</code> starts a shell which starts the real work, and that grandchild kept 97% of a core in our test with <code>-l 1 -i</code>. The repaired copy held a grandchild at 26% with <code>-l 25 -i</code>.</p>
+<p><strong>Builds have a second problem.</strong> <code class="flag">-i</code> should include child processes. On macOS, version 0.2 finds only the direct children. <code>npm run build</code> starts a shell which starts the real work, and that grandchild kept 97% of a core in our test with <code>-l 1 -i</code>. The repaired copy held a grandchild at 26% with <code>-l 25 -i</code>.</p>
 
 <h2 id="script">A script that needs no installation</h2>
 <p>cpulimit works by stopping and continuing the process. For a single process you can do that yourself. Save this as <code>slow.sh</code>:</p>
