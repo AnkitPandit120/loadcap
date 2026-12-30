@@ -26,12 +26,14 @@ Leave out what doesn't apply.
   git restore --source="$(git merge-base FETCH_HEAD HEAD)" -- loadcap    # the code as it was before
   .venv/bin/python -m pytest -q tests/unit/test_cli.py                   # the new test has to fail
   git restore loadcap                                                    # the change is back
+  git status --short                                                     # empty; if not, delete the old files it lists
   ```
 
 - [ ] The command itself, [with a temporary coordinator](../CONTRIBUTING.md#try-the-cli-by-hand-optional): the case from the
       issue, one case next to it, and one that must stay as it was.
 - [ ] For a system you don't have, say so. The checks on GitHub cover macOS, Linux and Windows, but not everything on each.
-      For a change in `docs/` alone they check only the links, so follow its commands yourself.
+      For a change in `docs/` alone they check only the website and its links to these files, so follow the commands and links
+      in the text yourself.
 
 ## Write
 
