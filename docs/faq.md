@@ -91,9 +91,10 @@ macOS-only parts are disabled on Linux:
 - **Background priority.** `taskpolicy` does not exist, so throttle level 1 does nothing and Tier 3
   background priority does nothing. Slowing is done by the slices alone
   ([why](architecture.md#background-priority-on-linux)).
-- **GPU utilisation** is not reported (`gpu_pct` is null). GPU leases still count against
-  `mac_gpu_slots`.
 - **Memory footprint** of a job is measured with USS instead of the macOS footprint.
+
+GPU utilisation is reported for AMD cards that expose `gpu_busy_percent` in sysfs; with several cards the highest value
+is shown. If no AMD card can be read, `gpu_pct` is null. GPU leases still count against `mac_gpu_slots`.
 
 Linux support is early; see [ROADMAP.md](ROADMAP.md) for the planned Linux backends.
 
