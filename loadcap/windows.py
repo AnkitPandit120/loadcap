@@ -231,7 +231,7 @@ _owed = {}                  # {pid: {thread id: handle}}: threads of those that 
 _SETTLE_S, _SUSPEND_S, _RESUME_S = 1.0, 5.0, 0.2
 _paused = set()             # the groups that _keep_paused() watches
 _lock = threading.RLock()   # for all four
-_LOOK_S, _LOOK_REST = 0.2, 20
+_LOOK_S, _LOOK_QUIET_S, _LOOK_REST = 0.05, 1.0, 20
 _wake = threading.Event()
 _keeper = None
 
@@ -283,36 +283,41 @@ def _look_again():
 def _keep_paused():
     """Windows starts threads in a suspended process too: its thread pool sees that work waits and nobody does it, so it adds
     one worker after the other, and they run. So as long as a group is paused, look again and again."""
+    wait = None
     while True:
-        _wake.wait()
-        time.sleep(_LOOK_S)
-        t0 = time.monotonic()
+        if _wake.wait(wait):                    # (another group is paused now)
+            _wake.clear()
+            wait = _LOOK_S
+            time.sleep(wait)
+        t0, found = time.monotonic(), False
         with _lock:
             for pgid in list(_paused):
                 try:
-                    _hold_late(pgid)
+                    found = _hold_late(pgid) or found
                 except OSError:
-                    pass                        # (the next look tries again)
-            if not _paused:
-                _wake.clear()
-        time.sleep(_LOOK_REST * (time.monotonic() - t0))        # (with many processes one look takes a while)
+                    found = True                # (the next look tries again)
+            rest = _LOOK_REST * (time.monotonic() - t0)         # (with many processes one look takes a while)
+            wait = max(rest, _LOOK_S if found else min(2 * wait, _LOOK_QUIET_S)) if _paused else None
 
 
 def _hold_late(pgid):
-    """Suspend what has begun to run in a paused group: threads, and processes that such a thread has started."""
-    held, members = _held.get(pgid, {}), group_members(pgid)
+    """Suspend what has begun to run in a paused group: threads, and processes that such a thread has started. -> was there any?"""
+    found, held, members = False, _held.get(pgid, {}), group_members(pgid)
     if members == []:
         _paused.discard(pgid)                   # (it has ended; _resume() closes the handles)
     for pid in members or ():
         if pid in held:
-            if not group_stopped([pid]):
+            if not group_stopped([pid]) and psutil.pid_exists(pid):
+                found = True
                 _suspend_late_threads(pid)
             continue
+        found = True
         h = _OpenProcess(_SUSPEND_RESUME, False, pid)
         if h and _nt.NtSuspendProcess(h) >= 0:
             held[pid] = h
         elif h:
             _CloseHandle(h)
+    return found
 
 
 def _suspend_late_threads(pid):

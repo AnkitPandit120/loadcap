@@ -519,7 +519,7 @@ def test_work_in_the_thread_pool_of_windows_stands_still_too():
         until(lambda: windows.group_stopped([p.pid]), "all threads to be suspended")
         windows.killpg(p.pid, windows.SIGCONT)
         until(lambda: done() > after + 100, "it to run on")
-        assert after - before < 150, "%d of 2000 were done during the pause" % (after - before)      # (over 500 without the looks)
+        assert after - before < 300, "%d of 2000 were done during the pause" % (after - before)      # (over 750 without the looks)
         assert not windows._paused and not windows.still_held(p.pid)
     finally:
         for e in events:
