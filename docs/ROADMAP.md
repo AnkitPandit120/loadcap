@@ -19,7 +19,7 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 
 ## Integrations
 
-- The hook that wraps heavy commands (Codex CLI and Claude Code today) for other agents that support hooks.
+- The hook that wraps heavy commands (Codex CLI, Claude Code and Gemini CLI today) for other agents that support hooks.
 - A VS Code status bar extension.
 
 ## Dashboard
