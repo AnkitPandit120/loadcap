@@ -148,6 +148,9 @@ class TestAmdGpu(unittest.TestCase):
     def test_nvidia_smi_that_can_not_reach_the_driver(self):
         self.nvidia(b"NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver.\n")
         self.assertIsNone(sysmon.gpu_pct())
+        sysmon._gpu_cache["t"] = 0
+        self.nvidia(b"GPU 0 has fallen off the bus\n")      # (a number in a sentence is no reading)
+        self.assertIsNone(sysmon.gpu_pct())
 
     def test_nvidia_smi_failure_is_cached(self):
         for error in (FileNotFoundError(), subprocess.TimeoutExpired("nvidia-smi", 3)):

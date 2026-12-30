@@ -137,7 +137,7 @@ def _linux_nvidia_gpu_pct():
                              capture_output=True, timeout=3).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    values = [int(line) for line in out.split() if line.isdigit()]
+    values = [int(line) for line in out.splitlines() if line.strip().isdigit()]
     return max((v for v in values if v <= 100), default=None)
 
 
