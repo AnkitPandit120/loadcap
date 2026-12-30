@@ -12,8 +12,9 @@ You don't need to have used loadcap before.
    Please take one task at a time. If it doesn't work out, say so and it is free again.
 3. [Set up the project](#development-setup), make the change and add a test that fails without it.
    Only a text in `docs/` or the README? Then you need no setup and no test: use the pencil button of the file on GitHub.
-4. Run the tests named in the issue and `.venv/bin/python -m ruff check .`. You don't need the full suite: GitHub runs it
-   on your pull request. The first time, those checks wait until a maintainer has started them.
+4. Run the tests named in the issue and `.venv/bin/python -m ruff check .`. If the issue names no test file, look in
+   `tests/unit/` for one about the same part, or add one. You don't need the full suite: GitHub runs it on your pull request.
+   The first time, those checks wait until a maintainer has started them.
 5. If users will notice the change, add a line under `Unreleased` in `CHANGELOG.md` and end it with
    `Thanks to @your-username (#123).` The number is that of your pull request: add it once it is open, or leave it to us.
    You are named in the release notes too.
@@ -86,7 +87,7 @@ In one terminal start a temporary coordinator. Leave it running while you try th
 It has a temporary home and prints its URL. Ctrl-C stops it.
 
 In a second terminal in the repository root, replace the sample path with the path after
-`home` in the first terminal's output. If 7801 is busy, choose another free port in both commands.
+`home` in the first terminal's output, without the bracket at the end. If 7801 is busy, choose another free port in both commands.
 
 ```bash
 env -u LOADCAP_URL LOADCAP_PORT=7801 LOADCAP_HOME="/path/from/first/terminal" .venv/bin/loadcap status
