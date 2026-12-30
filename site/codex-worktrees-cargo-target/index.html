@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/codex-worktrees-cargo-target/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -69,7 +69,7 @@ du -sh ~/.codex/sessions</code></pre></div>
 <p>In a worktree you want to keep, remove only the build output. The first line shows what would go, the second does it:</p>
 <div class="code"><pre tabindex="0"><code>cargo clean --dry-run
 cargo clean</code></pre></div>
-<p>To remove whole worktrees, archive their chats in the app or lower the limit under Settings, Worktrees. By default the app <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">keeps the 15 most recent ones</a> and saves a snapshot of the work before it deletes one. A folder you delete by hand has no such snapshot.</p>
+<p>To remove whole worktrees, archive their chats in the app or lower the limit under Settings, Worktrees. By default the app <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">keeps the 15 most recent ones</a> and saves a snapshot of the work before it deletes one. A folder you delete by hand has no such snapshot: <a href="/loadcap/git-worktrees-disk-space/#remove">check it for work first</a>.</p>
 
 <h2 id="shared">Why one shared target folder is a trap</h2>
 <p>Setting <code>CARGO_TARGET_DIR</code> to the same folder everywhere is the usual advice. Three things go wrong.</p>
@@ -99,9 +99,9 @@ Caused by:
 <p>APFS, the file system of the Mac, can copy a folder without copying its data. Only what changes later takes new space. Run this in a new worktree, after a build in your main checkout:</p>
 <div class="code"><pre tabindex="0"><code>main=$(git worktree list --porcelain |
   sed -n '1s/^worktree //p')
-cp -c -R "$main/target" . &amp;&amp; cargo clean --workspace
-cargo build</code></pre></div>
-<p>Keep the <code>cargo clean --workspace</code>. It removes the output of your own packages and leaves the dependencies. Without it, the clone has the same trap as a shared folder: in our test, the program printed the text of the other worktree.</p>
+cp -c -R "$main/target" . &amp;&amp; cargo clean --workspace &amp;&amp;
+  cargo build</code></pre></div>
+<p>Keep the <code>cargo clean --workspace</code>. It removes the output of your own packages and leaves the dependencies. Without it, the clone has the same trap as a shared folder: in our test, the program printed the text of the other worktree. The option needs Cargo 1.93 or newer. With an older one, run <code>cargo clean -p</code> with the name of each of your packages.</p>
 <p>We measured on an empty disk image, with a small program that uses <code>regex</code>, <code>serde</code> and <code>serde_json</code>:</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">New worktree</th><th scope="col">Extra disk space</th><th scope="col">First build</th></tr></thead>

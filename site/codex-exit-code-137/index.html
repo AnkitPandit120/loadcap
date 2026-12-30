@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/codex-exit-code-137/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -84,13 +84,16 @@ sh -c 'kill -9 $$' | tail -1; echo $?</code></pre></div>
 <p>Do this outside Codex. In the default sandbox on a Mac, we got <code>Operation not permitted</code> from <code>ps</code>, <code>top</code> and <code>sysctl vm.swapusage</code>, and <code>log</code> said <code>Cannot run while sandboxed</code>. Only <code>memory_pressure -Q</code> worked.</p>
 
 <h3>On a Mac</h3>
-<p>When macOS kills for memory, it writes a report whose name begins with <code>JetsamEvent</code>. List the newest and compare the time:</p>
-<div class="code"><pre tabindex="0"><code>ls -lt /Library/Logs/DiagnosticReports | grep Jetsam | head -3</code></pre></div>
+<p>When macOS kills for memory, it writes a report whose name begins with <code>JetsamEvent</code>. macOS moves older ones to a subfolder, <code>Retired</code>, so search both and compare the time:</p>
+<div class="code"><pre tabindex="0"><code>ls -ltR /Library/Logs/DiagnosticReports | grep Jetsam | head -5</code></pre></div>
 <p>This prints what was killed in the newest one, why, and its size:</p>
 <div class="code"><pre tabindex="0"><code>python3 - &lt;&lt;'END'
 import glob, json, os
 files = glob.glob(
-    "/Library/Logs/DiagnosticReports/JetsamEvent-*.ips")
+    "/Library/Logs/DiagnosticReports/**/JetsamEvent-*.ips",
+    recursive=True)
+if not files:
+    raise SystemExit("No JetsamEvent report")
 newest = max(files, key=os.path.getmtime)
 body = json.loads(open(newest).read().split("\n", 1)[1])
 page = body["memoryStatus"]["pageSize"]
@@ -137,7 +140,7 @@ or test into another command.</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- cargo test -j 2</code></pre></div>
 <p>It works in Codex’s default sandbox if you start it once outside with <code>loadcap start</code>. It cannot save a single command that is too big for the machine, and it does not see the limit of a container.</p>
 </section>
-<p class="meta">Checked on 28 December 2026 with Codex CLI 0.180.0 on macOS 27.2: every command except <code>dmesg</code>, which we checked on Ubuntu 26.04 for the general guide. Codex’s own limits are from its source code for that version.</p>
+<p class="meta">Checked on 28 December 2026 with Codex CLI 0.180.0 on macOS 27.2: every command except <code>dmesg</code>, which we checked on Ubuntu 26.04 for the general guide. The search for memory reports was checked again on 29 December. Codex’s own limits are from its source code for that version.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/see-what-is-using-memory-mac/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-25",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -85,7 +85,7 @@ sysctl vm.swapusage
 sysctl kern.memorystatus_vm_pressure_level</code></pre></div>
 <ul>
 <li>The first prints the percentage of memory that is still available.</li>
-<li>The second prints how much swap is in use. A steady number is fine. A number that climbs while you work is the reason the Mac feels slow.</li>
+<li>The second prints how much swap is in use. A steady number is fine. A number that climbs while you work is the reason the Mac feels slow, and can end with <a href="/loadcap/mac-out-of-application-memory/">“Your system has run out of application memory”</a>.</li>
 <li>The third prints 1 for normal, 2 for warning and 4 for critical.</li>
 </ul>
 <p>The same information is in the Memory tab of Activity Monitor, as the memory pressure graph. Apple explains <a href="https://support.apple.com/guide/activity-monitor/view-memory-usage-actmntr1004/mac">what each value means</a>.</p>

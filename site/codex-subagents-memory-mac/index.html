@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/codex-subagents-memory-mac/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -58,7 +58,7 @@
 <p>Look at what Codex has started before you blame Codex. There are three usual suspects: <strong>builds and tests</strong> that several subagents run at once, <strong>MCP servers</strong> that were started more than once, and <strong>leftovers</strong> of an earlier session. Update Codex, cap the subagents, and make heavy commands take turns.</p>
 </div>
 
-<h2>See what belongs to Codex</h2>
+<h2 id="processes">See what belongs to Codex</h2>
 <p>Run this in a normal terminal while the Mac is slow. It adds up the processes below each running <code>codex</code>:</p>
 <div class="code"><pre tabindex="0"><code>ps -axo pid=,ppid=,rss=,comm= | awk '
   { p = $1; up[p] = $2; mem[p] = $3
@@ -92,7 +92,7 @@ codex 7716: sleep x1, 1 MB</code></pre>
 <p>Set a limit in <code>~/.codex/config.toml</code>. It does not count the main thread:</p>
 <div class="code"><pre tabindex="0"><code>[agents]
 max_concurrent_threads_per_session = 2</code></pre></div>
-<p>Without it, Codex <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">chooses the number</a>. The limit is per session: three open sessions with two subagents each can still run nine commands at once. In the CLI, <code>/subagents</code> shows the ones in this session. Ask Codex to close those that are finished.</p>
+<p>Without it, Codex <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">chooses the number</a>. The limit is per session: three open sessions with two subagents each can still run nine commands at once. In the CLI, <code>/subagents</code> shows the ones in this session. Ask Codex to close those that are finished. Using Claude Code? <a href="/loadcap/claude-code-subagents-memory/">Its limits are here</a>.</p>
 
 <h2 id="mcp">Stop paying for the same MCP server twice</h2>
 <p>Subagents <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">inherit the MCP servers</a> of the main thread. People have reported a new set of server processes for each session, up to <a href="https://github.com/openai/codex/issues/38537">490 processes in one case</a>.</p>
@@ -110,6 +110,7 @@ codex -c mcp_servers.docs.enabled=false</code></pre></div>
 <p>If a session ends and its helpers do not, macOS makes them children of process 1. List those, with their age and memory in KB:</p>
 <div class="code"><pre tabindex="0"><code>ps -axo pid,ppid,etime,rss,command |
   awk '$2 == 1' | grep -iE 'codex|mcp'</code></pre></div>
+<p>Old MCP servers can instead stay below a <code>codex</code> that still runs, as in reports about <a href="https://github.com/openai/codex/issues/30408">the desktop app</a> and <a href="https://github.com/openai/codex/issues/38537">the VS Code extension</a>. This list misses those; the <a href="#processes">first command</a> counts them.</p>
 <p>Parent 1 is normal for apps and background services. A server can also be shared by other sessions. <a href="/loadcap/coding-agent-left-processes-running/">Check the command, folder and process group before you stop a helper</a>.</p>
 <p>In the CLI, <code>/ps</code> lists background terminals and <code>/stop</code> ends all of them in the current session.</p>
 

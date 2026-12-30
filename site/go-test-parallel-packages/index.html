@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/",
   "image": "https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -82,7 +82,13 @@
 </ul>
 
 <h2 id="killed">When the error says “signal: killed”</h2>
-<p>Check the line just before the failure. If it names <code>compile</code> or <code>link</code>, lowering <code>-parallel</code> cannot help that step. Try a build on its own:</p>
+<p>Look at what stands before those words. We killed a compiler, then a test program:</p>
+<pre tabindex="0"><code>x/big: /…/darwin_arm64/compile: signal: killed
+FAIL	x/big [build failed]
+
+signal: killed
+FAIL	x/a	0.059s</code></pre>
+<p>If the line names <code>compile</code> or <code>link</code>, that package’s tests had not started, and <code>-parallel</code> does not limit that step. Tests of other packages may have been running beside it. Try a build on its own:</p>
 <div class="code"><pre tabindex="0"><code>go build -p 1 ./...</code></pre></div>
 <p>That skips test files. To compile and link tests for one package without running them, change to its directory. Choose an unused output name in place of <code>probe.test</code>:</p>
 <div class="code"><pre tabindex="0"><code>go test -c -o ./probe.test .</code></pre></div>
@@ -98,7 +104,7 @@
   go test -p 2 -parallel 1 ./...</code></pre></div>
 <p>The reservation cannot make a single link smaller or keep two tests from writing to the same database. Use separate databases or <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a shared lock</a> if they must take turns.</p>
 </section>
-<p class="meta">Commands checked with Go 1.27.5 on macOS 27.2.1, 26 December 2026.</p>
+<p class="meta">Commands checked with Go 1.27.5 on macOS 27.2.1, 26 and 29 December 2026.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

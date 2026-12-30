@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/limit-memory-cpu-linux-command/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -80,13 +80,12 @@
 <p><code>CPUQuota</code> limits time, not the number of cores. On our machine with 4 cores <code>nproc</code> still said 4 with <code>CPUQuota=200%</code>. A tool that goes by that starts as many workers as before, each slower and each with its own memory. Some do look at the limit: Go <a href="https://go.dev/doc/go1.25">since 1.25</a>, and in our test <code>os.availableParallelism()</code> in Node 22.23 said 2. Lower <a href="/loadcap/build-tools-use-fewer-cores/">the tool’s job count</a> as well.</p>
 
 <h2 id="check">Check that the limits are really on</h2>
-<p>systemd can accept a limit that it is not able to apply. Give the command a name, and ask from a second terminal while it runs:</p>
+<p>systemd can accept a limit that it is not able to apply. Give the command a name:</p>
 <div class="code"><pre tabindex="0"><code>systemd-run --user --scope --unit=mybuild \
   -p MemoryMax=4G -p CPUQuota=200% \
-  npm run build
-
-# second terminal
-g=$(systemctl --user show \
+  npm run build</code></pre></div>
+<p>While it runs, ask from a second terminal:</p>
+<div class="code"><pre tabindex="0"><code>g=$(systemctl --user show \
   -P ControlGroup mybuild.scope)
 cat "/sys/fs/cgroup$g/memory.max"
 cat "/sys/fs/cgroup$g/cpu.max"</code></pre></div>
@@ -129,9 +128,8 @@ systemctl --user daemon-reexec</code></pre></div>
 </ul>
 
 <h2>Why not ulimit -v?</h2>
-<div class="code"><pre tabindex="0"><code># in KiB, only inside the brackets
-( ulimit -v 4000000; ./program )</code></pre></div>
-<p>It works without systemd, but it limits something else, the <a href="https://man7.org/linux/man-pages/man2/setrlimit.2.html">address space of each process</a>:</p>
+<div class="code"><pre tabindex="0"><code>( ulimit -v 4000000; ./program )</code></pre></div>
+<p>The number is in KiB, and the brackets keep the limit out of the rest of your terminal. It works without systemd, but it limits something else, the <a href="https://man7.org/linux/man-pages/man2/setrlimit.2.html">address space of each process</a>:</p>
 <ul>
 <li>It counts memory that is only reserved. Node reserves 10 GB of addresses for WebAssembly, so with <code>ulimit -v 5000000</code> even a tiny WebAssembly memory fails with “could not allocate memory” (<a href="https://github.com/nodejs/node/commit/fb85d38e80">Node’s own example</a>).</li>
 <li>It counts per process. Eight workers may use eight times the limit.</li>
@@ -139,12 +137,14 @@ systemctl --user daemon-reexec</code></pre></div>
 <p>It suits a single program written in C or a similar language. <code>ulimit -m</code> looks like the right option, but Linux has ignored it since version 2.4.30: with <code>ulimit -m 1000</code> our program still got 500 MB.</p>
 
 <h2>Only the CPU</h2>
-<div class="code"><pre tabindex="0"><code>taskset -c 0-3 make -j4   # only on cores 0 to 3
-nice -n 19 make -j4       # all cores, but others go first</code></pre></div>
+<p>Only on cores 0 to 3:</p>
+<div class="code"><pre tabindex="0"><code>taskset -c 0-3 make -j4</code></pre></div>
+<p>On all cores, but other programs go first:</p>
+<div class="code"><pre tabindex="0"><code>nice -n 19 make -j4</code></pre></div>
 <p><a href="https://man7.org/linux/man-pages/man1/taskset.1.html"><code>taskset</code></a> needs no systemd and no special rights. A tool that asks which cores it may use, as <code>nproc</code> does, then starts fewer workers by itself.</p>
 
 <h2>On a Mac</h2>
-<p>None of this exists on macOS. See <a href="/loadcap/limit-cpu-of-a-build-macos/">limiting the CPU</a> and <a href="/loadcap/limit-memory-of-a-process-macos/">limiting the memory</a> there.</p>
+<p>Of all this, only <code>nice</code> works on macOS. See <a href="/loadcap/limit-cpu-of-a-build-macos/">limiting the CPU</a> and <a href="/loadcap/limit-memory-of-a-process-macos/">limiting the memory</a> there.</p>
 
 <section class="with">
 <h2>Where loadcap fits</h2>

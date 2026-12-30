@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/coding-agent-left-processes-running/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -55,7 +55,7 @@
 <main id="main" class="guide"><article>
 <h1>Codex or Claude Code left a process running</h1>
 <div class="answer">
-<p><strong>Port 3000 already in use?</strong> Run <code>lsof -nP -iTCP:3000 -sTCP:LISTEN</code> in your terminal. Match the listener’s command, folder and start time to the agent’s task. Stop it from the session that started it if you can. Then repeat the port check. Never kill every <code>node</code> process to free one port.</p>
+<p><strong>Port 3000 already in use?</strong> Run <code>lsof -nP -iTCP:3000 -sTCP:LISTEN</code> in your terminal. Match the listener’s command, folder and start time to the agent’s task. Stop it from the session that started it if you can, otherwise with <code>kill</code> and its process ID. Then repeat the port check. Never kill every <code>node</code> process to free one port.</p>
 </div>
 
 <h2>Check the original session first</h2>
@@ -114,9 +114,12 @@ verify cleanup, tell me what to check.</code></pre></div>
 
 <section class="with">
 <h2>Where loadcap fits</h2>
-<p>Our open-source tool <a href="/loadcap/">loadcap</a> has a read-only check, <code>loadcap leftovers</code>. It looks for known programs whose parent exited. It flagged Vite, Chromium and our stand-ins for a Vitest watcher and an MCP server as possible leftovers. It missed a stand-in for <code>esbuild --service</code>. A server with a live agent parent also stays off the list. Check the port separately.</p>
+<p>Our open-source tool <a href="/loadcap/">loadcap</a> can look for them on macOS and Linux:</p>
+<div class="code"><pre tabindex="0"><code>loadcap leftovers
+loadcap leftovers --stop</code></pre></div>
+<p>The first command only lists known programs whose parent exited, with the evidence. The second asks, then ends those that are certainly left over. A “maybe” stays unless you add its ID. In our test, stand-ins for Vite, a Vitest watcher and an MCP server were listed as “maybe”. The reasons are printed too, such as an age below 10 minutes or an agent still open in the same folder. One for <code>esbuild --service</code> was missed. A server whose agent still runs is not listed either, so check the port separately.</p>
 </section>
-<p class="meta">Commands checked on 28 December 2026 on macOS 27.2.1 with Node 24.22.2, Vite 6.4.1 and headless Chromium. Linux commands were not run. Agent commands are from the linked documentation. No model session was started.</p>
+<p class="meta">Commands checked on 28 December 2026 on macOS 27.2.1 with Node 24.22.2, Vite 6.4.1 and headless Chromium. Linux commands were not run. Agent commands are from the linked documentation. No model session was started. <code>loadcap leftovers</code> was run again with version 0.5.0 on 29 December.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

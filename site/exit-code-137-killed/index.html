@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/exit-code-137-killed/",
   "image": "https://ibrahem-al.github.io/loadcap/exit-code-137-killed/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -70,7 +70,7 @@
 </tbody></table></div>
 <p>Python’s <code>subprocess</code> shows the same event as return code <code>-9</code>.</p>
 
-<p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>. Gradle says that its <a href="/loadcap/gradle-daemon-disappeared/">build daemon disappeared</a>. If a coding agent ran the command, see <a href="/loadcap/codex-exit-code-137/">exit code 137 in Codex</a>.</p>
+<p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>. Gradle says that its <a href="/loadcap/gradle-daemon-disappeared/">build daemon disappeared</a>. Cargo reports <a href="/loadcap/rust-linker-out-of-memory/">“ld terminated with signal 9”</a>. If a coding agent ran the command, see <a href="/loadcap/codex-exit-code-137/">exit code 137 in Codex</a>.</p>
 
 <h2>On Linux: ask the kernel</h2>
 <div class="code"><pre tabindex="0"><code>sudo dmesg -T | grep -i 'killed process'
@@ -104,14 +104,14 @@ sudo journalctl -k | grep -i 'killed process'   # same</code></pre></div>
 <p>If memory runs out badly enough, the runner can disappear and take that step with it. In a first attempt at <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">our own benchmark</a>, six of eight overloaded runners shut down in the middle of the job.</p>
 
 <h2>On a Mac</h2>
-<p>The number means the same, and zsh prints <code>zsh: killed</code>. But macOS compresses memory and uses swap first, so a shortage normally shows up as <a href="/loadcap/see-what-is-using-memory-mac/">a slow Mac</a> or a window saying that your system has run out of application memory.</p>
+<p>The number means the same, and zsh prints <code>zsh: killed</code>. But macOS compresses memory and uses swap first, so a shortage normally shows up as <a href="/loadcap/see-what-is-using-memory-mac/">a slow Mac</a> or a window saying that <a href="/loadcap/mac-out-of-application-memory/">your system has run out of application memory</a>.</p>
 <p>If a command is killed <strong>the moment it starts</strong>, suspect its code signature instead. On Apple silicon, macOS ends a program whose file no longer matches its signature. We changed one byte of a small program, and it died with 137. Check yours:</p>
 <div class="code"><pre tabindex="0"><code>codesign -v ./my-tool</code></pre></div>
 <p>If this prints <code>invalid signature</code>, build or download the file again. If it prints nothing and you had copied a new version over the old one, delete the file and copy it once more: Apple describes how <a href="https://developer.apple.com/documentation/security/updating-mac-software">overwriting a signed file in place</a> causes this.</p>
 
 <h2>Fix it when memory was the reason</h2>
 <h3>Start fewer workers</h3>
-<p>This is usually the cheapest fix. Build tools and test runners start about one worker per core and do not look at free memory. Here is <a href="/loadcap/limit-test-and-build-workers/">the flag for each tool</a>.</p>
+<p>This is usually the cheapest fix. Build tools and test runners start about one worker per core and do not look at free memory. Here is <a href="/loadcap/limit-test-and-build-workers/">the flag for each tool</a>, and <a href="/loadcap/make-ninja-out-of-memory/">how many <code>make</code> or Ninja jobs fit</a>.</p>
 <h3>Do not raise the Node heap</h3>
 <p>Many answers to “Killed” suggest a larger <code>--max-old-space-size</code>. That helps with a different error. It allows Node to use <em>more</em> memory, so the kernel steps in sooner. In a container limited to 512 MB, the same script died with 137 when we allowed a 4096 MB heap, and with Node’s own, readable error when we did not. <a href="/loadcap/javascript-heap-out-of-memory/">How to tell the two apart</a>.</p>
 <h3>Run heavy steps one after another</h3>

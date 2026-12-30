@@ -52,10 +52,14 @@
   <section class="hero">
     <h1><span>Your agents all build at once.</span> <span>loadcap makes them take turns.</span></h1>
     <div>
-      <p class="lede">Put <code>loadcap run</code> in front of builds and tests in separate terminals. Two small jobs can run together. If the next one won’t fit, it waits and tells you why.</p>
+      <p class="lede">A free local queue for the builds and tests that Codex, Claude Code and other coding agents start. With <code>loadcap run --</code> in front, a command starts once it fits beside the others. Until then it waits and tells you why.</p>
+      <div class="get">
+<div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
+        <p>macOS with Homebrew. On Linux or Windows, <a href="#install">use pipx or uv</a>.</p>
+      </div>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/Ibrahem-al/loadcap">View loadcap on GitHub</a>
-        <a class="btn" href="#install">Install it</a>
+        <a class="btn primary" href="#install">Try it</a>
+        <a class="btn" href="https://github.com/Ibrahem-al/loadcap">View on GitHub</a>
       </div>
     </div>
     <div class="plate">
@@ -99,6 +103,17 @@
     <figcaption>An example, not a measurement: five jobs, drawn by the memory they need and the time they take. Waiting has a price: jobs that would have fit side by side finish later.</figcaption>
   </figure>
 
+  <section class="sec split" aria-labelledby="rec-h">
+    <div>
+      <h2 id="rec-h">Watch a build wait</h2>
+      <p>Real output, in real time. A script starts one command in each of three git worktrees, as three agents would. loadcap has 8 cores to share and each command asks for 4, so agent 3 waits, says why, and starts by itself when a job ends.</p>
+    </div>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/readme-demo-dark.svg">
+      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="648" loading="lazy" alt="Agents 1 and 2 hold 4 cores each and run their tests. Agent 3 prints that it is queued, what it waits for and which job holds the cores. When a job ends, its build starts by itself.">
+    </picture>
+  </section>
+
   <section class="sec split" aria-labelledby="bench-h">
     <div>
       <h2 id="bench-h">Measured on Linux</h2>
@@ -127,17 +142,6 @@
     </figure>
   </section>
 
-  <section class="sec split" aria-labelledby="rec-h">
-    <div>
-      <h2 id="rec-h">Watch a build wait</h2>
-      <p>Real output, in real time. A script starts one command in each of three git worktrees, as three agents would. loadcap has 8 cores to share and each command asks for 4, so agent 3 waits, says why, and starts by itself when a job ends.</p>
-    </div>
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/readme-demo-dark.svg">
-      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="648" loading="lazy" alt="Agents 1 and 2 hold 4 cores each and run their tests. Agent 3 prints that it is queued, what it waits for and which job holds the cores. When a job ends, its build starts by itself.">
-    </picture>
-  </section>
-
   <section class="sec split" id="install" aria-labelledby="inst-h">
     <div>
       <h2 id="inst-h">Install</h2>
@@ -149,7 +153,7 @@
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap
 loadcap start
 loadcap doctor</code></pre></div>
-        <p>On Linux, or without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
+        <p>On Linux or Windows, or without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
         <p><code>loadcap doctor</code> starts two short jobs, and the second waits for the first. <code>loadcap shutdown</code> ends the trial.</p>
         <p>To keep it, run <code>loadcap init</code>: it starts loadcap at every login. Run it again after an upgrade (<code>brew upgrade loadcap</code>, <code>pipx upgrade loadcap</code> or <code>uv tool upgrade loadcap</code>).</p>
       </div>
@@ -167,7 +171,7 @@ loadcap agents install --cursor .</code></pre></div>
         <p>They write to <code>~/.codex/AGENTS.md</code>, to <code>~/.claude/CLAUDE.md</code> and a skill, to <code>~/.gemini/GEMINI.md</code>, and to this project’s Cursor rules. <code>loadcap init</code> asks about this in a terminal. If you said no, run the matching line. Then start a new session. loadcap backs up existing instructions before adding its rules. <code>loadcap agents uninstall --all</code> removes the Codex, Claude Code and Gemini blocks. For Cursor, run <code>loadcap agents uninstall --cursor .</code> in each project. Details: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md">agent integration</a>.</p>
         <p>Agents forget rules. For Codex and Claude Code, a hook can put <code>loadcap run</code> in front of heavy commands for them:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
-        <p>Review and trust the hook in Codex. Its <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">default sandbox</a> can queue commands if the coordinator is already running. <code>loadcap doctor</code> tries the queue and the hook and says what is missing. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
+        <p>Codex skips the hook until you trust it: it asks at its next start, or open <code>/hooks</code>. In Codex’s <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">default sandbox</a>, commands can queue only if loadcap is already running. <code>loadcap doctor</code> tries the queue and the hook and says what is missing. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
         <p>To let an agent ask how busy the machine is, connect the <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server">MCP server</a>: <code>codex mcp add loadcap -- loadcap mcp</code>.</p>
       </div>
     </div>
@@ -210,24 +214,32 @@ loadcap agents install --cursor .</code></pre></div>
     <li><a href="/loadcap/build-queue-for-coding-agents/">Which build queue should coding agents share?</a><p>Eight tools tested with three jobs, a failed command and the Codex sandbox.</p></li>
     <li><a href="/loadcap/mac-slow-parallel-coding-agents/">Codex or Claude Code slows your Mac to a crawl</a><p>Is it the agent itself, or the builds it starts? They need different fixes.</p></li>
     <li><a href="/loadcap/coding-agent-left-processes-running/">Codex or Claude Code left a process running</a><p>Find what holds port 3000 and stop a server or watcher without closing another project.</p></li>
+    <li><a href="/loadcap/claude-code-subagents-memory/">Many Claude Code subagents make the computer slow</a><p>What 16 of them cost, measured. How to run fewer at once and keep builds out of subagents.</p></li>
     <li><a href="/loadcap/codex-subagents-memory-mac/">Codex subagents fill your Mac’s memory</a><p>Builds, repeated MCP servers or leftovers: see which it is, then limit it.</p></li>
     <li><a href="/loadcap/xcodebuild-parallel-agents/">When two agents build the same app with xcodebuild</a><p>Separate DerivedData folders, limit test runners and spot a SwiftPM lock.</p></li>
     <li><a href="/loadcap/codex-worktrees-cargo-target/">Cargo in Codex worktrees: a full disk, waiting builds and tests that lie</a><p>Why one shared <code>target</code> folder is a trap, and how to clone one for almost no space.</p></li>
     <li><a href="/loadcap/codex-exit-code-137/">Exit code 137 in Codex: who killed the command?</a><p>Memory, a timeout or the sandbox, and why Codex cannot tell you.</p></li>
     <li><a href="/loadcap/git-worktrees-parallel-agents/">Run several coding agents in git worktrees</a><p>Ports, <code>.env</code> files, <code>node_modules</code>, disk space and builds: what a worktree does not separate.</p></li>
+    <li><a href="/loadcap/git-worktrees-disk-space/">Git worktrees fill the disk: what you can safely delete</a><p>Which worktrees still hold work, and how to clear <code>node_modules</code> and builds without losing <code>.env</code>.</p></li>
     <li><a href="/loadcap/exit-code-137-killed/">“Killed” and exit code 137: find out why your build died</a><p>How to check on Linux, in Docker, in GitHub Actions and on a Mac, and what to change.</p></li>
     <li><a href="/loadcap/gradle-daemon-disappeared/">“Gradle build daemon disappeared unexpectedly”</a><p>Who ended it, why more <code>-Xmx</code> can make it worse, and what <code>gradlew --stop</code> does to other builds.</p></li>
     <li><a href="/loadcap/address-already-in-use-parallel-tests/">Tests fail with “address already in use” when two runs overlap</a><p>Free ports, one database for each checkout, and how Playwright can test the wrong one.</p></li>
     <li><a href="/loadcap/fork-resource-temporarily-unavailable/">“fork: Resource temporarily unavailable” and “too many open files”</a><p>Which limit is full, and why <code>ulimit</code> often changes nothing.</p></li>
     <li><a href="/loadcap/javascript-heap-out-of-memory/">JavaScript heap out of memory in next build, tsc or Vite</a><p>Raise the limit safely, and know when the flag does nothing.</p></li>
+    <li><a href="/loadcap/next-build-out-of-memory/">next build is killed or runs out of memory</a><p>Which step ran out, why its workers ignore the heap flag, and which setting helps.</p></li>
     <li><a href="/loadcap/see-what-is-using-memory-mac/">See what is using memory on a Mac, from the terminal</a><p>Why <code>ps</code> and Activity Monitor disagree, and which number to believe.</p></li>
+    <li><a href="/loadcap/mac-out-of-application-memory/">“Your system has run out of application memory” during a build</a><p>Full disk or too many workers, what to stop first, and why not to delete swap files.</p></li>
     <li><a href="/loadcap/limit-cpu-of-a-build-macos/">Limit the CPU usage of a process on macOS</a><p><code>taskpolicy</code>, <code>nice</code> and <code>cpulimit</code>, measured. Homebrew’s cpulimit does not work on Apple silicon.</p></li>
     <li><a href="/loadcap/limit-memory-of-a-process-macos/">Limit the memory of a process on macOS</a><p>Why <code>ulimit -v</code> fails, and what to use instead.</p></li>
     <li><a href="/loadcap/limit-memory-cpu-linux-command/">Limit the memory and CPU of a command on Linux, without Docker</a><p>One <code>systemd-run</code> line, how to check that it is really on, and what <code>ulimit -v</code> gets wrong.</p></li>
     <li><a href="/loadcap/build-tools-use-fewer-cores/">Make cargo, Gradle, xcodebuild or make use fewer cores</a><p>The option for each of twelve tools, for one build or for every build.</p></li>
+    <li><a href="/loadcap/make-ninja-out-of-memory/">make -j or Ninja runs out of memory</a><p>How many compile and link jobs fit, and why <code>-j4</code> can start twelve.</p></li>
     <li><a href="/loadcap/limit-test-and-build-workers/">Limit workers in test runs and builds</a><p>Flags and defaults for pytest-xdist, Cargo, Go, Next.js, Playwright, Vitest and Jest.</p></li>
+    <li><a href="/loadcap/monorepo-concurrency-turbo-nx-pnpm/">Turborepo, Nx and pnpm: limit tasks across all terminals</a><p>Two runs double every limit. What to set, and the one limit that runs can share.</p></li>
     <li><a href="/loadcap/cargo-build-directory-lock/">Why Cargo waits for a file lock on the build directory</a><p>How to find the other build and when a separate target directory can make memory use worse.</p></li>
+    <li><a href="/loadcap/rust-linker-out-of-memory/">Cargo runs out of memory while linking</a><p>Whether the linker or <code>rustc</code> was killed, and what LLD, less debug info and <code>-j</code> save, measured.</p></li>
     <li><a href="/loadcap/pytest-xdist-worker-crashed/">Why pytest-xdist workers crash or run out of memory</a><p>What “node down” tells you, and why a session fixture can run more than once.</p></li>
+    <li><a href="/loadcap/playwright-workers-flaky-timeouts/">Playwright tests time out or crash when many run at once</a><p>Slow a page down on purpose, pick a worker count and retry failures alone at the end.</p></li>
     <li><a href="/loadcap/jest-vitest-worker-memory/">Jest worker killed or Vitest out of memory</a><p>Separate parallel files, concurrent tests in one file and two suites running at once.</p></li>
     <li><a href="/loadcap/go-test-parallel-packages/">Why go test -parallel 1 still runs packages in parallel</a><p>How to tell whether a build, several test packages or tests inside one package are competing for memory.</p></li>
     </ul>

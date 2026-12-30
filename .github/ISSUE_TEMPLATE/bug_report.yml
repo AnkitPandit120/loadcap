@@ -34,6 +34,7 @@ body:
         - macOS (Apple Silicon)
         - macOS (Intel)
         - Linux
+        - Windows
         - Other
     validations:
       required: true
@@ -41,7 +42,7 @@ body:
     id: os-version
     attributes:
       label: OS version
-      description: For example the macOS version, or the Linux distribution and kernel (`uname -r`).
+      description: For example the macOS version, the Linux distribution and kernel (`uname -r`), or what `winver` shows on Windows.
     validations:
       required: true
   - type: input
@@ -70,8 +71,8 @@ body:
     attributes:
       label: Relevant coordinator log lines
       description: |
-        From `~/.loadcap/logs/coordinator.log` (on macOS and Linux alike, also under the launchd agent or
-        the systemd user unit). Only the lines around the problem, please.
+        From `~/.loadcap/logs/coordinator.log` (also under the launchd agent or the systemd user unit; on
+        Windows `%USERPROFILE%\.loadcap\logs\coordinator.log`). Only the lines around the problem, please.
       render: text
     validations:
       required: false
