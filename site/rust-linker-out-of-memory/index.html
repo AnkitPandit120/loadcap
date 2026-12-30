@@ -16,10 +16,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#00463c">
 <link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/loadcap/assets/site.css">
 <script src="/loadcap/assets/site.js" defer></script>
 <script type="application/ld+json">
@@ -44,7 +43,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
   <nav aria-label="Main">
     <a href="/loadcap/#install">Install</a>
     <a href="/loadcap/#how">How it works</a>
@@ -52,13 +51,29 @@
     <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
   </nav>
 </div></header>
-<main id="main" class="guide"><article>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
 <h1>Cargo runs out of memory while linking</h1>
 <div class="answer">
 <p><code>ld terminated with signal 9 [Killed]</code> usually means that Linux ran out of memory and ended the linker. Run the command again with <code>-j 1</code>, so that only one program is linked at a time. Then check which linker you use: for our test program, <strong>GNU ld needed 1.2 GB of its own memory and LLD 0.3 GB</strong>.</p>
 </div>
-
-<h2>Was it the linker or the compiler?</h2>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#was-it-the-linker-or-the">Was it the linker or the compiler?</a></li>
+<li><a href="#which">See which linker you use</a></li>
+<li><a href="#what-each-change-saves">What each change saves</a></li>
+<li><a href="#tests">Link fewer programs at once</a></li>
+<li><a href="#lto">In a release build, look at LTO</a></li>
+<li><a href="#on-a-mac">On a Mac</a></li>
+<li><a href="#several-checkouts-or-agents">Several checkouts or agents</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="was-it-the-linker-or-the">Was it the linker or the compiler?</h2>
 <p>The end of the message tells you. They need different fixes.</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Message</th><th scope="col">What was killed</th><th scope="col">Try first</th></tr></thead>
@@ -77,7 +92,7 @@
 rustflags = ["-Clink-arg=-fuse-ld=lld"]   # or mold</code></pre></div>
 <p>Cargo builds everything again after this change. If the environment variable <code>RUSTFLAGS</code> is set, <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags">Cargo ignores this entry</a>, so run <code>readelf</code> again to see that it worked.</p>
 
-<h2>What each change saves</h2>
+<h2 id="what-each-change-saves">What each change saves</h2>
 <p>We linked one program for x86-64 Linux: a small web server with <code>axum</code>, <code>reqwest</code> and <code>wasmtime</code>, 303 MB as a debug build. These are the peaks of the linker’s own memory. Mapped files come on top. With them, the first row is 1492 MB for GNU ld, 1348 MB for LLD and 1298 MB for mold. When memory is short, the system can drop mapped files or write them to disk. The linker’s own memory can only go to swap, if there is any.</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Debug build</th><th scope="col">GNU ld</th><th scope="col">LLD</th><th scope="col">mold</th></tr></thead>
@@ -115,19 +130,21 @@ cargo test</code></pre></div>
 </tbody></table></div>
 <p>To try a build without changing the project: <code>CARGO_PROFILE_RELEASE_LTO=thin cargo build --release</code>.</p>
 
-<h2>On a Mac</h2>
+<h2 id="on-a-mac">On a Mac</h2>
 <p>Apple’s linker leaves the debug information in the object files. For the same program it peaked at 595 MB, mapped files included, and at 527 MB with <code>debug = false</code>. Less debug information saves disk space there, but little memory. Limit how many builds and links run at once instead.</p>
 
-<h2>Several checkouts or agents</h2>
+<h2 id="several-checkouts-or-agents">Several checkouts or agents</h2>
 <p><code class="flag">-j</code> counts for one Cargo command. Three terminals with <code>-j 4</code> can start twelve linkers. In one checkout, Cargo’s <a href="/loadcap/cargo-build-directory-lock/">lock on the build directory</a> prevents that. Separate checkouts have separate locks. Do not join them in one <code>target</code> folder for this: <a href="/loadcap/codex-worktrees-cargo-target/#shared">tests can then run the wrong code</a>. Set a lower number for all of them in <code>~/.cargo/config.toml</code>, as <a href="/loadcap/limit-test-and-build-workers/#cargo"><code>jobs</code> under <code>[build]</code></a>.</p>
 
 <section class="with">
-<h2>Where loadcap fits</h2>
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>If each build fits alone but not together, <a href="/loadcap/">loadcap</a>, our open-source tool, lets one wait until the cores and memory it asks for are free. Replace 4 GB with what your build needs:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- cargo test -j 2</code></pre></div>
 <p>It does not make a link smaller and does not limit the linkers inside one build. If a single build is killed, use the settings above.</p>
 </section>
 <p class="meta">Measured on 29 December 2026 with Rust 1.101.0, GNU ld 2.46.1, LLD 23.1.8 and mold 3.1.0. The Linux programs were linked on a Mac with a cross compiler, one run for each figure, so expect somewhat different numbers on Linux. How doc tests are compiled is from the linked pages.</p>
+</div>
+</div>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
