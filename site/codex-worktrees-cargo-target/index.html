@@ -125,7 +125,7 @@ cp -c -p -R "$main/target" . &amp;&amp; cargo clean --workspace &amp;&amp;
 <tr><th scope="row">Clone, clean, build</th><td data-l="Extra disk space">8 MB</td><td data-l="First build">0.4 s</td></tr>
 </tbody></table></div>
 <p><code>du</code> still shows the full size for each clone, because it does not know that the data is shared. <code>df</code> shows the truth.</p>
-<p>To have it done for every new worktree, put the lines into the <a href="https://learn.chatgpt.com/docs/environments/local-environment">setup script of a local environment</a> in the app. On Linux, <code>cp -a --reflink=auto "$main/target" .</code> does the same on Btrfs and on XFS with reflinks. That is from the <a href="https://www.gnu.org/software/coreutils/manual/html_node/cp-invocation.html">manual</a>, we did not test it. On other file systems it makes a normal copy.</p>
+<p>To have it done for every new worktree, put the lines into the <a href="https://learn.chatgpt.com/docs/environments/local-environment">setup script of a local environment</a> in the app. On Linux, <code>cp -a --reflink=auto "$main/target" .</code> does the same on file systems that can share data between files, such as Btrfs and XFS with reflinks. On others it makes a normal copy. The options are described in the <a href="https://www.gnu.org/software/coreutils/manual/html_node/cp-invocation.html">manual</a>; we did not test this on Linux.</p>
 
 <h2 id="make-each-target-folder-smaller">Make each target folder smaller</h2>
 <p>Much of a debug build is information for the debugger. The same program, built three ways:</p>
