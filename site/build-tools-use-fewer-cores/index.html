@@ -55,7 +55,7 @@
 <div class="head"><div class="wrap">
 <h1>Make cargo, Gradle, xcodebuild or make use fewer cores</h1>
 <div class="answer">
-<p>Nearly every build tool has a job limit, and most start one job per core if you do not set it. Use the option for one build, or the variable or file for every build. A good first number is half your cores.</p>
+<p>Nearly every build tool has a job limit, and most start one job per core if you do not set it. For four jobs: <code>make <span class="flag">-j4</span></code>, <code>cargo build <span class="flag">-j 4</span></code>, <code>./gradlew build <span class="flag">--max-workers=4</span></code> or <code>xcodebuild <span class="flag">-jobs 4</span></code>. The table has more tools, and the setting for every build. A good first number is half your cores.</p>
 </div>
 </div></div>
 <div class="wrap cols">
@@ -73,20 +73,20 @@
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Tool</th><th scope="col">For one build</th><th scope="col">For every build</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="https://www.gnu.org/software/make/manual/html_node/Parallel.html">make</a> *</th><td data-l="Once"><code>make -j4</code></td><td data-l="Always">Not needed: plain <code>make</code> runs one job at a time</td></tr>
-<tr><th scope="row"><a href="https://cmake.org/cmake/help/latest/envvar/CMAKE_BUILD_PARALLEL_LEVEL.html">CMake</a></th><td data-l="Once"><code>cmake --build . -j 4</code></td><td data-l="Always"><code>export CMAKE_BUILD_PARALLEL_LEVEL=4</code></td></tr>
+<tr><th scope="row"><a href="https://www.gnu.org/software/make/manual/html_node/Parallel.html">make</a></th><td data-l="Once"><code>make -j4</code></td><td data-l="Always">Not needed: plain <code>make</code> runs one job at a time</td></tr>
+<tr><th scope="row"><a href="https://cmake.org/cmake/help/latest/envvar/CMAKE_BUILD_PARALLEL_LEVEL.html">CMake</a></th><td data-l="Once"><code>cmake --build . <span class="flag">-j 4</span></code></td><td data-l="Always"><code>export CMAKE_BUILD_PARALLEL_LEVEL=4</code></td></tr>
 <tr><th scope="row"><a href="https://ninja-build.org/manual.html">Ninja</a></th><td data-l="Once"><code>ninja -j 4</code></td><td data-l="Always">No variable of its own; through CMake, the line above</td></tr>
-<tr><th scope="row"><a href="https://doc.rust-lang.org/cargo/reference/config.html#buildjobs">Cargo</a> *</th><td data-l="Once"><code>cargo build -j 4</code></td><td data-l="Always"><code>export CARGO_BUILD_JOBS=4</code></td></tr>
-<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go">Go</a></th><td data-l="Once"><code>go build -p 4 ./...</code></td><td data-l="Always"><code>export GOMAXPROCS=4</code></td></tr>
-<tr><th scope="row">xcodebuild *</th><td data-l="Once"><code>xcodebuild -jobs 4 …</code></td><td data-l="Always">Put the option in your script</td></tr>
-<tr><th scope="row">Swift packages *</th><td data-l="Once"><code>swift build -j 4</code></td><td data-l="Always">Put the option in your script</td></tr>
-<tr><th scope="row"><a href="https://docs.gradle.org/current/userguide/build_environment.html">Gradle</a></th><td data-l="Once"><code>./gradlew build --max-workers=4</code></td><td data-l="Always"><code>org.gradle.workers.max=4</code> in <code>~/.gradle/gradle.properties</code></td></tr>
+<tr><th scope="row"><a href="https://doc.rust-lang.org/cargo/reference/config.html#buildjobs">Cargo</a></th><td data-l="Once"><code>cargo build -j 4</code></td><td data-l="Always"><code>export CARGO_BUILD_JOBS=4</code></td></tr>
+<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go">Go</a></th><td data-l="Once"><code>go build <span class="flag">-p 4</span> ./...</code></td><td data-l="Always"><code>export GOMAXPROCS=4</code></td></tr>
+<tr><th scope="row">xcodebuild</th><td data-l="Once"><code>xcodebuild <span class="flag">-jobs 4</span> …</code></td><td data-l="Always">Put the option in your script</td></tr>
+<tr><th scope="row">Swift packages</th><td data-l="Once"><code>swift build -j 4</code></td><td data-l="Always">Put the option in your script</td></tr>
+<tr><th scope="row"><a href="https://docs.gradle.org/current/userguide/build_environment.html">Gradle</a></th><td data-l="Once"><code>./gradlew build <span class="flag">--max-workers=4</span></code></td><td data-l="Always"><code>org.gradle.workers.max=4</code> in <code>~/.gradle/gradle.properties</code></td></tr>
 <tr><th scope="row"><a href="https://maven.apache.org/configure.html">Maven</a></th><td data-l="Once"><code>mvn -T 4 verify</code></td><td data-l="Always">Not needed: without <code class="flag">-T</code> it builds one module at a time. Look for <code class="flag">-T</code> in <code>.mvn/maven.config</code></td></tr>
-<tr><th scope="row"><a href="https://bazel.build/reference/command-line-reference">Bazel</a></th><td data-l="Once"><code>bazel build --jobs=4 //...</code></td><td data-l="Always"><code>build --jobs=4</code> in <code>.bazelrc</code></td></tr>
-<tr><th scope="row"><a href="https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-command-line-reference">MSBuild</a>, <a href="https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-build">dotnet</a> *</th><td data-l="Once"><code>msbuild -m:4</code>, <code>dotnet build -m:4</code></td><td data-l="Always"><code>msbuild</code>: not needed, without <code class="flag">-m</code> it uses one process. <code>dotnet build</code>: <code>export DOTNET_PROCESSOR_COUNT=4</code> on macOS and Linux</td></tr>
+<tr><th scope="row"><a href="https://bazel.build/reference/command-line-reference">Bazel</a></th><td data-l="Once"><code>bazel build <span class="flag">--jobs=4</span> //...</code></td><td data-l="Always"><code>build --jobs=4</code> in <code>.bazelrc</code></td></tr>
+<tr><th scope="row"><a href="https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-command-line-reference">MSBuild</a>, <a href="https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-build">dotnet</a></th><td data-l="Once"><code>msbuild -m:4</code>, <code>dotnet build -m:4</code></td><td data-l="Always"><code>msbuild</code>: not needed, without <code class="flag">-m</code> it uses one process. <code>dotnet build</code>: <code>export DOTNET_PROCESSOR_COUNT=4</code> on macOS and Linux</td></tr>
 <tr><th scope="row"><a href="https://jestjs.io/docs/cli">Jest</a>, <a href="https://vitest.dev/config/maxworkers">Vitest</a></th><td data-l="Once"><code class="flag">--maxWorkers=4</code></td><td data-l="Always"><code>maxWorkers: 4</code> in the configuration</td></tr>
 </tbody></table></div>
-<p>* We ran these with a limit of 2, on small projects, and never saw more than two jobs at once. For MSBuild we ran only <code>dotnet build</code>. The other rows are from the linked documentation. <code>xcodebuild -help</code> and <code>swift build --help</code> describe their own option.</p>
+<p>We ran these on small projects with a limit of 2 or 4 and never saw more jobs at once than that. Two are only from the linked documentation: Bazel, and <code>msbuild</code> without <code>dotnet</code>. <code>xcodebuild -help</code> and <code>swift build --help</code> describe their own option.</p>
 <p>For pytest, Playwright, Next.js and more about tests, see <a href="/loadcap/limit-test-and-build-workers/">limit workers in test runs</a>.</p>
 
 <h2 id="traps">Traps</h2>
@@ -117,7 +117,7 @@
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- cargo build</code></pre></div>
 <p>It also tells Cargo, Go, CMake and pytest-xdist to use that many workers, if you have not set a number yourself. For other tools, set the number as above. <code class="flag">--cpu</code> is a place in the queue, not a ceiling.</p>
 </section>
-<p class="meta">Checked on 28 December 2026: make 3.81, Cargo 1.99.1, Swift and xcodebuild from Xcode 27.3, on macOS 27.2. On 29 December: .NET SDK 11.0.100.</p>
+<p class="meta">Checked on 28 December 2026: make 3.81, Cargo 1.99.1, Swift and xcodebuild from Xcode 27.3, on macOS 27.2. On 29 December: .NET SDK 11.0.100. On 30 December: CMake 4.5.2, Ninja 1.13.2, Go 1.27.5, Maven 3.10.3, Gradle 9.9.4, Jest 30.5.2, Vitest 5.1.2.</p>
 </div>
 </div>
 </article></main>
