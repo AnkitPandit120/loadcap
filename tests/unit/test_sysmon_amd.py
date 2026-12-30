@@ -19,6 +19,7 @@ class TestAmdGpu(unittest.TestCase):
         self.enter(patch.object(sysmon, "_DRM_ROOT", self.drm, create=True))
         self.enter(patch.dict(sysmon._gpu_cache, {"t": 0, "v": None}))
         self.clock = self.enter(patch.object(sysmon.time, "time", return_value=100))
+        self.smi = self.enter(patch.object(sysmon.subprocess, "run", side_effect=FileNotFoundError))
 
     def enter(self, patcher):
         self.addCleanup(patcher.stop)
@@ -90,7 +91,8 @@ class TestAmdGpu(unittest.TestCase):
         read, real = [], Path.read_text
         self.enter(patch.object(Path, "read_text", lambda path, *a, **k: read.append(path.name) or real(path, *a, **k)))
         self.assertIsNone(sysmon.gpu_pct())
-        self.assertEqual(read, ["runtime_status"])
+        self.assertIn("runtime_status", read)
+        self.assertNotIn("gpu_busy_percent", read)
 
     def test_unreadable_power_state_reads_the_card(self):
         self.card(0, b"40\n")
@@ -120,6 +122,67 @@ class TestAmdGpu(unittest.TestCase):
         self.assertIsNone(sysmon.gpu_pct())
         self.clock.return_value = 106
         self.assertEqual(sysmon.gpu_pct(), 42)
+
+    def nvidia(self, stdout):
+        self.smi.side_effect = None
+        self.smi.return_value = subprocess.CompletedProcess([], 0, stdout=stdout)
+
+    def test_one_nvidia_card(self):
+        self.nvidia(b"37\n")
+        self.assertEqual(sysmon.gpu_pct(), 37)
+        self.smi.assert_called_once_with(
+            ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"], capture_output=True, timeout=3)
+
+    def test_highest_nvidia_card(self):
+        self.nvidia(b"12\n78\n")
+        self.assertEqual(sysmon.gpu_pct(), 78)
+
+    def test_nvidia_zero_is_not_missing(self):
+        self.nvidia(b"0\n")
+        self.assertEqual(sysmon.gpu_pct(), 0)
+
+    def test_unreadable_nvidia_lines_are_ignored(self):
+        self.nvidia(b"[N/A]\n\xff\n101\n41\n")
+        self.assertEqual(sysmon.gpu_pct(), 41)
+
+    def test_nvidia_smi_that_can_not_reach_the_driver(self):
+        self.nvidia(b"NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver.\n")
+        self.assertIsNone(sysmon.gpu_pct())
+        sysmon._gpu_cache["t"] = 0
+        self.nvidia(b"GPU 0 has fallen off the bus\n")      # (a number in a sentence is no reading)
+        self.assertIsNone(sysmon.gpu_pct())
+
+    def test_nvidia_smi_failure_is_cached(self):
+        for error in (FileNotFoundError(), subprocess.TimeoutExpired("nvidia-smi", 3)):
+            with self.subTest(error=error):
+                sysmon._gpu_cache["t"] = 0
+                self.smi.reset_mock()
+                self.smi.side_effect = error
+                self.assertIsNone(sysmon.gpu_pct())
+                self.assertIsNone(sysmon.gpu_pct())
+                self.smi.assert_called_once()
+
+    def test_busiest_of_amd_and_nvidia(self):
+        self.card(0, b"20\n")
+        self.nvidia(b"65\n")
+        self.assertEqual(sysmon.gpu_pct(), 65)
+
+    def test_nvidia_failure_keeps_the_amd_value(self):
+        self.card(0, b"20\n")
+        self.assertEqual(sysmon.gpu_pct(), 20)
+
+    def test_sleeping_nvidia_card_is_not_woken(self):
+        self.nvidia(b"50\n")
+        self.power(0, b"suspended\n")
+        (self.drm / "card0" / "device" / "vendor").write_bytes(b"0x10de\n")
+        self.assertIsNone(sysmon.gpu_pct())
+        self.smi.assert_not_called()
+
+    def test_awake_nvidia_card_is_read(self):
+        self.nvidia(b"50\n")
+        self.power(0, b"active\n")
+        (self.drm / "card0" / "device" / "vendor").write_bytes(b"0x10de\n")
+        self.assertEqual(sysmon.gpu_pct(), 50)
 
     def test_macos_ioreg_path_is_unchanged(self):
         self.card(0, b"100\n")
