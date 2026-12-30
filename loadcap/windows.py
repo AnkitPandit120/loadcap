@@ -19,6 +19,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from ctypes import wintypes as w
 
@@ -208,7 +209,14 @@ def killpg(pgid, sig):
     """SIGTERM, SIGKILL: end every process of the group, at once. SIGSTOP: suspend them all. SIGCONT: resume what this
     process has suspended."""
     if sig in (SIGSTOP, SIGCONT):
-        return _suspend(pgid) if sig == SIGSTOP else _resume(pgid)
+        with _lock:
+            if sig == SIGCONT:
+                _paused.discard(pgid)           # (first: nothing of a group that runs again may be suspended)
+                return _resume(pgid)
+            _suspend(pgid)
+            _paused.add(pgid)
+            _look_again()
+            return
     if sig not in (signal.SIGTERM, SIGKILL):
         raise OSError("Windows has no such signal")
     with _Job(pgid, _JOB_TERMINATE) as job:
@@ -221,6 +229,11 @@ def killpg(pgid, sig):
 _held = {}                  # {pgid: {pid: handle}}: suspended by this process. (An open handle keeps the pid from being reused.)
 _owed = {}                  # {pid: {thread id: handle}}: threads of those that have one suspension too many
 _SETTLE_S, _SUSPEND_S, _RESUME_S = 1.0, 5.0, 0.2
+_paused = set()             # the groups that _keep_paused() watches
+_lock = threading.RLock()   # for all four
+_LOOK_S, _LOOK_REST = 0.2, 20
+_wake = threading.Event()
+_keeper = None
 
 
 def _suspend(pgid):
@@ -257,6 +270,49 @@ def _suspend(pgid):
         except OSError:
             pass                                # (still_held() says so, and the coordinator tries again)
         raise
+
+
+def _look_again():
+    global _keeper
+    if _keeper is None or not _keeper.is_alive():
+        _keeper = threading.Thread(target=_keep_paused, name="loadcap-keep-paused", daemon=True)
+        _keeper.start()
+    _wake.set()
+
+
+def _keep_paused():
+    """Windows starts threads in a suspended process too: its thread pool sees that work waits and nobody does it, so it adds
+    one worker after the other, and they run. So as long as a group is paused, look again and again."""
+    while True:
+        _wake.wait()
+        time.sleep(_LOOK_S)
+        t0 = time.monotonic()
+        with _lock:
+            for pgid in list(_paused):
+                try:
+                    _hold_late(pgid)
+                except OSError:
+                    pass                        # (the next look tries again)
+            if not _paused:
+                _wake.clear()
+        time.sleep(_LOOK_REST * (time.monotonic() - t0))        # (with many processes one look takes a while)
+
+
+def _hold_late(pgid):
+    """Suspend what has begun to run in a paused group: threads, and processes that such a thread has started."""
+    held, members = _held.get(pgid, {}), group_members(pgid)
+    if members == []:
+        _paused.discard(pgid)                   # (it has ended; _resume() closes the handles)
+    for pid in members or ():
+        if pid in held:
+            if not group_stopped([pid]):
+                _suspend_late_threads(pid)
+            continue
+        h = _OpenProcess(_SUSPEND_RESUME, False, pid)
+        if h and _nt.NtSuspendProcess(h) >= 0:
+            held[pid] = h
+        elif h:
+            _CloseHandle(h)
 
 
 def _suspend_late_threads(pid):
