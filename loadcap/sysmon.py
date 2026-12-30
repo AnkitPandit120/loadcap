@@ -97,9 +97,14 @@ _DRM_ROOT = Path("/sys/class/drm")
 
 
 def _linux_amd_gpu_pct():
-    """Highest AMD GPU busy percentage; None when no card can be read."""
+    """Highest AMD GPU busy percentage; None when no card can be read. A sleeping card is left out: a read can wake it."""
     values = []
     for path in _DRM_ROOT.glob("card*/device/gpu_busy_percent"):
+        try:
+            if (path.parent / "power" / "runtime_status").read_text(encoding="ascii").strip() == "suspended":
+                continue
+        except (OSError, ValueError):
+            pass
         try:
             raw = path.read_text(encoding="ascii").strip()
             if raw.isdecimal():

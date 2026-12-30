@@ -67,6 +67,36 @@ class TestAmdGpu(unittest.TestCase):
         self.card(1, b"101\n")
         self.assertIsNone(sysmon.gpu_pct())
 
+    def power(self, index, status):
+        path = self.drm / f"card{index}" / "device" / "power" / "runtime_status"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(status)
+
+    def test_sleeping_card_is_skipped(self):
+        self.card(0, b"90\n")
+        self.power(0, b"suspended\n")
+        self.card(1, b"25\n")
+        self.power(1, b"active\n")
+        self.assertEqual(sysmon.gpu_pct(), 25)
+
+    def test_only_sleeping_cards(self):
+        self.card(0, b"90\n")
+        self.power(0, b"suspended\n")
+        self.assertIsNone(sysmon.gpu_pct())
+
+    def test_sleeping_card_is_not_read(self):
+        self.card(0, b"90\n")
+        self.power(0, b"suspended\n")
+        read, real = [], Path.read_text
+        self.enter(patch.object(Path, "read_text", lambda path, *a, **k: read.append(path.name) or real(path, *a, **k)))
+        self.assertIsNone(sysmon.gpu_pct())
+        self.assertEqual(read, ["runtime_status"])
+
+    def test_unreadable_power_state_reads_the_card(self):
+        self.card(0, b"40\n")
+        self.power(0, b"\xff\n")
+        self.assertEqual(sysmon.gpu_pct(), 40)
+
     def test_no_card(self):
         self.assertIsNone(sysmon.gpu_pct())
 
