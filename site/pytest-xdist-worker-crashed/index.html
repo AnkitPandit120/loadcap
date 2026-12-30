@@ -56,7 +56,7 @@
 <h1>Why pytest-xdist workers crash or run out of memory</h1>
 <div class="answer">
 <p>pytest prints <code>node down: Not properly terminated</code> when a worker process dies. Below it, look for the test that was running: <code>worker 'gw0' crashed while running 'tests/test_a.py::test_b'</code>. Run that test alone, without workers:</p>
-<div class="code"><pre tabindex="0"><code>pytest -v -n 0 tests/test_a.py::test_b</code></pre></div>
+<div class="code"><pre tabindex="0"><code>pytest -v -n 0 "tests/test_a.py::test_b"</code></pre></div>
 <p>If it fails here too, <a href="#how-did-it-end">see how it ended</a>. If it passes, stop other runs and try the whole suite with no workers, then one, then two:</p>
 <div class="code"><pre tabindex="0"><code>pytest -v -n 0
 pytest -n 1 --max-worker-restart=0
@@ -84,11 +84,12 @@ pytest -n 2 --max-worker-restart=0</code></pre></div>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">With <code>-n 0</code></th><th scope="col">What it means</th><th scope="col">Check next</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>Fatal Python error: Segmentation fault</code>, code 139</th><td data-l="What it means">Compiled code crashed. That is usually not a lack of memory.</td><td data-l="Check next">The first lines of the trace name the call. Update or reinstall that package.</td></tr>
+<tr><th scope="row"><code>Segmentation fault</code>, code 139</th><td data-l="What it means">Compiled code crashed. That is usually not a lack of memory.</td><td data-l="Check next">The first lines of the trace name the call. Update or reinstall that package.</td></tr>
+<tr><th scope="row"><code>Aborted</code>, code 134</th><td data-l="What it means">Compiled code gave up on an error. A failed request for memory can end this way.</td><td data-l="Check next">pytest hides the library’s own message. Add <code>-s</code> to see it: <code>std::bad_alloc</code> means that it did not get the memory.</td></tr>
 <tr><th scope="row"><code>Killed</code>, code 137</th><td data-l="What it means">Something killed the process, often because memory ran out.</td><td data-l="Check next"><a href="/loadcap/exit-code-137-killed/">The kernel’s record on Linux</a>, or <a href="/loadcap/see-what-is-using-memory-mac/">memory pressure on a Mac</a>.</td></tr>
 <tr><th scope="row">It stops without a message or summary</th><td data-l="What it means">Some code may have ended Python directly.</td><td data-l="Check next">Search the test and its libraries for <code>os._exit</code>.</td></tr>
 </tbody></table></div>
-<p>A worker prints the <code>Fatal Python error</code> trace too, but to standard error and often far from the failure. Search the whole log for it. pytest itself survives a dead worker and reports a failed test, so with workers its exit code is usually 1, not 137.</p>
+<p>In the first two cases a worker also prints a trace that starts with <code>Fatal Python error</code>. It goes to standard error, often far from the failure, so search the whole log for it. pytest itself survives a dead worker and reports a failed test, so with workers its exit code is usually 1, not 137.</p>
 
 <h2 id="what-changed-when-it-failed">What changed when it failed?</h2>
 <div class="tablewrap"><table>

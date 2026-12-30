@@ -57,7 +57,7 @@
 <div class="answer">
 <p>A worktree gives each agent its own files and its own branch. Everything else is still shared or missing: ports, <code>.env</code> files, installed packages, databases, memory. Give each worktree its own port and its own install, and do not let all of them build at once. For a Next.js project:</p>
 <div class="code"><pre tabindex="0"><code>git worktree add ../app-login -b login
-cp .env ../app-login/
+cp .env* ../app-login/
 cd ../app-login
 npm install
 PORT=3001 npm run dev</code></pre></div>
@@ -96,7 +96,7 @@ PORT=3001 npm run dev</code></pre></div>
 <div class="code"><pre tabindex="0"><code>git worktree add ../app-login -b login
 git worktree add ../app-search -b search
 git worktree list</code></pre></div>
-<p>Claude Code can do it for you. This makes the folder <code>.claude/worktrees/login</code> and a branch, and starts a session in it. <a href="https://code.claude.com/docs/en/worktrees">Its documentation</a> tells you to add <code>.claude/worktrees/</code> to <code>.gitignore</code>. The new branch starts from the default branch on the remote, so commits you have not pushed are missing. To start from your current commit, set <code>worktree.baseRef</code> to <code>"head"</code> in Claude Code’s settings.</p>
+<p>Claude Code can do it for you. This makes the folder <code>.claude/worktrees/login</code> and a branch, and starts a session in it. <a href="https://code.claude.com/docs/en/worktrees">Its documentation</a> tells you to add <code>.claude/worktrees/</code> to <code>.gitignore</code>. The new branch starts from the default branch on the remote, so commits that you have not pushed, or that are only on another branch, are missing. To start from your current commit, set <code>worktree.baseRef</code> to <code>"head"</code> in Claude Code’s settings.</p>
 <div class="code"><pre tabindex="0"><code>claude --worktree login</code></pre></div>
 <p>Two things surprise people. Git refuses to open one branch in two worktrees: <code>fatal: 'main' is already used by worktree</code>. And the stash is shared, so an agent that runs <code>git stash pop</code> can take the changes of another one. Tell agents to make a temporary commit instead.</p>
 
@@ -104,7 +104,7 @@ git worktree list</code></pre></div>
 <p>Git copies only tracked files, so ignored ones are missing. Claude Code and the <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">ChatGPT desktop app</a>, for the Codex worktrees it manages, both read a file called <code>.worktreeinclude</code> in the repository. List there what to copy:</p>
 <div class="code"><pre tabindex="0"><code>.env
 .env.local</code></pre></div>
-<p>It has no effect on worktrees you make with <code>git worktree add</code>. For those, copy by hand: <code>cp .env ../app-login/</code>.</p>
+<p>It has no effect on worktrees you make with <code>git worktree add</code>. For those, copy by hand: <code>cp .env* ../app-login/</code>.</p>
 
 <h2 id="modules">Install packages in each one</h2>
 <p>Run the install in every worktree before the agent starts. If you forget it, the result depends on where the worktree is:</p>
