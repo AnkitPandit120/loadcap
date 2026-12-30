@@ -69,6 +69,7 @@
 <li><a href="#limit">Run fewer at once, with fewer workers</a></li>
 <li><a href="#hook">Let only the main conversation build</a></li>
 <li><a href="#turns">Make builds of several sessions take turns</a></li>
+<li><a href="#enforce">One build at a time, enforced with a hook</a></li>
 <li><a href="#linux">On Linux and WSL, set a memory limit</a></li>
 <li><a href="#claude">When claude is the large one</a></li>
 <li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
@@ -156,6 +157,26 @@ exec jq 'select(.agent_id and (.tool_input.command
 <p>For this you need something outside Claude Code. The simplest is a lock file: <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a two-line script called <code>heavy</code></a> lets one command run and the next one wait.</p>
 <p>Waiting counts as running time. After two minutes, unless Claude asked for longer, Claude Code <a href="https://code.claude.com/docs/en/tools-reference#timeout-and-output-limits">moves the command to the background</a>. It keeps its place there, but Claude may carry on without the result. In <code>claude -p</code> it is stopped after 10 more minutes. To wait ten minutes first, add <code>"BASH_DEFAULT_TIMEOUT_MS": "600000"</code> to <code>env</code>. Commands of a background subagent can still move after three minutes.</p>
 
+<h2 id="enforce">One build at a time, enforced with a hook</h2>
+<p>Claude can forget to write <code>heavy</code> in front of a build. This hook refuses heavy commands without it, in every session and subagent. All sessions share the one lock, so a second build waits even in the same checkout. Save it as <code>~/.claude/hooks/heavy-only</code> and make it executable with <code>chmod +x</code>. It needs <code>jq</code>:</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+jq 'select(.tool_input.command
+  | [splits("[;&amp;|\n]+")]
+  | any(test("cargo (build|test)|pytest|npm (run )?(test|build)|xcodebuild|playwright test")
+        and (test("^\\s*(\\w+=\\S+\\s+)*heavy ") | not)))
+  | {hookSpecificOutput: {hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "One build at a time: put heavy in front, for example: heavy npm test"}}' ||
+  { echo "heavy-only: could not check this command" &gt;&amp;2; exit 2; }</code></pre></div>
+<p>Add it to <code>settings.json</code> like the hook above, with this file name. <code>cd app &amp;&amp; heavy npm test</code> passes, <code>heavy true; npm test</code> is refused. For two steps under one lock, use a script: <code>heavy ./ci.sh</code>.</p>
+<p>What it cannot see:</p>
+<ul>
+<li><strong>What a command starts.</strong> One Playwright command can bring up an API, a database and a web server. The hook sees one line, and the lock counts one job. Limit <a href="/loadcap/limit-test-and-build-workers/">its workers</a> as well.</li>
+<li><strong>Other names.</strong> <code>./ci.sh</code> or <code>make all</code> pass until you add them to the list. <code>cat pytest.ini</code> is refused.</li>
+<li><strong>Everything outside Claude’s Bash tool:</strong> builds in your own terminal, in other agents, and servers that already run.</li>
+<li><strong>Memory.</strong> A single build that is too large still is.</li>
+</ul>
+
 <h2 id="linux">On Linux and WSL, set a memory limit</h2>
 <p>Claude Code can cap all commands of a session together. If they go over, the kernel ends one of them instead of your desktop:</p>
 <div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_TOOL_MEMORY_LIMIT=8G
@@ -177,7 +198,7 @@ claude</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
 <p>It does not limit how many subagents start, and it does nothing about MCP servers or a <code>claude</code> process that has grown too large. The hook does not work on Windows yet, and in <code>claude -p</code> it acts only with <code>bypassPermissions</code>.</p>
 </section>
-<p class="meta">Measured on 29 and 30 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
+<p class="meta">Measured on 29 and 30 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. The heavy-only hook was fed the input that Anthropic’s documentation shows, with fifteen commands, not run in a live session. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
 </div>
 </div>
 </article></main>

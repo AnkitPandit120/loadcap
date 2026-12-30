@@ -178,7 +178,7 @@ Killed …/ptyxis-spawn-….scope due to memory used (…) and swap used (…)</
 <h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>It does not solve this: <a href="/loadcap/">loadcap</a>, our open-source tool, makes builds wait until memory is free, but it cannot empty <code>/tmp</code>.</p>
 </section>
-<p class="meta">Documentation, release notes and source code read on 30 December 2026. We have not run the systemd, mount and agent settings on Ubuntu 26.04 ourselves. Copying and repairing a worktree was tried with Git 2.54 on macOS. AI helped research and write this guide.</p>
+<p class="meta">Documentation, release notes and source code read on 30 December 2026. We ran the systemd, mount, Git and Codex sandbox commands on GitHub’s Ubuntu 26.04 machine, which keeps <code>/tmp</code> on disk, so we switched the RAM disk on first. We did not restart it, and it has no desktop. Claude Code’s setting is from its documentation. AI helped research and write this guide.</p>
 </div>
 </div>
 </article></main>
