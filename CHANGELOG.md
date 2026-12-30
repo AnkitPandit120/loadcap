@@ -16,6 +16,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `loadcap init --agents` with a name it doesn't know stops before it sets anything up. It installed the service first and complained afterwards. Thanks to @Fzufixer (#139).
 - Windows: a paused job stands still for as long as it is paused. Windows can start new threads in a program that is paused, and those worked on.
 
 ## [0.5.0] - 2026-12-30
