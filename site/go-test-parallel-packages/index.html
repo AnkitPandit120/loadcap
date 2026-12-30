@@ -95,7 +95,8 @@
 </ul>
 <p>If only some packages get in each other’s way, run those one at a time and the rest as usual. Here they are <code>db</code> and <code>api</code>:</p>
 <div class="code"><pre tabindex="0"><code>go test -p 1 ./db/... ./api/...
-go test $(go list ./... | grep -vE '/(db|api)(/|$)')</code></pre></div>
+go test $(go list ./... | grep -vxF "$(go list ./db/... ./api/...)")</code></pre></div>
+<p>The second command leaves out exactly the packages that the first one runs.</p>
 <p>In a script or CI job where you cannot change the command, set <code class="flag">GOFLAGS=-p=1</code> in its environment. It applies to <code>go build</code> too.</p>
 
 <h2 id="killed">When the error says “signal: killed”</h2>

@@ -78,7 +78,7 @@
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Message</th><th scope="col">What was killed</th><th scope="col">Try first</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>linking with `cc` failed</code> and <code>ld terminated with signal 9</code>, <a href="#on-a-mac">on a Mac</a> <code>unable to execute command: Killed: 9</code></th><td data-l="What was killed">The linker</td><td data-l="Try first"><a href="#which">Another linker</a>, fewer links at once</td></tr>
+<tr><th scope="row"><code>linking with `cc` failed</code> and <code>ld terminated with signal 9</code>. With Clang, also <a href="#on-a-mac">on a Mac</a>: <code>unable to execute command: Killed</code></th><td data-l="What was killed">The linker</td><td data-l="Try first"><a href="#which">Another linker</a>, fewer links at once</td></tr>
 <tr><th scope="row"><code>process didn't exit successfully</code> and <code>(signal: 9, SIGKILL: kill)</code></th><td data-l="What was killed"><code>rustc</code></td><td data-l="Try first"><a href="#lto">No fat LTO</a>, a lower <code class="flag">-j</code></td></tr>
 </tbody></table></div>
 <p>The word <code>ld</code> does not tell you which linker it was. GCC prints the same line for GNU ld, LLD and mold.</p>
