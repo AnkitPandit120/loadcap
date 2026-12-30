@@ -46,7 +46,7 @@ body:
     validations:
       required: true
   - type: input
-    id: python-version
+    id: installed-with
     attributes:
       label: How you installed loadcap
       description: Homebrew, pipx, uv or mise. From a clone or with pip, also the output of `python --version` there.

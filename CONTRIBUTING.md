@@ -152,8 +152,8 @@ swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
 
 ## Commits and pull requests
 
-1. Everybody can see the name and email address in a commit. Set them once in your clone. If you don't, Git stops at the commit or, on a
-   Mac, may use your full name. [GitHub's email settings](https://github.com/settings/emails) show an address for you that keeps yours private.
+1. Everybody can see the name and email address in a commit. Set them once in your clone. If Git has none, it stops at the commit or, on
+   a Mac, may use your full name. [GitHub's email settings](https://github.com/settings/emails) show an address for you that keeps yours private.
 
    ```bash
    git config user.name "YOUR-USERNAME"
