@@ -92,7 +92,7 @@ pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: norm
 .btn { display: inline-flex; align-items: center; min-height: 3.125rem; padding: 0.15rem 1.5rem 0; border: 2px solid var(--field-muted); border-radius: 6px; font-size: 1.125rem; font-weight: 700; text-decoration: none; }
 .hero .btn.primary { background: #ffffff; border-color: #ffffff; color: var(--field); font-weight: 800; }
 .btn:hover { text-decoration: underline; }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr)); gap: 1.125rem 1.75rem; margin-top: clamp(1.75rem, 3.6vw, 3rem); padding-top: 1.5rem; border-top: 1px solid var(--field-line); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: 1.125rem 1.5rem; margin-top: clamp(1.75rem, 3.6vw, 3rem); padding-top: 1.5rem; border-top: 1px solid var(--field-line); }
 .facts dt { font-size: 0.9375rem; color: var(--field-muted); }
 .facts dd { margin: 0; font-weight: 600; line-height: 1.4; text-wrap: balance; }
 
@@ -239,6 +239,30 @@ thead th { border-bottom: 2px solid var(--ink); font-weight: 700; }
 td code, th code { overflow-wrap: normal; }
 th code { white-space: nowrap; }
 
+/* charts drawn in the page: 640 units wide, so the words grow on a phone */
+.chart { margin-top: 1.5rem; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { font: 500 15px/1 var(--body); fill: var(--muted); }
+.chart .name { font-weight: 800; font-size: 20px; fill: var(--ink); }
+.chart .mid { text-anchor: middle; }
+.chart .end { text-anchor: end; }
+.chart .red { fill: var(--lost); font-weight: 700; }
+.chart .on { fill: var(--bg); font-weight: 700; }
+.chart .grid { stroke: var(--line); }
+.chart .max { stroke: var(--ink); stroke-width: 2; }
+.chart .kill { stroke: var(--lost); stroke-width: 2; stroke-dasharray: 4 3; }
+.chart .ram, .chart .run { fill: var(--bar); }
+.chart .swap { fill: var(--bad); }
+.chart .dead { fill: var(--bad); fill-opacity: 0.25; stroke: var(--lost); stroke-width: 1.5; }
+.chart .wait { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart figcaption { color: var(--muted); font-size: 1rem; margin-top: 0.75rem; }
+
+/* Other scripts fill the whole line height. Korean breaks between words, Japanese headings between phrases. */
+:is(h1, h2, h3):is(:lang(zh), :lang(ja), :lang(ko)) { line-height: 1.35; letter-spacing: 0; }
+.page:is(:lang(zh), :lang(ja), :lang(ko)) { line-height: 1.75; }
+:is(h1, h2, h3):lang(ja) { word-break: auto-phrase; }
+.page:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
+
 /* Narrow guide columns need room for the copy button and long options. */
 @media (max-width: 47rem) {
   .text pre, .answer pre { white-space: pre-wrap; }
@@ -250,6 +274,8 @@ th code { white-space: nowrap; }
   /* nobody pastes these on a phone, and the button would cover the command */
   .copy { display: none; }
   .code pre { padding-right: 1.15rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .chart text { font-size: 21px; }
+  .chart .name { font-size: 26px; }
   .job.wait { padding-inline: 0.45rem; font-size: 0.875rem; }
   .bench thead th:first-child { width: 31%; }
   .bench th, .bench td { padding-right: 0.5rem; }

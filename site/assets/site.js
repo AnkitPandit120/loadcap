@@ -1,4 +1,9 @@
 // Small extras: every page is complete without them.
+const [COPY, COPIED, FAILED] = {
+  'zh-Hans': ['复制', '已复制', '复制失败'],
+  ja: ['コピー', 'コピー済み', '失敗'],
+  ko: ['복사', '복사됨', '복사 실패'],
+}[document.documentElement.lang] || ['Copy', 'Copied', 'Not copied'];
 
 // Copy buttons
 for (const box of document.querySelectorAll('.code')) {
@@ -6,15 +11,15 @@ for (const box of document.querySelectorAll('.code')) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'copy';
-  b.textContent = 'Copy';
+  b.textContent = COPY;
   b.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(box.querySelector('pre').textContent.trim());
-      b.textContent = 'Copied';
+      b.textContent = COPIED;
     } catch {
-      b.textContent = 'Not copied';
+      b.textContent = FAILED;
     }
-    setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    setTimeout(() => { b.textContent = COPY; }, 1600);
   });
   box.append(b);
 }

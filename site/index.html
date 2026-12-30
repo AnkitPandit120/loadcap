@@ -6,6 +6,10 @@
 <title>loadcap: a build queue for parallel Codex and Claude Code</title>
 <meta name="description" content="Several Codex or Claude Code sessions building at once can fill the memory of a Mac or Linux PC. loadcap queues heavy commands until they fit.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/">
+<link rel="alternate" hreflang="ko" href="https://ibrahem-al.github.io/loadcap/ko/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="loadcap">
@@ -91,6 +95,7 @@
         <div><dt>Needs</dt><dd>Python 3.9 or newer, no root</dd></div>
         <div><dt>Privacy</dt><dd>No account, no telemetry</dd></div>
         <div><dt>Licence</dt><dd>Apache-2.0</dd></div>
+        <div><dt>Also in</dt><dd><a href="/loadcap/zh/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><br><a href="/loadcap/ja/" lang="ja" hreflang="ja">日本語</a><br><a href="/loadcap/ko/" lang="ko" hreflang="ko">한국어</a></dd></div>
   </dl>
 </div></section>
 
@@ -209,6 +214,7 @@ loadcap agents install --cursor .</code></pre></div>
     </div>
     <h3 class="group">Several agents on one machine</h3>
     <ul class="guides">
+    <li><a href="/loadcap/four-agents-build-at-once/">Four agents build at once: what really happens</a><p>Measured second by second: when two of the builds get killed, when taking turns is faster, and when it is slower.</p></li>
     <li><a href="/loadcap/build-queue-for-coding-agents/">Which build queue should coding agents share?</a><p>Eight tools tested with three jobs, a failed command and the Codex sandbox.</p></li>
     <li><a href="/loadcap/mac-slow-parallel-coding-agents/">Codex or Claude Code slows your Mac to a crawl</a><p>Is it the agent itself, or the builds it starts? They need different fixes.</p></li>
     <li><a href="/loadcap/coding-agent-left-processes-running/">Codex or Claude Code left a process running</a><p>Find what holds port 3000 and stop a server or watcher without closing another project.</p></li>
