@@ -98,7 +98,7 @@ sh -c 'kill -9 $$' | tail -1; echo $?</code></pre></div>
 <p>Do this outside Codex. In the default sandbox on a Mac, we got <code>Operation not permitted</code> from <code>ps</code>, <code>top</code> and <code>sysctl vm.swapusage</code>, and <code>log</code> said <code>Cannot run while sandboxed</code>. Only <code>memory_pressure -Q</code> worked.</p>
 
 <h3>On a Mac</h3>
-<p>When macOS kills for memory, it writes a report whose name begins with <code>JetsamEvent</code>. macOS moves older ones to a subfolder, <code>Retired</code>, so search both and compare the time:</p>
+<p>When macOS kills for memory, it usually writes a report whose name begins with <code>JetsamEvent</code>. macOS moves older ones to a subfolder, <code>Retired</code>, so search both and compare the time:</p>
 <div class="code"><pre tabindex="0"><code>ls -ltR /Library/Logs/DiagnosticReports | grep Jetsam | head -5</code></pre></div>
 <p>This prints what was killed in the newest one, why, and its size:</p>
 <div class="code"><pre tabindex="0"><code>python3 - &lt;&lt;'END'
@@ -116,7 +116,7 @@ for p in body["processes"]:
         mb = p["rpages"] * page // 2**20
         print(p["name"], p["reason"], mb, "MB")
 END</code></pre></div>
-<p><code>per-process-limit</code> means that a process went over a limit of its own and says nothing about your build. If there is no report from that time, memory is less likely. A Mac short of memory usually gets slow first: <a href="/loadcap/see-what-is-using-memory-mac/">see what is using it</a>.</p>
+<p><code>per-process-limit</code> means that a process went over a limit of its own. That says nothing about your build, unless you started it with <a href="/loadcap/limit-memory-of-a-process-macos/"><code>taskpolicy -m</code></a>. If there is no report from that time, memory is less likely but not ruled out: in our tests, macOS did not write one for every kill. A Mac short of memory usually gets slow first: <a href="/loadcap/see-what-is-using-memory-mac/">see what is using it</a>.</p>
 
 <h3>On Linux</h3>
 <div class="code"><pre tabindex="0"><code>sudo dmesg -T | grep -i 'killed process'</code></pre></div>

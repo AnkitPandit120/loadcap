@@ -56,7 +56,7 @@
 <h1>Limit the memory of a process on macOS</h1>
 <div class="answer">
 <p>For one program, use <code>taskpolicy</code>. The number is in MiB:</p>
-<div class="code"><pre tabindex="0"><code>taskpolicy -m 4096 ./my-program</code></pre></div>
+<div class="code"><pre tabindex="0"><code>taskpolicy -m 4096 ./program</code></pre></div>
 <p>macOS kills it when it needs more. But the limit does not cover other programs that it starts, so it does nothing for <code>npm run build</code>. There, set a limit inside the tool, use fewer workers, or run the job in a Linux container. <code>ulimit -v</code> fails with “invalid argument”.</p>
 </div>
 </div></div>
@@ -78,8 +78,8 @@
 zsh:ulimit:1: setrlimit failed: invalid argument
 $ ulimit -v
 unlimited</code></pre>
-<p>In bash the message is <code>cannot modify limit: Invalid argument</code>. We got the same refusal for <code>ulimit -d</code>, for <code>ulimit -m</code> in bash (zsh does not know <code class="flag">-m</code>) and for Python’s <code>resource.setrlimit</code>.</p>
-<p>The reason: <code class="flag">-v</code> counts reserved addresses, not used memory. On Apple silicon even a small program has about 400 GB of them, and macOS refuses a limit below that. It accepted 500000000, which is 477 GB and of no use.</p>
+<p>In bash the message is <code>cannot modify limit: Invalid argument</code>. We got the same refusal for <code>ulimit -d</code> and, in bash, for <code>ulimit -m</code> (zsh does not know <code class="flag">-m</code>). Python’s <code>resource.setrlimit</code> is refused too, with a misleading text: <code>current limit exceeds maximum limit</code>.</p>
+<p>The reason: <code class="flag">-v</code> counts reserved addresses, not used memory. On Apple silicon even a small program has about 400 GB of them, and macOS <a href="https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_resource.c">refuses a limit below what is already reserved</a>. It accepted 500000000, which is 477 GB and of no use.</p>
 <p>In a script this is easy to miss: the error scrolls past, and the next command runs without a limit.</p>
 <p><code>ulimit -t</code>, for CPU seconds, does work. It is useful against a process that hangs in a loop, but it says nothing about memory.</p>
 
