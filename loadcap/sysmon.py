@@ -2,7 +2,7 @@
 
 macOS: swap and memory pressure via sysctlbyname (no fork), Apple GPU utilisation via ioreg (sampled less
 often). Linux: swap via psutil, memory pressure from PSI (/proc/pressure/memory) when the kernel has it,
-AMD GPU utilisation from sysfs.
+AMD GPU utilisation from sysfs, NVIDIA from nvidia-smi.
 Windows: its low-memory notification.
 RAM and CPU via psutil everywhere.
 """
@@ -116,8 +116,33 @@ def _linux_amd_gpu_pct():
     return max(values, default=None)
 
 
+def _nvidia_asleep():
+    """True when every NVIDIA card in sysfs sleeps. nvidia-smi would wake them."""
+    states = []
+    for device in _DRM_ROOT.glob("card*/device"):
+        try:
+            if (device / "vendor").read_text(encoding="ascii").strip() == "0x10de":
+                states.append((device / "power" / "runtime_status").read_text(encoding="ascii").strip())
+        except (OSError, ValueError):
+            continue
+    return bool(states) and all(state == "suspended" for state in states)
+
+
+def _linux_nvidia_gpu_pct():
+    """Highest NVIDIA GPU utilisation; None when nvidia-smi is missing, too slow or gives no number."""
+    if _nvidia_asleep():
+        return None
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    values = [int(line) for line in out.split() if line.isdigit()]
+    return max((v for v in values if v <= 100), default=None)
+
+
 def gpu_pct(max_age=6.0):
-    """Apple GPU utilisation (macOS) or AMD GPU utilisation (Linux); None if unavailable."""
+    """Apple GPU utilisation (macOS) or the busiest AMD or NVIDIA GPU (Linux); None if unavailable."""
     if not (MAC or LINUX):
         return None
     now = time.time()
@@ -131,7 +156,8 @@ def gpu_pct(max_age=6.0):
             m = _GPU_RE.search(out)
             _gpu_cache["v"] = int(m.group(1)) if m else None
         else:
-            _gpu_cache["v"] = _linux_amd_gpu_pct()
+            readings = (_linux_amd_gpu_pct(), _linux_nvidia_gpu_pct())
+            _gpu_cache["v"] = max((v for v in readings if v is not None), default=None)
     except Exception:
         _gpu_cache["v"] = None
     return _gpu_cache["v"]

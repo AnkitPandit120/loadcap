@@ -9,7 +9,6 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 - A cgroup v2 / systemd slice backend for CPU limits and pausing, as an alternative to signal slicing (`--max-ram` has one). Background
   priority (throttle level 1) on Linux depends on it too:
   [what else was tried](architecture.md#background-priority-on-linux).
-- GPU utilisation for NVIDIA GPUs (AMD GPU busy percentage is available from Linux sysfs).
 
 ## More platforms and deployment targets
 

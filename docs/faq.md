@@ -94,7 +94,8 @@ macOS-only parts are disabled on Linux:
 - **Memory footprint** of a job is measured with USS instead of the macOS footprint.
 
 GPU utilisation is reported for AMD cards that expose `gpu_busy_percent` in sysfs; with several cards the highest value
-is shown. If no AMD card can be read, `gpu_pct` is null. GPU leases still count against `mac_gpu_slots`.
+is shown. NVIDIA cards are read with `nvidia-smi`, unless all of them sleep. If no card can be read, `gpu_pct` is null.
+GPU leases still count against `mac_gpu_slots`.
 
 Linux support is early; see [ROADMAP.md](ROADMAP.md) for the planned Linux backends.
 

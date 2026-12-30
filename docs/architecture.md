@@ -182,7 +182,7 @@ can never leave a job stopped mid-slice.
 CPU and RAM come from psutil everywhere. Swap: `sysctlbyname("vm.swapusage")` on macOS, psutil on Linux.
 Memory pressure: `kern.memorystatus_vm_pressure_level` on macOS, PSI (`/proc/pressure/memory`) on Linux
 when the kernel provides it. GPU utilisation: Apple GPUs via `ioreg` on macOS, the highest AMD GPU busy percentage
-from sysfs on Linux, and `None` if unavailable.
+from sysfs or NVIDIA utilisation from `nvidia-smi` on Linux, and `None` if unavailable.
 On macOS the sample also says how memory is divided up (`host_statistics64`: free, file cache, programs), for admission.
 
 ### Dashboard (`web/`)
