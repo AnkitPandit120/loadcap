@@ -46,23 +46,24 @@ body:
     validations:
       required: true
   - type: input
-    id: python-version
+    id: installed-with
     attributes:
-      label: Python version
-      description: Output of `python3 --version` (the Python loadcap is installed in).
+      label: How you installed loadcap
+      description: Homebrew, pipx, uv or mise. From a clone or with pip, also the output of `python --version` there.
     validations:
       required: true
   - type: input
     id: loadcap-version
     attributes:
       label: loadcap version
-      description: Output of `loadcap --version`.
+      description: Output of `loadcap --version`. If it doesn't install or start, write that.
     validations:
       required: true
   - type: textarea
     id: status
     attributes:
       label: Output of `loadcap status`
+      description: If it prints an error, paste that.
       render: text
     validations:
       required: true
