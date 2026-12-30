@@ -216,6 +216,7 @@ Open a pull request from that branch to `Ibrahem-al/loadcap` on `main`. Link the
   is not obvious.
 - Keep pull requests focused: one change, with its tests and documentation.
 - Fill in the pull request template, including how you tested (and on which OS).
+- What a reviewer looks at is in [docs/reviewing.md](docs/reviewing.md). Reviews of other people's pull requests are welcome too.
 - By contributing you agree that your contribution is licensed under the Apache License 2.0, the
   project's license.
 
