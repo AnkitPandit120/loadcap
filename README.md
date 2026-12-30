@@ -105,9 +105,12 @@ leaves every build alone, without a word, until you run `loadcap start`. Only `l
 Find a job ID with `loadcap status`, then use `loadcap pause <job_id>`, `loadcap resume <job_id>`,
 `loadcap stop <job_id>` or `loadcap cancel <job_id>`.
 
-![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
-<sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
-and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instance.py`.</sub>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
+  <img src="docs/assets/dashboard.png" alt="The loadcap dashboard: 2 jobs run and 3 are queued. The first in the queue, pytest, waits for 4 CPU cores because 7 of the cap of 8 are leased, and the page names the two jobs that hold them. Buttons pause or cancel a job.">
+</picture>
+<br><sub>The dashboard, scrolled down to the queue, with five clearly labelled demo jobs (each one a real <code>loadcap run</code> wrapping <code>sleep</code>)
+and a cap of 8 cores, so two run and three wait. Made with <code>scripts/demo_instance.py</code>.</sub>
 
 ## Other installs and upgrades
 
