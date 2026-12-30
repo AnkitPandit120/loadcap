@@ -153,7 +153,7 @@
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap
 loadcap start
 loadcap doctor</code></pre></div>
-        <p>On Linux, or without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
+        <p>On Linux or Windows, or without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
         <p><code>loadcap doctor</code> starts two short jobs, and the second waits for the first. <code>loadcap shutdown</code> ends the trial.</p>
         <p>To keep it, run <code>loadcap init</code>: it starts loadcap at every login. Run it again after an upgrade (<code>brew upgrade loadcap</code>, <code>pipx upgrade loadcap</code> or <code>uv tool upgrade loadcap</code>).</p>
       </div>
@@ -171,7 +171,7 @@ loadcap agents install --cursor .</code></pre></div>
         <p>They write to <code>~/.codex/AGENTS.md</code>, to <code>~/.claude/CLAUDE.md</code> and a skill, to <code>~/.gemini/GEMINI.md</code>, and to this project’s Cursor rules. <code>loadcap init</code> asks about this in a terminal. If you said no, run the matching line. Then start a new session. loadcap backs up existing instructions before adding its rules. <code>loadcap agents uninstall --all</code> removes the Codex, Claude Code and Gemini blocks. For Cursor, run <code>loadcap agents uninstall --cursor .</code> in each project. Details: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md">agent integration</a>.</p>
         <p>Agents forget rules. For Codex and Claude Code, a hook can put <code>loadcap run</code> in front of heavy commands for them:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
-        <p>Review and trust the hook in Codex. Its <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">default sandbox</a> can queue commands if the coordinator is already running. <code>loadcap doctor</code> tries the queue and the hook and says what is missing. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
+        <p>Codex skips the hook until you trust it: it asks at its next start, or open <code>/hooks</code>. In Codex’s <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">default sandbox</a>, commands can queue only if loadcap is already running. <code>loadcap doctor</code> tries the queue and the hook and says what is missing. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
         <p>To let an agent ask how busy the machine is, connect the <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server">MCP server</a>: <code>codex mcp add loadcap -- loadcap mcp</code>.</p>
       </div>
     </div>
