@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/codex-worktrees-cargo-target/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -99,9 +99,9 @@ Caused by:
 <p>APFS, the file system of the Mac, can copy a folder without copying its data. Only what changes later takes new space. Run this in a new worktree, after a build in your main checkout:</p>
 <div class="code"><pre tabindex="0"><code>main=$(git worktree list --porcelain |
   sed -n '1s/^worktree //p')
-cp -c -R "$main/target" . &amp;&amp; cargo clean --workspace
-cargo build</code></pre></div>
-<p>Keep the <code>cargo clean --workspace</code>. It removes the output of your own packages and leaves the dependencies. Without it, the clone has the same trap as a shared folder: in our test, the program printed the text of the other worktree.</p>
+cp -c -R "$main/target" . &amp;&amp; cargo clean --workspace &amp;&amp;
+  cargo build</code></pre></div>
+<p>Keep the <code>cargo clean --workspace</code>. It removes the output of your own packages and leaves the dependencies. Without it, the clone has the same trap as a shared folder: in our test, the program printed the text of the other worktree. The option needs Cargo 1.93 or newer. With an older one, run <code>cargo clean -p</code> with the name of each of your packages.</p>
 <p>We measured on an empty disk image, with a small program that uses <code>regex</code>, <code>serde</code> and <code>serde_json</code>:</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">New worktree</th><th scope="col">Extra disk space</th><th scope="col">First build</th></tr></thead>

@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -61,7 +61,7 @@
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Tool</th><th scope="col">Default</th><th scope="col">Lower it</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="#pytest">pytest-xdist</a></th><td data-l="Default">With <code>-n auto</code>: one per physical core</td><td data-l="Lower it"><code>pytest -n 4</code></td></tr>
+<tr><th scope="row"><a href="#pytest">pytest-xdist</a></th><td data-l="Default">With <code>-n auto</code>: one per physical core if <code>psutil</code> is installed, otherwise one per logical CPU</td><td data-l="Lower it"><code>pytest -n 4</code></td></tr>
 <tr><th scope="row"><a href="#cargo">Cargo</a></th><td data-l="Default">One job per logical CPU</td><td data-l="Lower it"><code>cargo test -j 4 -- --test-threads=4</code></td></tr>
 <tr><th scope="row"><a href="#go">Go</a></th><td data-l="Default"><code>GOMAXPROCS</code> for each limit</td><td data-l="Lower it"><code>go test -count=1 -p 1 -parallel 1 ./...</code></td></tr>
 <tr><th scope="row"><a href="#next">Next.js</a></th><td data-l="Default">One fewer than the available CPUs</td><td data-l="Lower it"><code>experimental.cpus</code></td></tr>
@@ -128,9 +128,10 @@ npx jest --maxWorkers=50%</code></pre></div>
 <h2>Where loadcap fits</h2>
 <p>Worker limits keep one run small. <a href="/loadcap/">loadcap</a> decides how many runs happen at the same time: each one asks for cores and memory, and waits until they are free. The two work well together. Give <code>--cpu</code> the same number as the workers:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 4 --label "pytest" -- pytest -n 4</code></pre></div>
+<p>With <code>--cpu 4</code>, loadcap also sets the limit for Cargo’s compiler processes, Go and <code>pytest -n auto</code> to four, unless you set a number yourself. The threads of <code>cargo test</code> still need <code>--test-threads</code>. For Playwright, Next.js, Vitest and Jest you still need the settings above.</p>
 <p>If you only ever run one suite at a time, the settings above are all you need.</p>
 </section>
-<p class="meta">Defaults checked against project documentation or source on 25 and 26 December 2026.</p>
+<p class="meta">Defaults checked against project documentation or source on 25, 26 and 29 December 2026.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

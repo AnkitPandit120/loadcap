@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jest worker SIGKILL or Vitest out of memory</title>
-<meta name="description" content="Run one test file at a time in Jest or Vitest. Find out why maxConcurrency can leave workers running and when to check the Node heap instead.">
+<meta name="description" content="“A jest worker process was terminated by another process: signal=SIGKILL”, or a Vitest worker that exited: what killed it, and how to run one file at a time.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
 <meta property="og:title" content="Jest worker SIGKILL or Vitest out of memory">
-<meta property="og:description" content="Run one test file at a time in Jest or Vitest. Find out why maxConcurrency can leave workers running and when to check the Node heap instead.">
+<meta property="og:description" content="“A jest worker process was terminated by another process: signal=SIGKILL”, or a Vitest worker that exited: what killed it, and how to run one file at a time.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -27,11 +27,11 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Jest worker killed or Vitest out of memory",
-  "description": "Run one test file at a time in Jest or Vitest. Find out why maxConcurrency can leave workers running and when to check the Node heap instead.",
+  "description": "“A jest worker process was terminated by another process: signal=SIGKILL”, or a Vitest worker that exited: what killed it, and how to run one file at a time.",
   "url": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/",
   "image": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -69,7 +69,7 @@
 
 <h2>Read the error before raising the heap</h2>
 <ul>
-<li><strong>A Jest worker process was terminated by another process</strong> with <code>signal=SIGKILL</code> means the worker was forcibly stopped. The parent can report a failed suite even if you never see exit code 137. Check for a <a href="/loadcap/exit-code-137-killed/">memory kill or a timeout</a>. Raising every worker’s heap can make the machine run out sooner.</li>
+<li><strong><code>A jest worker process (pid=…) was terminated by another process: signal=SIGKILL</code></strong>, or in Vitest 5 <strong><code>Worker exited unexpectedly with signal SIGKILL</code></strong>, means the worker was forcibly stopped. The parent can report a failed suite even if you never see exit code 137. Check for a <a href="/loadcap/exit-code-137-killed/">memory kill or a timeout</a>. Raising every worker’s heap can make the machine run out sooner. With <code class="flag">--runInBand</code> there is no worker: when we killed that process, Jest printed nothing and ended with 137. Jest also works this way without the option if there is only one test file, or up to 20 that were quick last time.</li>
 <li><strong>JavaScript heap out of memory</strong> means a Node process hit its own limit. If it still happens with one file at a time, <a href="/loadcap/javascript-heap-out-of-memory/">check the heap limit</a> and try the failing file alone by appending its path to the command.</li>
 <li><strong>A worker exited unexpectedly</strong> without a signal or heap message gives you less to go on. Look earlier in the log for a native crash, an explicit process exit or an error during setup.</li>
 </ul>
@@ -88,6 +88,7 @@
 <p>For Vitest, use its <a href="https://vitest.dev/guide/cli#logheapusage">heap log</a>:</p>
 <div class="code"><pre tabindex="0"><code>npx vitest run <span class="flag">--no-file-parallelism</span> \
   <span class="flag">--maxConcurrency=1</span> <span class="flag">--logHeapUsage</span></code></pre></div>
+<p>If a coding agent runs this, the numbers can be missing. Jest 30.5 and Vitest 5.1 print a shorter report when they detect an agent, and it leaves out heap use. Add <code class="flag">--reporters=default</code> in Jest or <code class="flag">--reporter=default</code> in Vitest.</p>
 <p>Compare readings from the same process. A fresh worker can reset the number. If the heap keeps growing, check what survives teardown. Heap figures leave out other processes and much of the memory used by native code. Jest’s <a href="https://jestjs.io/docs/configuration#workeridlememorylimit-numberstring">workerIdleMemoryLimit</a> can recycle a worker between suites, too late to save one file that exhausts memory.</p>
 
 <section class="with">
@@ -98,7 +99,7 @@
   npx vitest run <span class="flag">--maxWorkers=2</span></code></pre></div>
 <p>Use a one-off run. A watcher can keep its reservation while it waits for edits. A queue cannot fix a leak or a file that fails on its own.</p>
 </section>
-<p class="meta">Commands checked with Node 24.22.2, Jest 30.5.2 and Vitest 5.1.2 on macOS 27.2.1, 26 December 2026.</p>
+<p class="meta">Commands checked with Node 24.22.2, Jest 30.5.2 and Vitest 5.1.2 on macOS 27.2.1, 26 and 29 December 2026.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

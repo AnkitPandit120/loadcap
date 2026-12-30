@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -73,9 +73,11 @@
 <p>100 means one full core, so a process with several threads can show 800. The number in the first column is the PID that the commands below need.</p>
 
 <h2>taskpolicy: move it to the background</h2>
-<div class="code"><pre tabindex="0"><code>taskpolicy -b -p 12345   # to the background
-taskpolicy -B -p 12345   # and back
-taskpolicy -b npm run build   # start it there</code></pre></div>
+<p>The first line moves a running process to the background, the second brings it back:</p>
+<div class="code"><pre tabindex="0"><code>taskpolicy -b -p 12345
+taskpolicy -B -p 12345</code></pre></div>
+<p>To start a command there:</p>
+<div class="code"><pre tabindex="0"><code>taskpolicy -b npm run build</code></pre></div>
 <p>On Apple silicon, macOS keeps background work <a href="https://eclecticlight.co/2025/05/09/what-is-quality-of-service-and-how-does-it-matter/">on the slower group of cores</a>, so the faster ones stay free for you. Disk access gets lower priority too. On a busy M5 Pro, a loop that had 96% of a core fell to 4% after the first command.</p>
 <p>With <code>-p</code> you change that one process. Children it has already started keep their priority. If you start a command with <code>taskpolicy -b</code>, everything it starts is in the background as well.</p>
 <p>The price is time, and how much depends on what else is running. The same short calculation, three runs each, on that busy Mac:</p>
@@ -84,7 +86,8 @@ normal                0.42 0.46 0.57
 nice -n 20            0.39 0.45 0.67
 taskpolicy -c utility 0.56 1.25 1.67
 taskpolicy -b         0.85 1.99 2.03</code></pre>
-<p>On a quieter day <code>-b</code> took 0.8 seconds instead of 0.4. <code>-c utility</code> is a milder step. The manual page lists it only for starting a command, not for <code>-p</code>.</p>
+<p>On a quieter day <code>-b</code> took 0.8 seconds instead of 0.4. <strong>On an overloaded Mac it can almost stand still</strong>: with a load average of about 100 on 18 cores, a job of 0.2 seconds took between 1.6 and 194 seconds in six runs with <code>-b</code>, and 0.2 to 0.5 with <code>-c utility</code>. So do not use it for a command that has a timeout.</p>
+<p><code>-c utility</code> is a milder step. The manual page lists it only for starting a command, not for <code>-p</code>.</p>
 
 <h2>nice: let others go first</h2>
 <div class="code"><pre tabindex="0"><code>nice -n 10 npm run build
@@ -138,7 +141,7 @@ loadcap cap 50
 loadcap cap off</code></pre></div>
 <p>Like <code>cpulimit</code>, it slows jobs with stop and continue signals. It cannot limit an app or a process that you started without it. For a single process, the commands above are enough.</p>
 </section>
-<p class="meta">Everything here was run on macOS 27.2 on an M5 Pro, 25 and 28 December 2026, except on Intel, which we do not have. Percentages are CPU time over five to eight seconds. Other programs were using the Mac.</p>
+<p class="meta">Everything here was run on macOS 27.2 on an M5 Pro, 25, 28 and 29 December 2026, except on Intel, which we do not have. Percentages are CPU time over five to eight seconds. Other programs were using the Mac.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

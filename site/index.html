@@ -52,10 +52,14 @@
   <section class="hero">
     <h1><span>Your agents all build at once.</span> <span>loadcap makes them take turns.</span></h1>
     <div>
-      <p class="lede">Put <code>loadcap run</code> in front of builds and tests in separate terminals. Two small jobs can run together. If the next one won’t fit, it waits and tells you why.</p>
+      <p class="lede">A free local queue for the builds and tests that Codex, Claude Code and other coding agents start. With <code>loadcap run --</code> in front, a command starts once it fits beside the others. Until then it waits and tells you why.</p>
+      <div class="get">
+<div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
+        <p>macOS with Homebrew. On Linux or Windows, <a href="#install">use pipx or uv</a>.</p>
+      </div>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/Ibrahem-al/loadcap">View loadcap on GitHub</a>
-        <a class="btn" href="#install">Install it</a>
+        <a class="btn primary" href="#install">Try it</a>
+        <a class="btn" href="https://github.com/Ibrahem-al/loadcap">View on GitHub</a>
       </div>
     </div>
     <div class="plate">
@@ -99,6 +103,17 @@
     <figcaption>An example, not a measurement: five jobs, drawn by the memory they need and the time they take. Waiting has a price: jobs that would have fit side by side finish later.</figcaption>
   </figure>
 
+  <section class="sec split" aria-labelledby="rec-h">
+    <div>
+      <h2 id="rec-h">Watch a build wait</h2>
+      <p>Real output, in real time. A script starts one command in each of three git worktrees, as three agents would. loadcap has 8 cores to share and each command asks for 4, so agent 3 waits, says why, and starts by itself when a job ends.</p>
+    </div>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/readme-demo-dark.svg">
+      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="648" loading="lazy" alt="Agents 1 and 2 hold 4 cores each and run their tests. Agent 3 prints that it is queued, what it waits for and which job holds the cores. When a job ends, its build starts by itself.">
+    </picture>
+  </section>
+
   <section class="sec split" aria-labelledby="bench-h">
     <div>
       <h2 id="bench-h">Measured on Linux</h2>
@@ -125,17 +140,6 @@
       </table>
       <figcaption>Times are medians of four runs. Kills are totals. With sizes declared to a pre-0.2 build of loadcap, the real builds ran one at a time. A plain loop should take about as long. These Linux runs did not measure responsiveness. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">Method and results</a> · <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md#on-a-mac">Separate Mac tests</a>.</figcaption>
     </figure>
-  </section>
-
-  <section class="sec split" aria-labelledby="rec-h">
-    <div>
-      <h2 id="rec-h">Watch a build wait</h2>
-      <p>Real output, in real time. A script starts one command in each of three git worktrees, as three agents would. loadcap has 8 cores to share and each command asks for 4, so agent 3 waits, says why, and starts by itself when a job ends.</p>
-    </div>
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/readme-demo-dark.svg">
-      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="648" loading="lazy" alt="Agents 1 and 2 hold 4 cores each and run their tests. Agent 3 prints that it is queued, what it waits for and which job holds the cores. When a job ends, its build starts by itself.">
-    </picture>
   </section>
 
   <section class="sec split" id="install" aria-labelledby="inst-h">

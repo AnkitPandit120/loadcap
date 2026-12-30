@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/",
   "image": "https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -113,8 +113,9 @@
 
 <h2>tsc</h2>
 <p>Check the version first with <code>npx tsc --version</code>. Up to version 6, call it with a larger heap:</p>
-<div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit
-npx tsc --noEmit --extendedDiagnostics   # prints "Memory used"</code></pre></div>
+<div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit</code></pre></div>
+<p>This prints a line “Memory used”:</p>
+<div class="code"><pre tabindex="0"><code>npx tsc --noEmit --extendedDiagnostics</code></pre></div>
 <p>Version 7 is a native program. For our test file it used 324 MB where version 6.0 used 789 MB, so upgrading can be the fix. If version 7 itself uses too much, lower its number of type-checkers, which is 4 by default. Microsoft says that <a href="https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/">more of them cost more memory</a>:</p>
 <div class="code"><pre tabindex="0"><code>npx tsc --noEmit --checkers 1</code></pre></div>
 
