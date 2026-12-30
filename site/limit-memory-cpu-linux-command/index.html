@@ -133,7 +133,7 @@ systemctl --user daemon-reexec</code></pre></div>
 <h2 id="what-happens-at-the-limit">What happens at the limit</h2>
 <ul>
 <li><strong>CPU:</strong> the command waits for its next share of time. Nothing fails, it takes longer.</li>
-<li><strong>Memory:</strong> the kernel first takes back what it can, then <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">kills a process in this group</a>, not one of your other programs. If that is the command itself, you see <code>Killed</code> and <a href="/loadcap/exit-code-137-killed/">exit code 137</a>.</li>
+<li><strong>Memory:</strong> the kernel first takes back what it can, then <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">kills a process in this group</a>, not one of your other programs. If that is the command itself, you see <code>Killed</code> and <a href="/loadcap/exit-code-137-killed/">exit code 137</a>. Files it leaves in <code>/tmp</code> can keep using memory after it ends, because <a href="/loadcap/tmp-in-ram-ubuntu-coding-agents/"><code>/tmp</code> is in RAM on many systems</a>.</li>
 </ul>
 <p>When only one worker is killed, it depends on the version of systemd:</p>
 <ul>
