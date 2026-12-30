@@ -132,7 +132,7 @@ claude 28239: zsh x8, 23 MB</code></pre>
 <p>All of these count for one session. Three sessions with four subagents each can still run twelve builds.</p>
 
 <h2 id="hook">Let only the main conversation build</h2>
-<p>Subagents that search, read and edit rarely need a full test run each. You can ask for that in <code>CLAUDE.md</code>, but a request can be forgotten. A hook is not. Save this as <code>~/.claude/hooks/no-subagent-builds</code> and make it executable with <code>chmod +x</code>. It needs <code>jq</code>, which macOS 27 includes. Without <code>jq</code> the hook fails, and the command runs anyway:</p>
+<p>Subagents that search, read and edit rarely need a full test run each. You can ask for that in <code>CLAUDE.md</code>, but a request can be forgotten. A hook is not. Save this as <code>~/.claude/hooks/no-subagent-builds</code> and make it executable with <code>chmod +x</code>. It needs <code>jq</code>, which macOS 27 includes. Without <code>jq</code> the hook fails, and the command runs anyway, unless you <a href="#on-failure">change that</a>:</p>
 <div class="code"><pre tabindex="0"><code>#!/bin/sh
 exec jq 'select(.agent_id and (.tool_input.command
     | test("cargo (build|test)|pytest|npm (run )?(test|build)|xcodebuild")))
@@ -150,6 +150,7 @@ exec jq 'select(.agent_id and (.tool_input.command
   }]
 }</code></pre></div>
 <p>It works because Claude Code passes <a href="https://code.claude.com/docs/en/hooks#common-input-fields">an <code>agent_id</code></a> only when a subagent, or an agent team member in the same process, runs the command. In our test every subagent was refused <code>cargo test</code> and got the sentence as the reason. The same command ran in the main conversation. Put your own commands in the list. It only compares text: a script with another name gets through, and <code>cat pytest.ini</code> is refused.</p>
+<p id="on-failure">Since version 2.1.295 a hook that fails can <a href="https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails">refuse the command</a> instead: add <code>"onFailure": "block"</code> after the <code>"command"</code> line, with a comma between them. If <code>jq</code> is missing, every Bash command is then refused, also in the main conversation.</p>
 
 <h2 id="turns">Make builds of several sessions take turns</h2>
 <p>For this you need something outside Claude Code. The simplest is a lock file: <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a two-line script called <code>heavy</code></a> lets one command run and the next one wait.</p>
@@ -176,7 +177,7 @@ claude</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
 <p>It does not limit how many subagents start, and it does nothing about MCP servers or a <code>claude</code> process that has grown too large. The hook does not work on Windows yet, and in <code>claude -p</code> it acts only with <code>bypassPermissions</code>.</p>
 </section>
-<p class="meta">Measured on 29 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
+<p class="meta">Measured on 29 and 30 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
 </div>
 </div>
 </article></main>
