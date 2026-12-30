@@ -93,7 +93,7 @@ ps -o pid,ppid,etime,command -p 12345   # one of them</code></pre></div>
 ulimit -u
 systemctl show "user-$(id -u).slice" \
   -p TasksCurrent -p TasksMax</code></pre></div>
-<p>In a container, compare <code>pids.current</code> and <code>pids.max</code> in <code>/sys/fs/cgroup</code>. Docker sets the second one with <a href="https://docs.docker.com/reference/cli/docker/container/run/"><code>--pids-limit</code></a>.</p>
+<p>In a container, compare <code>pids.current</code> and <code>pids.max</code> in <code>/sys/fs/cgroup</code>. Docker sets the second one with <a href="https://docs.docker.com/reference/cli/docker/container/run/"><code class="flag">--pids-limit</code></a>.</p>
 
 <h2 id="files">Too many open files: raise the soft limit, in the right shell</h2>
 <p>There are two limits: the <strong>soft</strong> one applies, and a program may raise it up to the <strong>hard</strong> one. macOS starts programs with a soft limit of 256 and no hard limit; <code>launchctl limit maxfiles</code> shows both. Your terminal may have a different one:</p>

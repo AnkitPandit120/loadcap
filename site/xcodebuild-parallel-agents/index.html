@@ -81,7 +81,7 @@ running in the same filesystem location.</code></pre>
 <p>Resist the urge to wipe DerivedData. In <a href="https://github.com/supabitapp/supacode/issues/637">one project</a>, a cleanup script matched every folder starting with the app’s name. A build in another worktree lost its files halfway through. If you need a clean build, wait for the owner of that folder to finish and clean only that folder.</p>
 
 <h2 id="tests">Why are there so many simulators?</h2>
-<p><code>-jobs</code> limits concurrent build operations in one invocation. Test runners have their own setting. Here is the same package with parallel testing on and exactly one runner:</p>
+<p><code class="flag">-jobs</code> limits concurrent build operations in one invocation. Test runners have their own setting. Here is the same package with parallel testing on and exactly one runner:</p>
 <div class="code"><pre tabindex="0"><code>xcodebuild -scheme Tiny \
   -destination 'platform=macOS' \
   -derivedDataPath "$PWD/.dd-b" \

@@ -69,14 +69,14 @@
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Part</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>--user</code></th><td data-l="Meaning">Uses your own systemd, so no <code>sudo</code></td></tr>
-<tr><th scope="row"><code>--scope</code></th><td data-l="Meaning">Runs in this terminal, with your folder and environment, and waits until it ends</td></tr>
+<tr><th scope="row"><code class="flag">--user</code></th><td data-l="Meaning">Uses your own systemd, so no <code>sudo</code></td></tr>
+<tr><th scope="row"><code class="flag">--scope</code></th><td data-l="Meaning">Runs in this terminal, with your folder and environment, and waits until it ends</td></tr>
 <tr><th scope="row"><code>MemoryMax=4G</code></th><td data-l="Meaning">Hard limit for all its processes together. Above it, the kernel kills inside this group</td></tr>
 <tr><th scope="row"><code>MemorySwapMax=0</code></th><td data-l="Meaning">No swap. Without it, a command at its memory limit can go on in swap, slowly</td></tr>
 <tr><th scope="row"><code>MemoryHigh=3G</code></th><td data-l="Meaning">Optional softer limit: above it the command is slowed down heavily, not killed. A program that needs 500 MB was still not done after 20 seconds with <code>300M</code> and no swap</td></tr>
 <tr><th scope="row"><code>CPUQuota=200%</code></th><td data-l="Meaning">CPU time in percent of one core: 50% is half a core, 200% is two</td></tr>
 </tbody></table></div>
-<p>Sources: <a href="https://man7.org/linux/man-pages/man1/systemd-run.1.html">systemd-run(1)</a> and <a href="https://man7.org/linux/man-pages/man5/systemd.resource-control.5.html">systemd.resource-control(5)</a>. The limits belong to a control group (cgroup), the same part of the kernel that Docker uses for <code>--memory</code> and <code>--cpus</code>.</p>
+<p>Sources: <a href="https://man7.org/linux/man-pages/man1/systemd-run.1.html">systemd-run(1)</a> and <a href="https://man7.org/linux/man-pages/man5/systemd.resource-control.5.html">systemd.resource-control(5)</a>. The limits belong to a control group (cgroup), the same part of the kernel that Docker uses for <code class="flag">--memory</code> and <code class="flag">--cpus</code>.</p>
 <p><code>CPUQuota</code> limits time, not the number of cores. On our machine with 4 cores <code>nproc</code> still said 4 with <code>CPUQuota=200%</code>. A tool that goes by that starts as many workers as before, each slower and each with its own memory. Some do look at the limit: Go <a href="https://go.dev/doc/go1.25">since 1.25</a>, and in our test <code>os.availableParallelism()</code> in Node 22.23 said 2. Lower <a href="/loadcap/build-tools-use-fewer-cores/">the tool’s job count</a> as well.</p>
 
 <h2 id="check">Check that the limits are really on</h2>
@@ -148,7 +148,7 @@ systemctl --user daemon-reexec</code></pre></div>
 
 <section class="with">
 <h2>Where loadcap fits</h2>
-<p>For one command, use <code>systemd-run</code>. The limits above do not know about each other, though: three builds with 4 GB each still need 12 GB. <a href="/loadcap/">loadcap</a> lets a build start only when its memory is free, and on Linux uses the same systemd limit for <code>--max-ram</code>. In <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#a-hard-memory-limit">our tests on GitHub’s Ubuntu machines</a> no job got past it:</p>
+<p>For one command, use <code>systemd-run</code>. The limits above do not know about each other, though: three builds with 4 GB each still need 12 GB. <a href="/loadcap/">loadcap</a> lets a build start only when its memory is free, and on Linux uses the same systemd limit for <code class="flag">--max-ram</code>. In <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#a-hard-memory-limit">our tests on GitHub’s Ubuntu machines</a> no job got past it:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --ram 3 --max-ram 4 -- npm run build</code></pre></div>
 <p>Where systemd cannot hold the limit, loadcap measures the job many times a second and ends it instead, so a fast one can get past the limit for a moment. It only knows about commands started through it.</p>
 </section>

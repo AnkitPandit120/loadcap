@@ -74,7 +74,7 @@ done | sort -rn</code></pre></div>
 32 MB  0 changed  1 on no branch  …/app-codex
 32 MB  0 changed  0 on no branch  …/app-login</code></pre>
 <ul>
-<li><strong>changed</strong> counts changed and untracked files. Git refuses to remove such a worktree unless you add <code>--force</code>.</li>
+<li><strong>changed</strong> counts changed and untracked files. Git refuses to remove such a worktree unless you add <code class="flag">--force</code>.</li>
 <li><strong>on no branch</strong> counts commits in this worktree that no branch or tag contains. Git does <em>not</em> stop you there.</li>
 <li>If both are 0, no tracked work is lost. Ignored files are not counted.</li>
 <li><strong>“No such file or directory”</strong> means that somebody deleted the folder by hand. <code>git worktree prune</code> removes such entries.</li>
@@ -88,21 +88,21 @@ git clean -ndX -e '!.env*'
 git clean -fdX -e '!.env*'</code></pre></div>
 <pre tabindex="0"><code>Would remove node_modules/
 Removing node_modules/</code></pre>
-<p>The capital <code>X</code> means only ignored files, so new files you have not committed stay. <code>-e '!.env*'</code> keeps <code>.env</code> and <code>.env.local</code>. Without it, they go too. Read the first list for other things you cannot rebuild, such as a local database, a certificate or <code>.claude/settings.local.json</code>, and add another <code>-e</code> for each, for example <code>-e '!*.sqlite'</code>.</p>
-<p><strong><code>-e</code> does not protect anything inside a folder that is ignored as a whole.</strong> If <code>data/</code> is ignored, <code>data/dev.sqlite</code> goes with it, and the list shows only <code>Would remove data/</code>. Look into folders you do not recognize. To keep one, add <code>-e '!data/'</code> and check the list again: nothing from that folder may be in it.</p>
-<p>In our test, the same command in the main checkout skipped the worktrees in <code>.claude/worktrees</code>. That is because of the single <code>f</code>: <a href="https://git-scm.com/docs/git-clean">Git needs <code>-f</code> twice</a> to delete other checkouts, so do not write <code>-ff</code>. For the same reason it prints <code>Skipping repository</code> for Swift packages in <code>.build/checkouts</code>. To free those too, delete the <code>.build</code> folder itself.</p>
+<p>The capital <code>X</code> means only ignored files, so new files you have not committed stay. <code>-e '!.env*'</code> keeps <code>.env</code> and <code>.env.local</code>. Without it, they go too. Read the first list for other things you cannot rebuild, such as a local database, a certificate or <code>.claude/settings.local.json</code>, and add another <code class="flag">-e</code> for each, for example <code>-e '!*.sqlite'</code>.</p>
+<p><strong><code class="flag">-e</code> does not protect anything inside a folder that is ignored as a whole.</strong> If <code>data/</code> is ignored, <code>data/dev.sqlite</code> goes with it, and the list shows only <code>Would remove data/</code>. Look into folders you do not recognize. To keep one, add <code>-e '!data/'</code> and check the list again: nothing from that folder may be in it.</p>
+<p>In our test, the same command in the main checkout skipped the worktrees in <code>.claude/worktrees</code>. That is because of the single <code>f</code>: <a href="https://git-scm.com/docs/git-clean">Git needs <code class="flag">-f</code> twice</a> to delete other checkouts, so do not write <code class="flag">-ff</code>. For the same reason it prints <code>Skipping repository</code> for Swift packages in <code>.build/checkouts</code>. To free those too, delete the <code>.build</code> folder itself.</p>
 
 <h2 id="remove">Remove a finished worktree without losing anything</h2>
 <p>Check two things that <code>git worktree remove</code> does not tell you:</p>
 <div class="code"><pre tabindex="0"><code>git -C ../app-login status --short --ignored
 git -C ../app-login branch --show-current</code></pre></div>
 <ul>
-<li><strong>Lines with <code>!!</code></strong> are ignored files. They are deleted with the folder, without <code>--force</code> and without a question. Copy a changed <code>.env</code> out first.</li>
+<li><strong>Lines with <code>!!</code></strong> are ignored files. They are deleted with the folder, without <code class="flag">--force</code> and without a question. Copy a changed <code>.env</code> out first.</li>
 <li><strong>No branch name</strong> means a detached HEAD, which is <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">how Codex creates its worktrees</a>. We committed in one and removed it. Git said nothing, and the commit was on no branch afterwards. Give it one first: <code>git -C ../app-codex switch -c keep-this</code>.</li>
 </ul>
 <div class="code"><pre tabindex="0"><code>git worktree remove ../app-login
 git branch -d login</code></pre></div>
-<p>The second command refuses if the branch is not merged. It can also refuse after a squash merge, because Git does not recognize the combined commit. If you are sure that the work is in, use <code>-D</code>.</p>
+<p>The second command refuses if the branch is not merged. It can also refuse after a squash merge, because Git does not recognize the combined commit. If you are sure that the work is in, use <code class="flag">-D</code>.</p>
 <p>If you already removed one, <code>git fsck</code> lists lost commits as <code>dangling commit</code>. Look at one with <code>git show</code> and its number, and save it with <code>git branch rescue</code> and the number, before Git cleans up.</p>
 <p>“cannot remove a locked working tree” can mean that an agent is still using it. Make sure it is not, then run <code>git worktree unlock</code> with the path.</p>
 

@@ -66,7 +66,7 @@
 <tbody>
 <tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies"><code>-p 1</code></a></th><td data-l="What it changes">Go starts one build command or test program at a time.</td><td data-l="What can still overlap">Parallel tests in one program and work the program starts itself.</td></tr>
 <tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Testing_flags"><code>-parallel 1</code></a></th><td data-l="What it changes">Limits tests that call <code>t.Parallel()</code> in one test program.</td><td data-l="What can still overlap">Other packages, compiles and links.</td></tr>
-<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Test_packages"><code>-count=1</code></a></th><td data-l="What it changes">Runs the tests again even if the last result was cached.</td><td data-l="What can still overlap">Everything. It leaves the build cache in place.</td></tr>
+<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Test_packages"><code class="flag">-count=1</code></a></th><td data-l="What it changes">Runs the tests again even if the last result was cached.</td><td data-l="What can still overlap">Everything. It leaves the build cache in place.</td></tr>
 </tbody></table></div>
 
 <h2>Change one number at a time</h2>
@@ -74,11 +74,11 @@
 <div class="code"><pre tabindex="0"><code>go test -count=1 -p 2 -parallel 1 ./...</code></pre></div>
 <p>Then go back to one package and let two <a href="https://pkg.go.dev/testing#T.Parallel">parallel tests</a> run inside it:</p>
 <div class="code"><pre tabindex="0"><code>go test -count=1 -p 1 -parallel 2 ./...</code></pre></div>
-<p>We logged start and finish times for two tests that call <code>t.Parallel()</code> in each of two packages. With both limits at one, no tests overlapped. Raising only <code>-p</code> let the packages overlap. Raising only <code>-parallel</code> let two tests in the same package overlap.</p>
+<p>We logged start and finish times for two tests that call <code>t.Parallel()</code> in each of two packages. With both limits at one, no tests overlapped. Raising only <code class="flag">-p</code> let the packages overlap. Raising only <code class="flag">-parallel</code> let two tests in the same package overlap.</p>
 <ul>
 <li><strong>Only <code>-p 2</code> fails.</strong> Look for package setup repeated in each process, including <code>TestMain</code>. If you see “address already in use”, give each server a free port. A smaller worker count can hide a shared resource problem.</li>
 <li><strong>Only <code>-parallel 2</code> fails.</strong> Check parallel tests and subtests for shared state or expensive per-test setup. Tests that start their own goroutines can still do work in parallel with either flag.</li>
-<li><strong>Both pass.</strong> Try your original command again by itself, adding <code>-count=1</code>. If it only fails alongside a second run, each invocation has its own limits.</li>
+<li><strong>Both pass.</strong> Try your original command again by itself, adding <code class="flag">-count=1</code>. If it only fails alongside a second run, each invocation has its own limits.</li>
 </ul>
 
 <h2 id="killed">When the error says “signal: killed”</h2>
@@ -88,7 +88,7 @@ FAIL	x/big [build failed]
 
 signal: killed
 FAIL	x/a	0.059s</code></pre>
-<p>If the line names <code>compile</code> or <code>link</code>, that package’s tests had not started, and <code>-parallel</code> does not limit that step. Tests of other packages may have been running beside it. Try a build on its own:</p>
+<p>If the line names <code>compile</code> or <code>link</code>, that package’s tests had not started, and <code class="flag">-parallel</code> does not limit that step. Tests of other packages may have been running beside it. Try a build on its own:</p>
 <div class="code"><pre tabindex="0"><code>go build -p 1 ./...</code></pre></div>
 <p>That skips test files. To compile and link tests for one package without running them, change to its directory. Choose an unused output name in place of <code>probe.test</code>:</p>
 <div class="code"><pre tabindex="0"><code>go test -c -o ./probe.test .</code></pre></div>

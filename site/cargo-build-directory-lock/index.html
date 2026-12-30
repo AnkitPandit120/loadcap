@@ -78,7 +78,7 @@ print(m.get("build_directory", "unknown"))'</code></pre></div>
 <h2>Let the editor and terminal work at once</h2>
 <p>Try a check in its own directory while your normal build runs:</p>
 <div class="code"><pre tabindex="0"><code>cargo check -j 1 --target-dir target/check</code></pre></div>
-<p>This can still wait if you set a shared intermediate directory separately. With the defaults, our check waited behind <code>cargo build</code> in the same directory and ran alongside it with <code>--target-dir</code>. The first check there builds dependencies again.</p>
+<p>This can still wait if you set a shared intermediate directory separately. With the defaults, our check waited behind <code>cargo build</code> in the same directory and ran alongside it with <code class="flag">--target-dir</code>. The first check there builds dependencies again.</p>
 <p>For the same arrangement in VS Code, add this entry to your settings. The <a href="https://rust-analyzer.github.io/book/configuration.html#cargo.targetDir">rust-analyzer setting</a> gives the editor a subdirectory of its own.</p>
 <div class="code"><pre tabindex="0"><code>"rust-analyzer.cargo.targetDir": true</code></pre></div>
 
@@ -91,7 +91,7 @@ cargo test -j 1 -- --test-threads=1</code></pre></div>
 <li><strong>Fails before running tests.</strong> The first command builds and links test programs. Check whether a <a href="/loadcap/exit-code-137-killed/">kill was due to memory</a>. If it was, try <code>CARGO_PROFILE_TEST_DEBUG=0 cargo test -j 1 --no-run</code>. This rebuilds with less <a href="https://doc.rust-lang.org/cargo/reference/profiles.html#debug">debug information</a>, at the cost of less useful backtraces.</li>
 <li><strong>Fails only in the second step.</strong> Check the last test program named. If it says <code>Doc-tests</code>, try <code>cargo test --doc -- --test-threads=1</code> for the library. Documentation examples can compile during testing.</li>
 </ul>
-<p><a href="https://doc.rust-lang.org/cargo/commands/cargo-test.html">Cargo’s job count</a> limits build jobs. The option after <code>--</code> limits concurrent tests in the standard harness. To lower build parallelism for commands that omit <code>-j</code>, set <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildjobs"><code>CARGO_BUILD_JOBS</code></a>, as in <code>CARGO_BUILD_JOBS=2 cargo build</code>. Each invocation gets its own allowance.</p>
+<p><a href="https://doc.rust-lang.org/cargo/commands/cargo-test.html">Cargo’s job count</a> limits build jobs. The option after <code>--</code> limits concurrent tests in the standard harness. To lower build parallelism for commands that omit <code class="flag">-j</code>, set <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildjobs"><code>CARGO_BUILD_JOBS</code></a>, as in <code>CARGO_BUILD_JOBS=2 cargo build</code>. Each invocation gets its own allowance.</p>
 
 <section class="with">
 <h2>Where loadcap fits</h2>

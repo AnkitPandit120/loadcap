@@ -64,7 +64,7 @@
 <thead><tr><th scope="col">Message</th><th scope="col">What was killed</th><th scope="col">Try first</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>linking with `cc` failed</code> and <code>ld terminated with signal 9</code></th><td data-l="What was killed">The linker</td><td data-l="Try first"><a href="#which">Another linker</a>, fewer links at once</td></tr>
-<tr><th scope="row"><code>could not compile</code> and <code>(signal: 9, SIGKILL: kill)</code></th><td data-l="What was killed"><code>rustc</code></td><td data-l="Try first"><a href="#lto">No fat LTO</a>, a lower <code>-j</code></td></tr>
+<tr><th scope="row"><code>could not compile</code> and <code>(signal: 9, SIGKILL: kill)</code></th><td data-l="What was killed"><code>rustc</code></td><td data-l="Try first"><a href="#lto">No fat LTO</a>, a lower <code class="flag">-j</code></td></tr>
 </tbody></table></div>
 <p>To make sure that memory was the reason, <a href="/loadcap/exit-code-137-killed/">ask the kernel</a>. If the linker stops with another message, such as <code>undefined symbol</code>, this page does not apply.</p>
 
@@ -88,7 +88,7 @@ rustflags = ["-Clink-arg=-fuse-ld=lld"]   # or mold</code></pre></div>
 <tr><th scope="row"><code>debug = false</code>, dependencies only</th><td data-l="GNU ld">775 MB</td><td data-l="LLD">247 MB</td><td data-l="mold">166 MB</td></tr>
 <tr><th scope="row"><code>debug = false</code></th><td data-l="GNU ld">757 MB</td><td data-l="LLD">241 MB</td><td data-l="mold">165 MB</td></tr>
 </tbody></table></div>
-<p>Changing the linker saved more of this memory than removing all debug information. Less debug information also makes the mapped files smaller. If you must stay with GNU ld, its option <a href="https://sourceware.org/binutils/docs/ld/Options.html"><code>--no-keep-memory</code></a> brought the default down to 944 MB: <code>-Clink-arg=-Wl,--no-keep-memory</code>.</p>
+<p>Changing the linker saved more of this memory than removing all debug information. Less debug information also makes the mapped files smaller. If you must stay with GNU ld, its option <a href="https://sourceware.org/binutils/docs/ld/Options.html"><code class="flag">--no-keep-memory</code></a> brought the default down to 944 MB: <code>-Clink-arg=-Wl,--no-keep-memory</code>.</p>
 <p>Turning it off for dependencies only is a good compromise. Your own code can still be debugged, and the <code>target</code> folder shrinks too. In <code>Cargo.toml</code>:</p>
 <div class="code"><pre tabindex="0"><code>[profile.dev.package."*"]
 debug = false</code></pre></div>
@@ -96,16 +96,16 @@ debug = false</code></pre></div>
 
 <h2 id="tests">Link fewer programs at once</h2>
 <p>Cargo makes a separate program from every file directly in <code>tests/</code>, and each one contains your dependencies again. Eight small test files gave us eight programs of 283 MB. With GNU ld each link took 1.1 GB, and with <code>-j 2</code> two ran at the same time.</p>
-<p>Cargo has <a href="https://github.com/rust-lang/cargo/issues/9157">no separate limit for linkers</a>. <code>-j</code> covers compiling too, so <code>-j 1</code> makes the whole build slow. For a package with a library, do it in two steps:</p>
+<p>Cargo has <a href="https://github.com/rust-lang/cargo/issues/9157">no separate limit for linkers</a>. <code class="flag">-j</code> covers compiling too, so <code>-j 1</code> makes the whole build slow. For a package with a library, do it in two steps:</p>
 <div class="code"><pre tabindex="0"><code>cargo test --no-run --lib     # dependencies, all cores
 cargo test --no-run -j 1      # the rest, one at a time
 cargo test</code></pre></div>
-<p>The first step compiles the dependencies and links one test program. In our test, the second linked the other ten one after another. In a workspace, add <code>--workspace</code> to each line. The first step then links one program for each library, so give it a <code>-j</code> too if that is already too much.</p>
+<p>The first step compiles the dependencies and links one test program. In our test, the second linked the other ten one after another. In a workspace, add <code class="flag">--workspace</code> to each line. The first step then links one program for each library, so give it a <code class="flag">-j</code> too if that is already too much.</p>
 <p>The lasting fix is <a href="https://doc.rust-lang.org/cargo/reference/cargo-targets.html#integration-tests">one integration test with modules</a>: move the files to <code>tests/all/</code> and name them in <code>tests/all/main.rs</code> with <code>mod</code>. Then there is one program to link.</p>
-<p>Examples in documentation are <a href="https://github.com/rust-lang/rust/issues/97551">compiled outside the <code>-j</code> limit</a>. Use <code>cargo test --doc -- --test-threads=1</code> for them. The 2024 edition <a href="https://doc.rust-lang.org/edition-guide/rust-2024/rustdoc-doctests.html">combines most of them into one program</a>.</p>
+<p>Examples in documentation are <a href="https://github.com/rust-lang/rust/issues/97551">compiled outside the <code class="flag">-j</code> limit</a>. Use <code>cargo test --doc -- --test-threads=1</code> for them. The 2024 edition <a href="https://doc.rust-lang.org/edition-guide/rust-2024/rustdoc-doctests.html">combines most of them into one program</a>.</p>
 
 <h2 id="lto">In a release build, look at LTO</h2>
-<p>With link-time optimization, <code>rustc</code> does the heavy work before the linker starts. Another linker does not help there. The same program with <code>--release</code>:</p>
+<p>With link-time optimization, <code>rustc</code> does the heavy work before the linker starts. Another linker does not help there. The same program with <code class="flag">--release</code>:</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col"><code>lto</code></th><th scope="col">Last <code>rustc</code></th><th scope="col">GNU ld</th></tr></thead>
 <tbody>
@@ -119,7 +119,7 @@ cargo test</code></pre></div>
 <p>Apple’s linker leaves the debug information in the object files. For the same program it peaked at 595 MB, mapped files included, and at 527 MB with <code>debug = false</code>. Less debug information saves disk space there, but little memory. Limit how many builds and links run at once instead.</p>
 
 <h2>Several checkouts or agents</h2>
-<p><code>-j</code> counts for one Cargo command. Three terminals with <code>-j 4</code> can start twelve linkers. In one checkout, Cargo’s <a href="/loadcap/cargo-build-directory-lock/">lock on the build directory</a> prevents that. Separate checkouts have separate locks. Do not join them in one <code>target</code> folder for this: <a href="/loadcap/codex-worktrees-cargo-target/#shared">tests can then run the wrong code</a>. Set a lower number for all of them in <code>~/.cargo/config.toml</code>, as <a href="/loadcap/limit-test-and-build-workers/#cargo"><code>jobs</code> under <code>[build]</code></a>.</p>
+<p><code class="flag">-j</code> counts for one Cargo command. Three terminals with <code>-j 4</code> can start twelve linkers. In one checkout, Cargo’s <a href="/loadcap/cargo-build-directory-lock/">lock on the build directory</a> prevents that. Separate checkouts have separate locks. Do not join them in one <code>target</code> folder for this: <a href="/loadcap/codex-worktrees-cargo-target/#shared">tests can then run the wrong code</a>. Set a lower number for all of them in <code>~/.cargo/config.toml</code>, as <a href="/loadcap/limit-test-and-build-workers/#cargo"><code>jobs</code> under <code>[build]</code></a>.</p>
 
 <section class="with">
 <h2>Where loadcap fits</h2>

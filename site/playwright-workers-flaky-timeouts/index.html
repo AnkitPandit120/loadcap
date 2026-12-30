@@ -66,7 +66,7 @@
 <thead><tr><th scope="col">Message</th><th scope="col">What happened</th><th scope="col">Look at</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>expect(locator).toBeVisible() failed</code>, <code>Timeout: 5000ms</code></th><td data-l="What happened">The page was not ready within 5 seconds</td><td data-l="Look at">Processor time, or a real bug. See the next section.</td></tr>
-<tr><th scope="row"><code>Page crashed</code> or <code>Target crashed</code></th><td data-l="What happened">The browser process that draws the page is gone</td><td data-l="Look at">Memory. In Docker, start the container with <a href="https://playwright.dev/docs/docker"><code>--ipc=host</code></a>, which Playwright recommends for Chromium.</td></tr>
+<tr><th scope="row"><code>Page crashed</code> or <code>Target crashed</code></th><td data-l="What happened">The browser process that draws the page is gone</td><td data-l="Look at">Memory. In Docker, start the container with <a href="https://playwright.dev/docs/docker"><code class="flag">--ipc=host</code></a>, which Playwright recommends for Chromium.</td></tr>
 <tr><th scope="row"><code>Target page, context or browser has been closed</code></th><td data-l="What happened">The whole browser is gone, or your code closed the page</td><td data-l="Look at">A <code>page.close()</code> in the test or a fixture, then memory. <code>Test ended.</code> is something else: a missing <code>await</code>.</td></tr>
 <tr><th scope="row"><code>worker process exited unexpectedly (code=null, signal=SIGKILL)</code></th><td data-l="What happened">Something killed the Node process of the worker</td><td data-l="Look at"><a href="/loadcap/exit-code-137-killed/">Who killed it</a>. Often the system, short of memory.</td></tr>
 </tbody></table></div>
@@ -112,7 +112,7 @@ isolated    a1+b1   a2+b2   c1   c2   a1 again   b1 again</code></pre></div>
 <p>Do not let that hide a problem. A test that passes on its retry is reported as flaky, and the command still exits with 0. Add <code>--fail-on-flaky-tests</code> where you want to see it.</p>
 
 <h2>If you raise a timeout, raise the right one</h2>
-<p>An assertion has <a href="https://playwright.dev/docs/test-timeouts">its own limit of 5 seconds</a>, apart from the 30 seconds for the whole test. With <code>--timeout=60000</code> our slowed test still failed after 5 seconds. With this in the configuration it passed after 5.6:</p>
+<p>An assertion has <a href="https://playwright.dev/docs/test-timeouts">its own limit of 5 seconds</a>, apart from the 30 seconds for the whole test. With <code class="flag">--timeout=60000</code> our slowed test still failed after 5 seconds. With this in the configuration it passed after 5.6:</p>
 <div class="code"><pre tabindex="0"><code>expect: { timeout: 15_000 },</code></pre></div>
 <p>A test that really hangs now takes longer to fail, so try the worker count first.</p>
 

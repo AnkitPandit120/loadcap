@@ -61,7 +61,7 @@ export default {
   experimental: { cpus: 2 },
 }</code></pre></div>
 <p><code>NODE_OPTIONS=--max-old-space-size</code> does not limit these workers: Next.js removes it. <a href="#heap">A different flag gets through</a>.</p>
-<p>If the last step is <code>Creating an optimized production build</code>, the compiler ran out and <code>cpus</code> does not help. With Next.js 16, try <code>npx next build --webpack</code>. Before 16, webpack is the default: if it says <code>heap out of memory</code>, <a href="/loadcap/javascript-heap-out-of-memory/">give it a larger heap</a>. Then come <a href="#compile">the other options</a>.</p>
+<p>If the last step is <code>Creating an optimized production build</code>, the compiler ran out and <code>cpus</code> does not help. With Next.js 16, try <code>npx next build <span class="flag">--webpack</span></code>. Before 16, webpack is the default: if it says <code>heap out of memory</code>, <a href="/loadcap/javascript-heap-out-of-memory/">give it a larger heap</a>. Then come <a href="#compile">the other options</a>.</p>
 </div>
 
 <h2>Which step ran out?</h2>
@@ -117,7 +117,7 @@ export default {
 <h2 id="compile">If the compile step runs out</h2>
 <p>Turbopack, the default since Next.js 16, compiles in native code. Neither the heap flag nor <code>cpus</code> limits that, and we found no setting that does. What you can try:</p>
 <ul>
-<li><strong>Compare with webpack</strong>: <code>npx next build --webpack</code>. In one <a href="https://github.com/vercel/next.js/issues/97802">issue</a>, one user writes that webpack works where Turbopack fails. Another ran out of 4 GB with both. For webpack, a <a href="/loadcap/javascript-heap-out-of-memory/">larger heap</a> can help, and Next.js 15 and newer have <code>experimental.webpackMemoryOptimizations: true</code>, which lowers the peak and may take a little longer.</li>
+<li><strong>Compare with webpack</strong>: <code>npx next build <span class="flag">--webpack</span></code>. In one <a href="https://github.com/vercel/next.js/issues/97802">issue</a>, one user writes that webpack works where Turbopack fails. Another ran out of 4 GB with both. For webpack, a <a href="/loadcap/javascript-heap-out-of-memory/">larger heap</a> can help, and Next.js 15 and newer have <code>experimental.webpackMemoryOptimizations: true</code>, which lowers the peak and may take a little longer.</li>
 <li><strong>Turn off the build cache where nobody reads it.</strong> Since 16.3, Turbopack writes one to <code>.next/cache</code>. If your CI or Docker build throws that folder away, the <a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackFileSystemCache">documentation</a> says to set <code>experimental.turbopackFileSystemCacheForBuild</code> to <code>false</code>. In the same issue, the peak of one large app fell from at least 12 GB to less than 10 GB. The memory it saved was used in the steps after compiling. A project that ran out while compiling still did.</li>
 <li><strong>Follow the official list</strong> for <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a>: fewer dependencies, no source maps, no type check during the build. Then run the type check as a separate step.</li>
 </ul>
@@ -127,7 +127,7 @@ export default {
 <p>Every build counts the cores for itself. Three builds on a computer with 8 cores may start 21 workers, and three compilers before that. Setting <code>cpus</code> helps only with the workers.</p>
 <ul>
 <li><strong>In the same folder</strong>, only one can succeed. With Next.js 16, the second build waited a moment and stopped with <code>Another next build process is already running</code> and exit code 1. With 15.5, both ran and one failed.</li>
-<li><strong>In a monorepo</strong>, build one package after another: <code>pnpm -r --workspace-concurrency=1 run build</code>. Turborepo has <a href="https://turborepo.dev/docs/reference/run"><code>--concurrency=1</code></a>.</li>
+<li><strong>In a monorepo</strong>, build one package after another: <code>pnpm -r --workspace-concurrency=1 run build</code>. Turborepo has <a href="https://turborepo.dev/docs/reference/run"><code class="flag">--concurrency=1</code></a>.</li>
 <li><strong>In several terminals, worktrees or coding agents</strong>, those options do not see each other. Start the builds one after another, or use a queue.</li>
 </ul>
 

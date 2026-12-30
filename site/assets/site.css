@@ -227,6 +227,7 @@ th code { white-space: nowrap; }
   tr { display: block; padding-block: 0.9rem; border-bottom: 1px solid var(--line); }
   tbody th, td { display: block; border: 0; padding: 0.15rem 0; }
   td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); }
+  th code { white-space: normal; overflow-wrap: anywhere; }
 }
 
 @media print { .copy, .top nav { display: none; } }

@@ -75,7 +75,7 @@ pytest -n 2 --max-worker-restart=0</code></pre></div>
 
 <h2>Does memory jump before the first test?</h2>
 <div class="code"><pre tabindex="0"><code>pytest -n 0 --collect-only -q</code></pre></div>
-<p>The <a href="https://docs.pytest.org/en/stable/reference/reference.html#cmdoption-collect-only">collection option</a> lists tests without running them. Watch memory while it runs. <a href="https://pytest-xdist.readthedocs.io/en/stable/how-it-works.html">Every worker collects the whole suite</a>, even if it only runs a few tests. A large file read at the top of a test module can cost memory in every worker. Move that work into a fixture requested only by the tests that need it. To narrow collection, pass a file path. A <code>-k</code> filter still lets pytest import other test modules.</p>
+<p>The <a href="https://docs.pytest.org/en/stable/reference/reference.html#cmdoption-collect-only">collection option</a> lists tests without running them. Watch memory while it runs. <a href="https://pytest-xdist.readthedocs.io/en/stable/how-it-works.html">Every worker collects the whole suite</a>, even if it only runs a few tests. A large file read at the top of a test module can cost memory in every worker. Move that work into a fixture requested only by the tests that need it. To narrow collection, pass a file path. A <code class="flag">-k</code> filter still lets pytest import other test modules.</p>
 
 <h2>Why a session fixture runs twice</h2>
 <p>See which tests use the same fixture and when pytest sets it up in one process:</p>
@@ -83,7 +83,7 @@ pytest -n 2 --max-worker-restart=0</code></pre></div>
 <p>Look for <code>SETUP S</code>. The S means session scope. With xdist, each worker has its own session. If the fixture loads a large dataset, two workers that need it can hold two copies.</p>
 <p>If those tests are in the same file, keep that file on one worker:</p>
 <div class="code"><pre tabindex="0"><code>pytest -n 2 --dist=loadfile</code></pre></div>
-<p>In a two-file example, only one file needed our session fixture. With the default distribution and two workers, both workers set it up. With <code>--dist=loadfile</code>, just one did. The trade-off is that a long file can leave other workers idle.</p>
+<p>In a two-file example, only one file needed our session fixture. With the default distribution and two workers, both workers set it up. With <code class="flag">--dist=loadfile</code>, just one did. The trade-off is that a long file can leave other workers idle.</p>
 <p>When several files need the same data, xdist shows how to <a href="https://pytest-xdist.readthedocs.io/en/stable/how-to.html#making-session-scoped-fixtures-execute-only-once">create it once under a file lock</a>. That saves setup work. Reading the result back into a Python object in each worker still costs memory in each one.</p>
 
 <h2>If two runs overlap</h2>
