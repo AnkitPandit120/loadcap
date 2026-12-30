@@ -16,10 +16,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#00463c">
 <link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/loadcap/assets/site.css">
 <script src="/loadcap/assets/site.js" defer></script>
 <script type="application/ld+json">
@@ -44,7 +43,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
   <nav aria-label="Main">
     <a href="/loadcap/#install">Install</a>
     <a href="/loadcap/#how">How it works</a>
@@ -52,15 +51,31 @@
     <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
   </nav>
 </div></header>
-<main id="main" class="guide"><article>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
 <h1>Many Claude Code subagents make the computer slow</h1>
 <div class="answer">
 <p>The subagents themselves are cheap: they share one <code>claude</code> process. <strong>What they run is not.</strong> Ten subagents can start ten test suites. Let fewer run at once (normally up to 64 can):</p>
 <div class="code"><pre tabindex="0"><code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=4 claude</code></pre></div>
 <p>To make it permanent, and on Windows, <a href="#limit">put it in the settings file and give build tools fewer workers</a>. Or <a href="#hook">let only the main conversation build</a>. If <code>claude</code> itself uses many gigabytes, <a href="#claude">update and restart it</a>.</p>
 </div>
-
-<h2>What one more subagent costs</h2>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#what-one-more-subagent-costs">What one more subagent costs</a></li>
+<li><a href="#see-what-yours-are-running">See what yours are running</a></li>
+<li><a href="#limit">Run fewer at once, with fewer workers</a></li>
+<li><a href="#hook">Let only the main conversation build</a></li>
+<li><a href="#turns">Make builds of several sessions take turns</a></li>
+<li><a href="#linux">On Linux and WSL, set a memory limit</a></li>
+<li><a href="#claude">When claude is the large one</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="what-one-more-subagent-costs">What one more subagent costs</h2>
 <p>We started Claude Code 2.1.358 on a Mac with one small local MCP server and gave each subagent a <code>sleep</code> to run. A script on the same Mac played the model.</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Running</th><th scope="col"><code>claude</code> processes</th><th scope="col">Memory of <code>claude</code></th><th scope="col">MCP servers</th><th scope="col">Shells</th></tr></thead>
@@ -71,7 +86,7 @@
 </tbody></table></div>
 <p>These conversations were seconds old and almost empty. Long ones take more. The pattern is what matters: another subagent adds a shell and whatever runs in it, while <strong>another session adds a whole <code>claude</code> process and its own local MCP servers</strong>. <a href="https://code.claude.com/docs/en/agent-view#the-supervisor-process">Background sessions</a> are separate processes too.</p>
 
-<h2>See what yours are running</h2>
+<h2 id="see-what-yours-are-running">See what yours are running</h2>
 <p>Run this in a normal terminal while the computer is slow, on a Mac or Linux. It adds up the processes below each <code>claude</code>, which can also appear under its version number:</p>
 <div class="code"><pre tabindex="0"><code>ps -axo pid=,ppid=,rss=,comm= | awk '
   { p = $1; up[p] = $2; mem[p] = $3
@@ -156,12 +171,14 @@ claude</code></pre></div>
 </ul>
 
 <section class="with">
-<h2>Where loadcap fits</h2>
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>A lock runs one command at a time, even if three would fit. <a href="/loadcap/">loadcap</a>, our open-source tool, is a queue that knows sizes. It works across sessions, and its hook puts builds and tests of subagents in the queue too. Once loadcap is installed:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
 <p>It does not limit how many subagents start, and it does nothing about MCP servers or a <code>claude</code> process that has grown too large. The hook does not work on Windows yet, and in <code>claude -p</code> it acts only with <code>bypassPermissions</code>.</p>
 </section>
 <p class="meta">Measured on 29 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
+</div>
+</div>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

@@ -16,10 +16,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#00463c">
 <link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/loadcap/assets/site.css">
 <script src="/loadcap/assets/site.js" defer></script>
 <script type="application/ld+json">
@@ -44,7 +43,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
   <nav aria-label="Main">
     <a href="/loadcap/#install">Install</a>
     <a href="/loadcap/#how">How it works</a>
@@ -52,13 +51,27 @@
     <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
   </nav>
 </div></header>
-<main id="main" class="guide"><article>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
 <h1>When two agents build the same app with xcodebuild</h1>
 <div class="answer">
 <p>If two agents get <strong>“database is locked”</strong> from <code>xcodebuild</code>, compare the paths to <code>build.db</code> in their logs. Give each simultaneous build its own <code>-derivedDataPath</code>, or let one finish first. If both builds run but the Mac stops responding, start with <code>-jobs 1</code> and run one test suite at a time. Separate build folders still share the Mac’s memory.</p>
 </div>
-
-<h2>Which folder is locked?</h2>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#which-folder-is-locked">Which folder is locked?</a></li>
+<li><a href="#tests">Why are there so many simulators?</a></li>
+<li><a href="#swiftpm">When swift build waits</a></li>
+<li><a href="#sandbox">What works in the Codex sandbox?</a></li>
+<li><a href="#memory">When the Mac stops responding</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="which-folder-is-locked">Which folder is locked?</h2>
 <p>We started the same build twice with one <code>-derivedDataPath</code>, six seconds apart. The first build succeeded. The second ended with exit code 65 and this message (path shortened):</p>
 <pre tabindex="0"><code>error: unable to attach DB: error: accessing build database
 "…/Build/Intermediates.noindex/XCBuildData/build.db":
@@ -124,13 +137,15 @@ or package.</code></pre>
 <p>If pressure climbs into yellow or red when the second build starts, have one agent run the tests while the others edit. Two commands with <code>-jobs 1</code> can still compile at the same time.</p>
 
 <section class="with">
-<h2>Where loadcap fits</h2>
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>If coordinating by hand gets tedious, <a href="/loadcap/">loadcap</a>, our open-source tool, can queue builds across worktrees. For example, to ask for one core and 4 GB before starting a package build:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 1 --ram 4 -- \
   swift build -j 1</code></pre></div>
 <p>The memory request is an estimate. loadcap does not cap compiler memory, separate build folders or reserve a simulator. If the agents already take turns, you can skip it.</p>
 </section>
 <p class="meta">Commands checked on 28 and 29 December 2026 with macOS 27.2.1, Xcode 27.3, Apple Swift 6.4.4 and Codex CLI 0.180.0. We used a small macOS package, with 250 generated files added for the lock. We did not run Simulator or test an iOS app.</p>
+</div>
+</div>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

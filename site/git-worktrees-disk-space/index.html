@@ -16,10 +16,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#00463c">
 <link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/loadcap/assets/site.css">
 <script src="/loadcap/assets/site.js" defer></script>
 <script type="application/ld+json">
@@ -44,7 +43,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
   <nav aria-label="Main">
     <a href="/loadcap/#install">Install</a>
     <a href="/loadcap/#how">How it works</a>
@@ -52,14 +51,29 @@
     <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
   </nav>
 </div></header>
-<main id="main" class="guide"><article>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
 <h1>Git worktrees fill the disk: what you can safely delete</h1>
 <div class="answer">
 <p>What adds up is what each worktree installs and builds: <code>node_modules</code>, <code>target</code>, <code>.build</code>. The Git history is shared.</p>
 <p><strong>Still need the worktree?</strong> <a href="#clean">Delete only what can be rebuilt</a>, with <code>git clean</code>.</p>
 <p><strong>Finished with it?</strong> Use <code>git worktree remove</code>, but <a href="#remove">check two things first</a>: Git deletes ignored files such as <code>.env</code> without asking, and does not warn about commits that are on no branch.</p>
 </div>
-
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#list">See which worktrees are big and which hold work</a></li>
+<li><a href="#clean">Keep the worktree, delete what can be rebuilt</a></li>
+<li><a href="#remove">Remove a finished worktree without losing anything</a></li>
+<li><a href="#xcode">Xcode: the build stays when the worktree is gone</a></li>
+<li><a href="#free">Why free space hardly changes</a></li>
+<li><a href="#make-the-next-worktree-smaller">Make the next worktree smaller</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
 <h2 id="list">See which worktrees are big and which hold work</h2>
 <p>Run this in any checkout of the repository. It changes nothing, and prints nothing until it has measured every worktree:</p>
 <div class="code"><pre tabindex="0"><code>git worktree list --porcelain | sed -n 's/^worktree //p' |
@@ -124,7 +138,7 @@ done</code></pre></div>
 <li><strong>Time Machine still has them.</strong> A Mac keeps <a href="https://support.apple.com/en-us/102154">hourly local snapshots for 24 hours</a>. <code>tmutil listlocalsnapshots /</code> shows them. macOS removes them when it needs the space, and Apple says it already counts that space as available.</li>
 </ul>
 
-<h2>Make the next worktree smaller</h2>
+<h2 id="make-the-next-worktree-smaller">Make the next worktree smaller</h2>
 <ul>
 <li><strong>JavaScript:</strong> <a href="/loadcap/git-worktrees-parallel-agents/#modules">use pnpm or clone <code>node_modules</code></a>.</li>
 <li><strong>Rust:</strong> <a href="/loadcap/codex-worktrees-cargo-target/">clone a finished <code>target</code></a> and build with less debug information. One shared <code>target</code> saves space, but tests can then pass on the wrong code.</li>
@@ -132,12 +146,14 @@ done</code></pre></div>
 </ul>
 
 <section class="with">
-<h2>Where loadcap fits</h2>
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p><a href="/loadcap/">loadcap</a>, our open-source tool, does not free disk space or remove worktrees. It helps with what comes after: every cleaned worktree has to build from nothing, and several full builds at once can fill the memory. With loadcap, each waits until the cores and memory it asks for are free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- npm run build</code></pre></div>
 <p>If you rebuild one worktree at a time, you do not need it.</p>
 </section>
 <p class="meta">Commands checked on 29 December 2026 with Git 2.54, npm and Xcode 27.3 on macOS 27.2, in small test projects. What pnpm, Time Machine, Claude Code and Codex do is from their documentation.</p>
+</div>
+</div>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

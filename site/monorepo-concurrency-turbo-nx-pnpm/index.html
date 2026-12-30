@@ -16,10 +16,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#00463c">
 <link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/loadcap/assets/site.css">
 <script src="/loadcap/assets/site.js" defer></script>
 <script type="application/ld+json">
@@ -44,7 +43,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
   <nav aria-label="Main">
     <a href="/loadcap/#install">Install</a>
     <a href="/loadcap/#how">How it works</a>
@@ -52,13 +51,26 @@
     <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
   </nav>
 </div></header>
-<main id="main" class="guide"><article>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
 <h1>Turborepo, Nx and pnpm: limit tasks across all terminals</h1>
 <div class="answer">
 <p><code>turbo --concurrency</code> (10 by default), <code>nx --parallel</code> (3) and <code>pnpm --workspace-concurrency</code> (at most 4) each limit one run. Here is <a href="#one-run">how to lower them</a>. A second terminal, worktree or coding agent gets the full number again. For a limit that all runs share, pnpm 12.5 and later has <a href="#shared">concurrency groups</a>. They also hold back Turborepo and Nx when those start your package scripts through pnpm.</p>
 </div>
-
-<h2>What two runs add up to</h2>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#what-two-runs-add-up-to">What two runs add up to</a></li>
+<li><a href="#one-run">Lower the number for one run</a></li>
+<li><a href="#shared">One limit for every terminal, with pnpm</a></li>
+<li><a href="#without-pnpm">Without pnpm</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="what-two-runs-add-up-to">What two runs add up to</h2>
 <p>We ran a workspace of 24 small packages without dependencies between them, and logged when each task started and ended. Then we ran the same command in two checkouts at once.</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Command, no limit set</th><th scope="col">One run</th><th scope="col">Two checkouts</th></tr></thead>
@@ -115,16 +127,18 @@ concurrencyGroups:
 <li><strong>It counts tasks, not memory.</strong> Two small builds and two huge ones take the same two places.</li>
 </ul>
 
-<h2>Without pnpm</h2>
+<h2 id="without-pnpm">Without pnpm</h2>
 <p>Divide by hand: for three terminals and room for six tasks, set each to 2. Or let whole runs take turns with <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a two-line lock script</a>, for macOS 27 and Linux. Turborepo users have <a href="https://github.com/vercel/turborepo/discussions/7493">asked for limits per task and by memory</a>; its documentation today has one number for each run. If memory is what runs out, <a href="/loadcap/exit-code-137-killed/">check what was killed</a> first: one bundler that is too large stays too large at <code class="flag">--concurrency=1</code>.</p>
 
 <section class="with">
-<h2>Where loadcap fits</h2>
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p><a href="/loadcap/">loadcap</a> is a queue for whole commands, from any tool. A run waits until the cores and memory you name are free, also behind a Cargo or Xcode build. Keep the tool’s own limit, because loadcap does not set it for these three:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 -- turbo run build --concurrency=4</code></pre></div>
 <p>Replace 8 GB with what your build uses. loadcap does not see single packages: it cannot let half of a run start. If all your heavy work goes through pnpm scripts of similar size, a concurrency group is enough.</p>
 </section>
 <p class="meta">Commands run on 29 December 2026 with Turborepo 2.11.18, Nx 24.2.1 and pnpm 12.31.0 on macOS 27.2, 18 cores.</p>
+</div>
+</div>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
