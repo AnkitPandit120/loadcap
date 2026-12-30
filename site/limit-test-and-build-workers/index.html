@@ -92,7 +92,7 @@ cargo test -j 4 -- --test-threads=4</code></pre></div>
 jobs = 4</code></pre></div>
 <p>Reference: <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildjobs">build.jobs</a> and <a href="https://doc.rust-lang.org/cargo/commands/cargo-test.html">cargo test</a>.</p>
 
-<p>A lower job count helps if <a href="/loadcap/cargo-build-directory-lock/#linker">several linkers use too much memory</a>. A build directory lock is a separate problem.</p>
+<p>A lower job count helps if <a href="/loadcap/rust-linker-out-of-memory/">several linkers use too much memory</a>. A build directory lock is a separate problem.</p>
 
 <h2 id="go">Go</h2>
 <p><code>-p</code> limits build commands and test programs. <code>-parallel</code> limits parallel tests inside each program. Both default to <code>GOMAXPROCS</code>. Here is <a href="/loadcap/go-test-parallel-packages/">why packages can still overlap with -parallel 1</a>.</p>

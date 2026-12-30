@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/",
   "image": "https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-30",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -86,6 +86,7 @@ print(m.get("build_directory", "unknown"))'</code></pre></div>
 <p>Separate directories can let two sets of compilers and linkers run together. Stop the other build and try the first command alone. If it succeeds, try the second.</p>
 <div class="code"><pre tabindex="0"><code>cargo test -j 1 --no-run
 cargo test -j 1 -- --test-threads=1</code></pre></div>
+<p>GNU ld can need several times the memory of LLD. Here is <a href="/loadcap/rust-linker-out-of-memory/">how to see which one you use, and what each setting saves</a>.</p>
 <ul>
 <li><strong>Fails before running tests.</strong> The first command builds and links test programs. Check whether a <a href="/loadcap/exit-code-137-killed/">kill was due to memory</a>. If it was, try <code>CARGO_PROFILE_TEST_DEBUG=0 cargo test -j 1 --no-run</code>. This rebuilds with less <a href="https://doc.rust-lang.org/cargo/reference/profiles.html#debug">debug information</a>, at the cost of less useful backtraces.</li>
 <li><strong>Fails only in the second step.</strong> Check the last test program named. If it says <code>Doc-tests</code>, try <code>cargo test --doc -- --test-threads=1</code> for the library. Documentation examples can compile during testing.</li>

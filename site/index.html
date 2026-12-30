@@ -237,6 +237,7 @@ loadcap agents install --cursor .</code></pre></div>
     <li><a href="/loadcap/limit-test-and-build-workers/">Limit workers in test runs and builds</a><p>Flags and defaults for pytest-xdist, Cargo, Go, Next.js, Playwright, Vitest and Jest.</p></li>
     <li><a href="/loadcap/monorepo-concurrency-turbo-nx-pnpm/">Turborepo, Nx and pnpm: limit tasks across all terminals</a><p>Two runs double every limit. What to set, and the one limit that runs can share.</p></li>
     <li><a href="/loadcap/cargo-build-directory-lock/">Why Cargo waits for a file lock on the build directory</a><p>How to find the other build and when a separate target directory can make memory use worse.</p></li>
+    <li><a href="/loadcap/rust-linker-out-of-memory/">Cargo runs out of memory while linking</a><p>Whether the linker or <code>rustc</code> was killed, and what LLD, less debug info and <code>-j</code> save, measured.</p></li>
     <li><a href="/loadcap/pytest-xdist-worker-crashed/">Why pytest-xdist workers crash or run out of memory</a><p>What “node down” tells you, and why a session fixture can run more than once.</p></li>
     <li><a href="/loadcap/playwright-workers-flaky-timeouts/">Playwright tests time out or crash when many run at once</a><p>Slow a page down on purpose, pick a worker count and retry failures alone at the end.</p></li>
     <li><a href="/loadcap/jest-vitest-worker-memory/">Jest worker killed or Vitest out of memory</a><p>Separate parallel files, concurrent tests in one file and two suites running at once.</p></li>
