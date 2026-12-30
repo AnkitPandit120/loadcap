@@ -55,7 +55,7 @@
 <main id="main" class="guide"><article>
 <h1>Playwright tests time out or crash when many run at once</h1>
 <div class="answer">
-<p>Run the failing file with one worker, ten times in a row. If it passes now, the test needs more processor time or memory than it got, or it shares something with another test. For the first, use fewer workers and let Playwright 1.62 or newer retry failures alone at the end. A longer timeout comes last.</p>
+<p>Run the failing file with one worker, ten times in a row. If it still fails, the number of workers is not the cause: look at the test or the app. If it passes now, the test needs more processor time or memory than it got, or it shares something with another test. For the first, use fewer workers and let Playwright 1.62 or newer retry failures alone at the end. A longer timeout comes last.</p>
 <div class="code"><pre tabindex="0"><code>npx playwright test tests/report.spec.ts --workers=1 --repeat-each=10</code></pre></div>
 </div>
 <p>Without a setting, Playwright starts <a href="https://playwright.dev/docs/api/class-testconfig#test-config-workers">one worker for every two logical CPUs</a>, and each one <a href="https://playwright.dev/docs/test-parallel#worker-processes">starts its own browser</a>. It does not look at free memory, at your dev server or at a second test run.</p>

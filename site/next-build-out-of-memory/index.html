@@ -61,6 +61,7 @@ export default {
   experimental: { cpus: 2 },
 }</code></pre></div>
 <p><code>NODE_OPTIONS=--max-old-space-size</code> does not limit these workers: Next.js removes it. <a href="#heap">A different flag gets through</a>.</p>
+<p>If the last step is <code>Creating an optimized production build</code>, the compiler ran out and <code>cpus</code> does not help. With Next.js 16, try <code>npx next build --webpack</code>, then <a href="#compile">the other options</a>.</p>
 </div>
 
 <h2>Which step ran out?</h2>
@@ -68,7 +69,7 @@ export default {
 <thead><tr><th scope="col">Last step you see</th><th scope="col">What uses the memory</th><th scope="col">What helps</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>Creating an optimized production build</code></th><td data-l="Uses memory">The compiler. Turbopack’s memory is outside the JavaScript heap</td><td data-l="What helps"><a href="#compile">More memory, a smaller module graph</a>. Not <code>cpus</code></td></tr>
-<tr><th scope="row"><code>Running TypeScript</code></th><td data-l="Uses memory">The type check</td><td data-l="What helps"><a href="/loadcap/javascript-heap-out-of-memory/#tsc">A larger heap or a newer TypeScript</a></td></tr>
+<tr><th scope="row"><code>Running TypeScript</code>, before Next.js 16 <code>Linting and checking validity of types</code></th><td data-l="Uses memory">The type check</td><td data-l="What helps"><a href="/loadcap/javascript-heap-out-of-memory/#tsc">A larger heap or a newer TypeScript</a></td></tr>
 <tr><th scope="row"><code>Collecting page data</code>, <code>Generating static pages</code></th><td data-l="Uses memory">Several Node processes, each loading your pages</td><td data-l="What helps"><a href="#workers">Fewer workers</a>, perhaps <a href="#compile">no build cache</a></td></tr>
 </tbody></table></div>
 <p>Then look at how it ended. We caused each of these with Next.js 16.5.3:</p>
@@ -84,12 +85,12 @@ export default {
 <h2 id="workers">Start fewer workers</h2>
 <p>Each worker loads your pages and everything they import, so memory grows with their number. We built 60 small pages that share one module holding 150 MB:</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col"><code>cpus</code></th><th scope="col">Peak while compiling</th><th scope="col">Peak with workers</th></tr></thead>
+<thead><tr><th scope="col">Setting</th><th scope="col">Peak while compiling</th><th scope="col">Peak with workers</th></tr></thead>
 <tbody>
-<tr><th scope="row">8</th><td data-l="Compiling">434 MB</td><td data-l="With workers">2782 MB</td></tr>
-<tr><th scope="row">4</th><td data-l="Compiling">426 MB</td><td data-l="With workers">1614 MB</td></tr>
-<tr><th scope="row">2</th><td data-l="Compiling">452 MB</td><td data-l="With workers">1062 MB</td></tr>
-<tr><th scope="row">1</th><td data-l="Compiling">449 MB</td><td data-l="With workers">764 MB</td></tr>
+<tr><th scope="row"><code>cpus: 8</code></th><td data-l="Compiling">434 MB</td><td data-l="With workers">2782 MB</td></tr>
+<tr><th scope="row"><code>cpus: 4</code></th><td data-l="Compiling">426 MB</td><td data-l="With workers">1614 MB</td></tr>
+<tr><th scope="row"><code>cpus: 2</code></th><td data-l="Compiling">452 MB</td><td data-l="With workers">1062 MB</td></tr>
+<tr><th scope="row"><code>cpus: 1</code></th><td data-l="Compiling">449 MB</td><td data-l="With workers">764 MB</td></tr>
 </tbody></table></div>
 <p>This is the memory of all processes of the build added up, from one run each. Your pages will give other numbers. The pattern is the point: the setting changes the worker steps and not the compile step.</p>
 <p>The setting is experimental and not in the documentation. We found it in the <a href="https://github.com/vercel/next.js/blob/canary/packages/next/src/server/config-shared.ts">source</a>. The output shows whether it works: <code>Collecting page data using 2 workers</code>. On a <a href="https://github.com/vercel/next.js/issues/95745">large real app</a>, going from 7 workers to 2 lowered the peak from 12.8 to 10.2 GB, and the build was not slower.</p>
@@ -116,11 +117,11 @@ export default {
 <h2 id="compile">If the compile step runs out</h2>
 <p>Turbopack, the default since Next.js 16, compiles in native code. Neither the heap flag nor <code>cpus</code> limits that, and we found no setting that does. What you can try:</p>
 <ul>
-<li><strong>Compare with webpack</strong>: <code>npx next build --webpack</code>. In one <a href="https://github.com/vercel/next.js/issues/97802">issue</a>, one user writes that webpack works where Turbopack fails. Another ran out of 4 GB with both. For webpack, a <a href="/loadcap/javascript-heap-out-of-memory/">larger heap</a> can help.</li>
+<li><strong>Compare with webpack</strong>: <code>npx next build --webpack</code>. In one <a href="https://github.com/vercel/next.js/issues/97802">issue</a>, one user writes that webpack works where Turbopack fails. Another ran out of 4 GB with both. For webpack, a <a href="/loadcap/javascript-heap-out-of-memory/">larger heap</a> can help, and Next.js has <code>experimental.webpackMemoryOptimizations: true</code>, which lowers the peak and may take a little longer.</li>
 <li><strong>Turn off the build cache where nobody reads it.</strong> Since 16.3, Turbopack writes one to <code>.next/cache</code>. If your CI or Docker build throws that folder away, the <a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackFileSystemCache">documentation</a> says to set <code>experimental.turbopackFileSystemCacheForBuild</code> to <code>false</code>. In the same issue, the peak of one large app fell from at least 12 GB to less than 10 GB. The memory it saved was used in the steps after compiling. A project that ran out while compiling still did.</li>
-<li><strong>Follow the official list</strong> for <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a>: fewer dependencies, no source maps, type check as a separate step.</li>
+<li><strong>Follow the official list</strong> for <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a>: fewer dependencies, no source maps, no type check during the build. Then run the type check as a separate step.</li>
 </ul>
-<p>If it still does not fit, the build needs a larger machine, or swap on a small server.</p>
+<p>If it still does not fit, the build needs more memory than the machine has. A small server does not have to build: do it in CI or on a larger computer with the same system, and copy the result. <a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/output"><code>output: 'standalone'</code></a> collects most of the files the server needs. <a href="https://wiki.archlinux.org/title/Swap#Swap_file">A swap file</a> can get a build through too, but slowly.</p>
 
 <h2 id="several">Several builds at once</h2>
 <p>Every build counts the cores for itself. Three builds on a computer with 8 cores may start 21 workers, and three compilers before that. Setting <code>cpus</code> helps only with the workers.</p>
@@ -136,7 +137,7 @@ export default {
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
 <p>It does not make one build smaller and does not change its number of workers. It looks at the memory of the machine, not at the limit of a container. If a single build is killed, use the settings above.</p>
 </section>
-<p class="meta">Run on 29 December 2026 with Next.js 16.5.3, Node 24.22 and pnpm 10.34 on macOS 27.2, with a small generated project. We killed the processes by hand and did not let a computer run out of memory. We did not run Turborepo, and did not measure a large app: those figures come from the linked issues.</p>
+<p class="meta">Run on 29 December 2026 with Next.js 16.5.3, Node 24.22 and pnpm 10.34 on macOS 27.2, with a small generated project. We killed the processes by hand and did not let a computer run out of memory. We did not run Turborepo, and did not measure a large app: those figures come from the linked issues. The webpack setting, <code>standalone</code> and swap are from the linked documentation.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

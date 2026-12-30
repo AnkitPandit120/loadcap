@@ -55,17 +55,19 @@
 <main id="main" class="guide"><article>
 <h1>Many Claude Code subagents make the computer slow</h1>
 <div class="answer">
-<p>The subagents themselves are cheap: they share one <code>claude</code> process. <strong>What they run is not.</strong> Ten subagents can start ten test suites. Lower <code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS</code> (normally 64), give build tools fewer workers, or let only the main conversation build. If <code>claude</code> itself uses many gigabytes, update and restart it.</p>
+<p>The subagents themselves are cheap: they share one <code>claude</code> process. <strong>What they run is not.</strong> Ten subagents can start ten test suites. Let fewer run at once (normally up to 64 can):</p>
+<div class="code"><pre tabindex="0"><code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=4 claude</code></pre></div>
+<p>Then <a href="#limit">make that permanent and give build tools fewer workers</a>, or <a href="#hook">let only the main conversation build</a>. If <code>claude</code> itself uses many gigabytes, <a href="#claude">update and restart it</a>.</p>
 </div>
 
 <h2>What one more subagent costs</h2>
 <p>We started Claude Code 2.1.358 on a Mac with one small local MCP server and gave each subagent a <code>sleep</code> to run. A script on the same Mac played the model.</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">Subagents</th><th scope="col"><code>claude</code> processes</th><th scope="col">Memory of <code>claude</code></th><th scope="col">MCP servers</th><th scope="col">Shells</th></tr></thead>
+<thead><tr><th scope="col">Running</th><th scope="col"><code>claude</code> processes</th><th scope="col">Memory of <code>claude</code></th><th scope="col">MCP servers</th><th scope="col">Shells</th></tr></thead>
 <tbody>
-<tr><th scope="row">0</th><td data-l="claude processes">1</td><td data-l="Memory of claude">141 MB</td><td data-l="MCP servers">1</td><td data-l="Shells">1</td></tr>
-<tr><th scope="row">4</th><td data-l="claude processes">1</td><td data-l="Memory of claude">152 MB</td><td data-l="MCP servers">1</td><td data-l="Shells">4</td></tr>
-<tr><th scope="row">16</th><td data-l="claude processes">1</td><td data-l="Memory of claude">160 MB</td><td data-l="MCP servers">1</td><td data-l="Shells">16</td></tr>
+<tr><th scope="row">No subagent</th><td data-l="claude processes">1</td><td data-l="Memory of claude">141 MB</td><td data-l="MCP servers">1</td><td data-l="Shells">1</td></tr>
+<tr><th scope="row">4 subagents</th><td data-l="claude processes">1</td><td data-l="Memory of claude">152 MB</td><td data-l="MCP servers">1</td><td data-l="Shells">4</td></tr>
+<tr><th scope="row">16 subagents</th><td data-l="claude processes">1</td><td data-l="Memory of claude">160 MB</td><td data-l="MCP servers">1</td><td data-l="Shells">16</td></tr>
 </tbody></table></div>
 <p>These conversations were seconds old and almost empty. Long ones take more. The pattern is what matters: another subagent adds a shell and whatever runs in it, while <strong>another session adds a whole <code>claude</code> process and its own local MCP servers</strong>. <a href="https://code.claude.com/docs/en/agent-view#the-supervisor-process">Background sessions</a> are separate processes too.</p>
 
@@ -98,7 +100,7 @@ claude 28239: zsh x8, 23 MB</code></pre>
 <p>The megabytes are rough, because shared memory is counted more than once. Inside Claude Code, <code>/tasks</code> lists running shells and subagents. Pressing <kbd>Ctrl+X Ctrl+K</kbd> twice <a href="https://code.claude.com/docs/en/interactive-mode">stops all background subagents</a> of the session.</p>
 
 <h2 id="limit">Run fewer at once, with fewer workers</h2>
-<p>Put this in <code>~/.claude/settings.json</code>. If the file has an <code>env</code> block already, add the lines there:</p>
+<p>Put this in <code>~/.claude/settings.json</code>. If the file has an <code>env</code> block already, add the lines there. A session that is already running <a href="https://code.claude.com/docs/en/env-vars#in-settings-files">takes them over</a> when you save the file:</p>
 <div class="code"><pre tabindex="0"><code>{
   "env": {
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "4",
@@ -155,11 +157,11 @@ claude</code></pre></div>
 
 <section class="with">
 <h2>Where loadcap fits</h2>
-<p>A lock runs one command at a time, even if three would fit. <a href="/loadcap/">loadcap</a>, our open-source tool, is a queue that knows sizes. It works across sessions, and its hook puts builds and tests of subagents in the queue too:</p>
+<p>A lock runs one command at a time, even if three would fit. <a href="/loadcap/">loadcap</a>, our open-source tool, is a queue that knows sizes. It works across sessions, and its hook puts builds and tests of subagents in the queue too. Once loadcap is installed:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
-<p>It does not limit how many subagents start, and it does nothing about MCP servers or a <code>claude</code> process that has grown too large. The hook does not work on Windows yet.</p>
+<p>It does not limit how many subagents start, and it does nothing about MCP servers or a <code>claude</code> process that has grown too large. The hook does not work on Windows yet, and in <code>claude -p</code> it acts only with <code>bypassPermissions</code>.</p>
 </section>
-<p class="meta">Measured on 29 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
+<p class="meta">Measured on 29 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>

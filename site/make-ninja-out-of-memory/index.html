@@ -55,7 +55,7 @@
 <main id="main" class="guide"><article>
 <h1>make -j or Ninja runs out of memory: how many jobs fit</h1>
 <div class="answer">
-<p>Run the same command again with fewer jobs: <code>make -j2</code> or <code>ninja -j2</code>, and <code>-j1</code> if that fails too. Files that are already compiled are kept. For next time, choose the number by memory: free memory divided by what the largest job needs, often 1.5 to 2 GB for large C++ code. If it dies while linking, limit the link jobs alone.</p>
+<p>Run the same command again with fewer jobs: <code>make -j2</code>, <code>ninja -j2</code> or <code>cmake --build build -j2</code>, and <code>-j1</code> if that fails too. Files that are already compiled are kept. For next time, choose the number by memory: free memory divided by what the largest job needs, often 1.5 to 2 GB for large C++ code. If it dies while linking, limit the link jobs alone.</p>
 </div>
 
 <h2>Is it memory?</h2>
@@ -64,7 +64,7 @@
 g++: internal compiler error: Killed (program cc1plus)
 collect2: fatal error: ld terminated with signal 9 [Killed]</code></pre>
 <p>The second line is what GCC 7 and older print for the same thing; it is not a bug in the compiler. <code>sudo dmesg | grep -i 'killed process'</code> shows whether it was the kernel; <a href="/loadcap/exit-code-137-killed/">more ways to check</a>, also in Docker and on a Mac.</p>
-<p><strong>No need to start over.</strong> We let one of 12 compile jobs be killed, in a build with <code>-j2</code>. The next run compiled only the 7 files that were missing, with Ninja and with make. If one large file is the problem, finish it with <code>-j1</code> and then go back to more jobs. If a single job does not fit, only more memory, swap or <a href="#smaller">a smaller job</a> helps.</p>
+<p><strong>No need to start over.</strong> We let one of 12 compile jobs be killed, in a build with <code>-j2</code>. The next run compiled only the 7 files that were missing, with Ninja and with make. If one large file is the problem, finish it with <code>-j1</code> and then go back to more jobs. If a single job does not fit, only more memory, <a href="https://wiki.archlinux.org/title/Swap#Swap_file">a swap file</a> (slow) or <a href="#smaller">a smaller job</a> helps.</p>
 
 <h2>Choose the number by memory</h2>
 <p>Neither tool looks at free memory. Ninja goes by the number of cores: it started up to 20 jobs by default on our Mac with 18 cores (<code>ninja -h</code> shows yours). <code>make</code> runs one job, but <code>make -j</code> without a number has no limit at all.</p>
