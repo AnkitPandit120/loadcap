@@ -93,7 +93,7 @@ export default {
 <tr><th scope="row"><code>heap out of memory</code>, then <code>signal: SIGABRT</code></th><td data-l="Exit code">1</td><td data-l="Meaning">A worker filled its own JavaScript heap</td></tr>
 <tr><th scope="row">Only <code>Killed</code></th><td data-l="Exit code">137</td><td data-l="Meaning">The main process was killed</td></tr>
 </tbody></table></div>
-<p>So a build that ran out of memory can end with 1 instead of 137. Next.js 15.5 says <code>build worker</code> instead of <code>static worker</code>. To be sure that memory was the reason, <a href="/loadcap/exit-code-137-killed/">ask the kernel or Docker</a>.</p>
+<p>So a build that ran out of memory can end with 1 instead of 137. Before 16.5, Next.js says <code>build worker</code> instead of <code>static worker</code>. To be sure that memory was the reason, <a href="/loadcap/exit-code-137-killed/">ask the kernel or Docker</a>.</p>
 
 <h2 id="workers">Start fewer workers</h2>
 <p>Each worker loads your pages and everything they import, so memory grows with their number. We built 60 small pages that share one module holding 150 MB:</p>
@@ -106,9 +106,9 @@ export default {
 <tr><th scope="row"><code>cpus: 1</code></th><td data-l="Compiling">449 MB</td><td data-l="With workers">764 MB</td></tr>
 </tbody></table></div>
 <p>This is the memory of all processes of the build added up, from one run each. Your pages will give other numbers. The pattern is the point: the setting changes the worker steps and not the compile step.</p>
-<p>The setting is experimental and not in the documentation. We found it in the <a href="https://github.com/vercel/next.js/blob/canary/packages/next/src/server/config-shared.ts">source</a>. Since 16.1 the output shows whether it works: <code>Collecting page data using 2 workers</code>. Older versions do not print the number. On a <a href="https://github.com/vercel/next.js/issues/95745">large real app</a>, going from 7 workers to 2 lowered the peak from 12.8 to 10.2 GB, and the build was not slower. It is no cure for everybody: in the same issue, another app ran out of 8 GB even with one worker.</p>
+<p>The setting is experimental and not in the documentation. We found it in the <a href="https://github.com/vercel/next.js/blob/canary/packages/next/src/server/config-shared.ts">source</a>. Since 16.0.3 the output shows whether it works: <code>Collecting page data using 2 workers</code>. Older versions do not print the number. On a <a href="https://github.com/vercel/next.js/issues/95745">large real app</a>, going from 7 workers to 2 lowered the peak from 12.8 to 10.2 GB, and the build was not slower. It is no cure for everybody: in the same issue, another app ran out of 8 GB even with one worker.</p>
 <p>In a container, set the number yourself if your Next.js is older than 16.5. Those versions count the cores of the host: in the same issue, 16.3.4 started 9 workers in a container limited to 4 cores. According to the source, 16.5 respects the limit.</p>
-<p>With very many static pages, one worker renders more of them and may itself grow, so try 2 or 3 before 1. If it is <code>Generating static pages</code> that runs out, the <a href="https://nextjs.org/docs/app/guides/memory-usage#disable-source-maps">documentation</a> also suggests <code>enablePrerenderSourceMaps: false</code>.</p>
+<p>With very many static pages, one worker renders more of them and may itself grow, so try 2 or 3 before 1. If it is <code>Generating static pages</code> that runs out, the <a href="https://nextjs.org/docs/app/guides/memory-usage#disable-source-maps">documentation</a> also suggests <code>enablePrerenderSourceMaps: false</code>. It is on by default since 16.3, before that only with <code>cacheComponents</code>.</p>
 
 <h2 id="heap">Why the heap flag does nothing here</h2>
 <p>Next.js takes <code>--max-old-space-size</code> out of <code>NODE_OPTIONS</code> before it starts these workers. There is an <a href="https://github.com/vercel/next.js/issues/95745">open issue</a> about it. We printed the heap limit inside a worker, on a Mac with 64 GB and Node 24:</p>
