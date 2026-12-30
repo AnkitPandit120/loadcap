@@ -69,7 +69,7 @@ du -sh ~/.codex/sessions</code></pre></div>
 <p>In a worktree you want to keep, remove only the build output. The first line shows what would go, the second does it:</p>
 <div class="code"><pre tabindex="0"><code>cargo clean --dry-run
 cargo clean</code></pre></div>
-<p>To remove whole worktrees, archive their chats in the app or lower the limit under Settings, Worktrees. By default the app <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">keeps the 15 most recent ones</a> and saves a snapshot of the work before it deletes one. A folder you delete by hand has no such snapshot.</p>
+<p>To remove whole worktrees, archive their chats in the app or lower the limit under Settings, Worktrees. By default the app <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">keeps the 15 most recent ones</a> and saves a snapshot of the work before it deletes one. A folder you delete by hand has no such snapshot: <a href="/loadcap/git-worktrees-disk-space/#remove">check it for work first</a>.</p>
 
 <h2 id="shared">Why one shared target folder is a trap</h2>
 <p>Setting <code>CARGO_TARGET_DIR</code> to the same folder everywhere is the usual advice. Three things go wrong.</p>

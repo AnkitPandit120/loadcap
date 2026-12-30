@@ -103,7 +103,7 @@ jobs = 4</code></pre></div>
 export default {
   experimental: { cpus: 2 },
 }</code></pre></div>
-<p>It is marked experimental, and we found it in the <a href="https://github.com/vercel/next.js/blob/canary/packages/next/src/server/config-shared.ts">Next.js source</a> rather than in the documentation, so it may change. It does not limit the compile step. If that is where memory runs out, see the official guide to <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a>, which covers source maps, type checking and caches.</p>
+<p>It is marked experimental, and we found it in the <a href="https://github.com/vercel/next.js/blob/canary/packages/next/src/server/config-shared.ts">Next.js source</a> rather than in the documentation, so it may change. It does not limit the compile step. We measured <a href="/loadcap/next-build-out-of-memory/">what it saves, and what to do when <code>next build</code> is killed</a>. For the compile step, see also the official guide to <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a>, which covers source maps, type checking and caches.</p>
 
 <h2 id="playwright">Playwright</h2>
 <p>Each worker <a href="https://playwright.dev/docs/test-parallel">starts its own browser</a>, so this is often the largest saving.</p>
@@ -112,6 +112,7 @@ export default {
 <div class="code"><pre tabindex="0"><code>export default defineConfig({
   workers: '25%',
 });</code></pre></div>
+<p>If tests only fail when many run together, <a href="/loadcap/playwright-workers-flaky-timeouts/">find out whether they are short of processor time</a>.</p>
 
 <h2 id="vitest">Vitest and Jest</h2>
 <p>Both accept a number or a percentage, on the command line or as <code>maxWorkers</code> in the configuration. In watch mode both already use only half. References: <a href="https://vitest.dev/config/maxworkers">Vitest</a>, <a href="https://jestjs.io/docs/configuration#maxworkers-number--string">Jest</a>.</p>
@@ -122,7 +123,7 @@ npx jest --maxWorkers=50%</code></pre></div>
 
 <h2>When a coding agent runs the tests</h2>
 <p>An agent tends to run whatever the project’s scripts say. Put the lower number in the configuration file or in an environment variable, and it applies whoever starts the run. A sentence in <code>AGENTS.md</code> or <code>CLAUDE.md</code> also helps, but it can be forgotten.</p>
-<p>These limits count per run. Four workers in each of five sessions is still twenty.</p>
+<p>These limits count per run. Four workers in each of five sessions is still twenty. In a monorepo, <a href="/loadcap/monorepo-concurrency-turbo-nx-pnpm/">Turborepo, Nx and pnpm</a> multiply them once more.</p>
 
 <section class="with">
 <h2>Where loadcap fits</h2>

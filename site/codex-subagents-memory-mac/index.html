@@ -92,7 +92,7 @@ codex 7716: sleep x1, 1 MB</code></pre>
 <p>Set a limit in <code>~/.codex/config.toml</code>. It does not count the main thread:</p>
 <div class="code"><pre tabindex="0"><code>[agents]
 max_concurrent_threads_per_session = 2</code></pre></div>
-<p>Without it, Codex <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">chooses the number</a>. The limit is per session: three open sessions with two subagents each can still run nine commands at once. In the CLI, <code>/subagents</code> shows the ones in this session. Ask Codex to close those that are finished.</p>
+<p>Without it, Codex <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">chooses the number</a>. The limit is per session: three open sessions with two subagents each can still run nine commands at once. In the CLI, <code>/subagents</code> shows the ones in this session. Ask Codex to close those that are finished. Using Claude Code? <a href="/loadcap/claude-code-subagents-memory/">Its limits are here</a>.</p>
 
 <h2 id="mcp">Stop paying for the same MCP server twice</h2>
 <p>Subagents <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">inherit the MCP servers</a> of the main thread. People have reported a new set of server processes for each session, up to <a href="https://github.com/openai/codex/issues/38537">490 processes in one case</a>.</p>

@@ -85,11 +85,11 @@
 <li><strong>The option on the command line wins.</strong> A project script with <code>cargo build -j 16</code> ignores your variable.</li>
 <li><strong>Tests are counted separately.</strong> <code>cargo test -j 4</code> limits compiling. The tests then use <a href="/loadcap/limit-test-and-build-workers/#cargo">their own number of threads</a>. In Go, <a href="/loadcap/go-test-parallel-packages/">tests inside a package</a> have a second limit.</li>
 <li><strong>A job is not always one core.</strong> A linker or a Java compiler may use several threads. For a Java program, <code>java -XX:ActiveProcessorCount=4</code> makes it believe that the machine has four cores; on our 18-core Mac it then reported 4.</li>
-<li><strong>Two builds are two limits.</strong> Three builds with four jobs each are twelve jobs.</li>
+<li><strong>Two builds are two limits.</strong> Three builds with four jobs each are twelve jobs. The same goes for <a href="/loadcap/monorepo-concurrency-turbo-nx-pnpm/">Turborepo, Nx and pnpm</a>.</li>
 </ul>
 
 <h2>Which number to choose</h2>
-<p>If the machine is only sluggish, half the cores is a fair start. If it freezes, check memory first. If that is what runs out, divide the memory you can spare by what one job needs: with 8 GB free and compilers of 1.5 GB each, five jobs are the most that fit. <a href="/loadcap/see-what-is-using-memory-mac/">See what a process uses on a Mac</a>.</p>
+<p>If the machine is only sluggish, half the cores is a fair start. If it freezes, check memory first. If that is what runs out, divide the memory you can spare by what one job needs: with 8 GB free and compilers of 1.5 GB each, five jobs are the most that fit. For C and C++, here is <a href="/loadcap/make-ninja-out-of-memory/">how to measure one job and limit link jobs separately</a>. <a href="/loadcap/see-what-is-using-memory-mac/">See what a process uses on a Mac</a>.</p>
 
 <h2>Check that it worked</h2>
 <p>Count the compiler processes while the build runs. This is for Cargo; use <code>swift-frontend</code>, <code>clang</code> or <code>javac</code> for others:</p>

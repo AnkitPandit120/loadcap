@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ibrahem-al.github.io/loadcap/</loc><lastmod>2026-12-30</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/see-what-is-using-memory-mac/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/see-what-is-using-memory-mac/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/</loc><lastmod>2026-12-30</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/exit-code-137-killed/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/exit-code-137-killed/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/</loc><lastmod>2026-12-28</lastmod></url>
@@ -24,4 +24,11 @@
   <url><loc>https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/fork-resource-temporarily-unavailable/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/gradle-daemon-disappeared/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/next-build-out-of-memory/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/claude-code-subagents-memory/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/git-worktrees-disk-space/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/mac-out-of-application-memory/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/make-ninja-out-of-memory/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/monorepo-concurrency-turbo-nx-pnpm/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/playwright-workers-flaky-timeouts/</loc><lastmod>2026-12-30</lastmod></url>
 </urlset>

@@ -86,7 +86,7 @@
 <p>So a build can work on your laptop and fail in a container with 8 GB. Where we compared Node 20, 22 and 26, they were a few percent lower.</p>
 
 <h2>Raise it, but not too far</h2>
-<p><code>NODE_OPTIONS</code> reaches the Node processes your build starts, which a flag on the first command may not. To keep it for this project, put it in <code>package.json</code>:</p>
+<p><code>NODE_OPTIONS</code> reaches the Node processes your build starts, which a flag on the first command may not. The exception: the <a href="/loadcap/next-build-out-of-memory/#heap">workers of <code>next build</code></a> do not get this flag. To keep it for this project, put it in <code>package.json</code>:</p>
 <div class="code"><pre tabindex="0"><code>"scripts": {
   "build": "NODE_OPTIONS=--max-old-space-size=8192 next build"
 }</code></pre></div>
@@ -111,7 +111,7 @@
 </tbody></table></div>
 <p>These were small generated projects. Your own code, plugins and page rendering still run in JavaScript, so a real Next.js or Vite build can hit the heap limit in those parts.</p>
 
-<h2>tsc</h2>
+<h2 id="tsc">tsc</h2>
 <p>Check the version first with <code>npx tsc --version</code>. Up to version 6, call it with a larger heap:</p>
 <div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit</code></pre></div>
 <p>This prints a line “Memory used”:</p>
@@ -120,7 +120,7 @@
 <div class="code"><pre tabindex="0"><code>npx tsc --noEmit --checkers 1</code></pre></div>
 
 <h2>next build</h2>
-<p>The first lines of the output say whether it runs Turbopack or webpack. For webpack, raise the heap. In both cases the official guide to <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a> has the settings that reduce the work, such as turning off source maps. This prints memory figures during the build:</p>
+<p>The first lines of the output say whether it runs Turbopack or webpack. For webpack, raise the heap. If it stops at <code>Collecting page data</code> or <code>Generating static pages</code>, see <a href="/loadcap/next-build-out-of-memory/">which setting helps in which step</a>. In both cases the official guide to <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a> has the settings that reduce the work, such as turning off source maps. This prints memory figures during the build:</p>
 <div class="code"><pre tabindex="0"><code>npx next build --experimental-debug-memory-usage</code></pre></div>
 
 <h2>Vite</h2>
