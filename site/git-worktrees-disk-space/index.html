@@ -123,7 +123,8 @@ git branch -d login</code></pre></div>
 <p>“cannot remove a locked working tree” can mean that an agent is still using it. Make sure it is not, then run <code>git worktree unlock</code> with the path.</p>
 <p>“working trees containing submodules cannot be moved or removed” means that Git wants <code class="flag">--force</code>. Commits made inside the submodule are then deleted too, even if <code>git status</code> shows nothing. This lists those that are not on its remote, so push them first:</p>
 <div class="code"><pre tabindex="0"><code>cd ../app-login
-git submodule foreach 'git log --oneline HEAD --not --remotes'</code></pre></div>
+git submodule foreach \
+  --recursive 'git log --oneline HEAD --branches --not --remotes'</code></pre></div>
 
 <h3>Worktrees that agents leave behind</h3>
 <p>Claude Code can remove a subagent’s worktree if nothing changed in it. Others wait for <a href="https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees">a periodic cleanup</a>, which skips those with changes or unpushed commits. Ignored files do not count as changes there either. Runs with <code>claude -p</code> leave theirs for you to remove, often still locked. One person found <a href="https://github.com/anthropics/claude-code/issues/63087">27 left over, using 80 GB</a>. For Codex, see <a href="/loadcap/codex-worktrees-cargo-target/">where the app keeps its worktrees and how many</a>.</p>
