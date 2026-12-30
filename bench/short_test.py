@@ -4,7 +4,8 @@
 
 Three "builds" of 10 seconds start together, and a second later a "test" of 2 seconds. Four ways: all at once, behind one lock file
 (`lockf` on macOS, `flock` on Linux), through loadcap, and through loadcap with `--priority 1` for the test.
-The jobs only sleep. So this says who waits for whom, not how fast a build is, and other work on the machine hardly changes it.
+The jobs only sleep. So this says who waits for whom, not how fast a build is. Run it on a quiet machine: on an overloaded one
+loadcap itself answers late, and its times grow.
 loadcap runs as a coordinator of its own (temporary home, port 7882) that lets one job run at a time.
 The result is written to bench/results/short-test-<time>.json.
 """
