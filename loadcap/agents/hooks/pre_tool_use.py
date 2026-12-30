@@ -378,6 +378,7 @@ SERVES = ("start", "dev", "develop", "serve", "preview")
 SERVE_TOOLS = {"next", "vite", "nuxt", "nuxi", "astro", "gatsby", "ng", "webpack", "turbo", "nx"}
 SERVERS = {"nodemon", "serve", "http-server", "webpack-dev-server"}
 PM_EXEC = {"npm": ("exec", "x"), "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "bun": ("x",)}
+NPM_RUN_ALL = {"run-p", "run-s", "npm-run-all"}
 
 
 def _skip_options(argv, spec):
@@ -441,6 +442,16 @@ def unwrap(argv, seen=None):
     return argv
 
 
+def _find_scripts(cwd):
+    d = cwd
+    while not os.path.isfile(os.path.join(d, "package.json")):
+        if os.path.dirname(d) == d:
+            return None, {}
+        d = os.path.dirname(d)
+    with open(os.path.join(d, "package.json"), encoding="utf-8") as f:
+        return d, json.load(f).get("scripts") or {}
+
+
 def _runs_on(words):
     """Does this command of a package script start a server or a watcher, which runs until somebody ends it?"""
     argv = unwrap(words)
@@ -471,6 +482,60 @@ def _steps(script, cwd, depth):
     return hits
 
 
+def _script(scripts, name, d, depth):
+    """The heavy commands of the package script `name`. RunsOn when it, or the pre and post script run with it, starts a server."""
+    hits = _steps(scripts.get(name) or "", d, depth)
+    for around in ("pre" + name, "post" + name):
+        try:
+            _steps(scripts.get(around) or "", d, depth)
+        except RunsOn:
+            raise
+        except (Unsure, ValueError, IndexError):
+            pass
+    return hits
+
+
+def _combine(label, hits):
+    if not hits:
+        return None
+    return (label, ALL if any(h[1] == ALL for h in hits) else max(h[1] for h in hits), max(h[2] for h in hits))
+
+
+def _match_scripts(pattern, scripts):
+    if "*" not in pattern:
+        return [pattern] if pattern in scripts else []
+    rx = ".*".join("[^:]*".join(re.escape(p) for p in part.split("*")) for part in pattern.split("**"))
+    return [name for name in scripts if re.fullmatch(rx, name)]
+
+
+def _npm_run_all(prog, args, cwd, depth):
+    """`run-p`, `run-s`, `npm-run-all`: is any package.json script they name heavy?"""
+    if cwd is None or depth > 3:
+        return None
+    d, scripts = _find_scripts(cwd)
+    if not scripts:
+        return None
+    i, seen, hits = 0, set(), []
+    try:
+        while i < len(args):
+            a = args[i]
+            if a in ("--npm-path", "--max-parallel"):
+                i += 2
+                continue
+            i += 1
+            if a[:1] == "-" or not a.strip():
+                continue
+            for name in _match_scripts(a.split()[0], scripts):
+                if name not in seen:
+                    seen.add(name)
+                    hits.extend(_script(scripts, name, d, depth))
+    except RunsOn:
+        if depth:
+            raise
+        return None
+    return _combine(prog, hits)
+
+
 def _package_script(argv, cwd, depth):
     """`npm run build`, `yarn build`, `npm test`: is the package.json script behind it heavy?"""
     prog, args = os.path.basename(argv[0]), argv[1:]
@@ -489,34 +554,16 @@ def _package_script(argv, cwd, depth):
     own = extra[:extra.index("--")] if "--" in extra else (extra if prog in ("npm", "pnpm") else [])
     if any(a[:1] == "-" and a not in ("-s", "--silent", "--if-present") for a in own):
         return None                         # (--workspace, --filter, --prefix: another package.json)
-    d = cwd
-    while not os.path.isfile(os.path.join(d, "package.json")):
-        if os.path.dirname(d) == d:
-            break
-        d = os.path.dirname(d)
-    scripts = {}
-    if os.path.isfile(os.path.join(d, "package.json")):
-        with open(os.path.join(d, "package.json"), encoding="utf-8") as f:
-            scripts = json.load(f).get("scripts") or {}
+    d, scripts = _find_scripts(cwd)
     if not scripts.get(name):
         return None if ran else heavy(args, cwd, depth + 1)       # `yarn next build`: a program, not a script
     try:
-        hits = _steps(scripts[name], d, depth)
-        for around in ("pre" + name, "post" + name):              # (run with it; only a server in them matters here)
-            try:
-                _steps(scripts.get(around) or "", d, depth)
-            except RunsOn:
-                raise
-            except (Unsure, ValueError, IndexError):
-                pass
+        hits = _script(scripts, name, d, depth)
     except RunsOn:
         if depth:
             raise                           # (the script that runs this one must not be queued either)
         return None
-    if not hits:
-        return None
-    return ("%s %s%s" % (prog, "run " if ran else "", name),
-            ALL if any(h[1] == ALL for h in hits) else max(h[1] for h in hits), max(h[2] for h in hits))
+    return _combine("%s %s%s" % (prog, "run " if ran else "", name), hits)
 
 
 def heavy(argv, cwd, depth=0):
@@ -530,6 +577,8 @@ def heavy(argv, cwd, depth=0):
         return None
     if prog in PM_EXEC:
         return _package_script(argv, cwd, depth)
+    if prog in NPM_RUN_ALL:
+        return _npm_run_all(prog, mine, cwd, depth)
     rule = HEAVY.get(prog)
     return (rule(prog, mine) or None) if rule else None
 

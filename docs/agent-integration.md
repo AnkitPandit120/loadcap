@@ -258,7 +258,7 @@ loadcap run --cpu 4 --ram 4 -- npm --prefix frontend run build
 
 It looks through `npx`, `bunx`, `pnpx`, `npm exec`, `pnpm exec` / `dlx`, `yarn`, `uv run`, `poetry run`, `pipenv run`, `pdm run`, `rye run`,
 `env`, `cross-env`, `nice`, `nohup`, `stdbuf`, `caffeinate` and `timeout`,
-and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
+and reads `package.json` to see what `npm run build`, `yarn build`, `npm test`, `run-p`, `run-s` or `npm-run-all` start. Forms with `--help`,
 `--version`, `--watch`, `--list`, `--collect-only`, `--dry-run`, `--debug` or `--ui` are not wrapped,
 and neither is a package script that also starts a server (`next build && next start`): it would keep its place until the server ends. It asks for the [usual size](#usual-sizes) of the command,
 used until loadcap has measured the command itself.
