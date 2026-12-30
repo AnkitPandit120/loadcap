@@ -112,7 +112,7 @@ kern.memorystatus_vm_pressure_level: 1</code></pre>
 <div class="code"><pre tabindex="0"><code>grep -ho 'Compressor Info[^\\]*' \
   /Library/Logs/DiagnosticReports/*.panic</code></pre></div>
 <ul>
-<li><strong><code>LOW swap space</code></strong>: swap was nearly used up, and macOS <a href="https://github.com/apple-oss-distributions/xnu/blob/xnu-12377.121.6/osfmk/vm/vm_compressor_backing_store.c">could not add a file</a>, usually because the disk was full, or had reached its limit. <a href="#disk">Free disk space</a>. In <a href="https://github.com/anthropics/claude-code/issues/119876">one report</a>, three of four such restarts came with a full disk.</li>
+<li><strong><code>LOW swap space</code></strong>: swap was nearly used up, and macOS <a href="https://github.com/apple-oss-distributions/xnu/blob/xnu-12377.121.6/osfmk/vm/vm_compressor_backing_store.c">could not add a file</a>, usually because the disk was full, or had reached its limit. <a href="#disk">Free disk space</a>. In <a href="https://github.com/anthropics/claude-code/issues/119876">one public issue</a>, two people describe four such restarts, three of them with a full disk.</li>
 <li><strong><code>BAD</code></strong>: compressed memory was near its limit. <a href="#prevent">Run less at once</a>.</li>
 <li><strong>Only <code>OK</code></strong>: look elsewhere first, with <a href="https://support.apple.com/en-us/102382">Apple’s steps</a>.</li>
 </ul>
