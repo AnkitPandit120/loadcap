@@ -55,7 +55,7 @@
 <main id="main" class="guide"><article>
 <h1>“Your system has run out of application memory” during a build</h1>
 <div class="answer">
-<p>macOS could not find room for more compressed or swapped memory. Stop the build in its terminal, because the window lists only apps, not <code>node</code> or <code>rustc</code>. Then run <code>df -h /System/Volumes/VM</code>. If only a few GB are available, free disk space. If there is plenty, something used too much memory: build with fewer workers.</p>
+<p>macOS ran out of memory, and of room to compress it or swap it to disk. Stop the build in its terminal: the window lists only apps, not <code>node</code> or <code>rustc</code>. If nothing is building, quit the largest app you do not need. Then run <code>df -h /System/Volumes/VM</code>. If only a few GB are available, <a href="#disk">free disk space</a>. If there is plenty, too much ran at once: <a href="#prevent">build with fewer workers</a> or close apps.</p>
 </div>
 
 <h2>While the window is open</h2>
@@ -105,13 +105,13 @@ echo "$(( pages * $(pagesize) / 1048576 )) MB written to swap"
 exit $code</code></pre></div>
 <p>Run it once with nothing else going on, and once on a normal working day. If the first prints about 0 and the second prints thousands, the build fits alone but not next to everything else. If both are large, the build itself is too big for this Mac.</p>
 
-<h2>Stop it from coming back</h2>
+<h2 id="prevent">Stop it from coming back</h2>
 <ul>
 <li><strong>Start fewer workers.</strong> Ten compilers need about ten times the memory of one. Here is the setting for <a href="/loadcap/build-tools-use-fewer-cores/">build tools</a> and for <a href="/loadcap/limit-test-and-build-workers/">test runners</a>.</li>
 <li><strong>Do not overlap heavy commands.</strong> <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">A two-line script</a> makes the second build wait for the first.</li>
 <li><strong>Restart what keeps growing.</strong> If the same app leads the list every day, quit it before a large build and report it to its makers.</li>
 <li><strong>Lower the memory of Docker’s virtual machine</strong> in Docker Desktop, under Settings, Resources, if you do not need all of it.</li>
-<li><strong>Keep disk space free.</strong> Old build output is the easy part: <code>target</code>, <code>.next</code>, and Xcode’s <code>~/Library/Developer/Xcode/DerivedData</code>. Quit the build tool before you delete them. The next build starts from zero.</li>
+<li id="disk"><strong>Keep disk space free.</strong> Old build output is the easy part: <code>target</code>, <code>.next</code>, and Xcode’s <code>~/Library/Developer/Xcode/DerivedData</code>. Quit the build tool before you delete them. The next build starts from zero. Git worktrees each have their own: here is <a href="/loadcap/git-worktrees-disk-space/">what you can delete there</a>.</li>
 </ul>
 
 <h2>What does not help</h2>
