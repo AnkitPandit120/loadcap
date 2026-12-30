@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.4.x | yes |
-| 0.3.x and older | no, please upgrade |
+| 0.5.x | yes |
+| 0.4.x and older | no, please upgrade |
 
 ## Reporting a vulnerability
 

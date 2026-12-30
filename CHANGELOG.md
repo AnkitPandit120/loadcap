@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 **After upgrading, restart the coordinator**: run `loadcap init` again if it starts at login, or else `loadcap shutdown` and then `loadcap start`. Until then the old version keeps running; `loadcap start` alone doesn't replace it.
 
 - Running and waiting jobs survive the restart. A paused job runs on until the coordinator is back, so don't leave it stopped for long: after about a minute, waiting commands start without the queue.
